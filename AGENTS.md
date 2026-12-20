@@ -1,16 +1,23 @@
 # AGENTS.md
 
-Operating instructions for AI coding agents (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Windsurf, Copilot, ...) working in this repository. Humans are welcome to follow it too.
+Operating instructions for AI coding agents (Claude Code, Codex, Cursor, Gemini CLI, OpenCode,
+Windsurf, Copilot, ...) working in this repository. Humans are welcome to follow it too.
 
-This project follows the open [AGENTS.md](https://agents.md) format: plain Markdown, no required fields, nearest file wins.
+This project follows the open [AGENTS.md](https://agents.md) format: plain Markdown, no required
+fields, nearest file wins.
 
 ## What this project is
 
-`sqlx-admin` is a drop-in, zero-config Admin UI for Rust web applications built on SQLx (PostgreSQL), with first-class adapters for both Axum and Actix-web. It is a Cargo workspace of five crates plus two demo examples. It is an independent community project, not affiliated with LaunchBadge or the SQLx team.
+`sqlx-admin` is a drop-in, zero-config Admin UI for Rust web applications built on SQLx
+(PostgreSQL), with first-class adapters for both Axum and Actix-web. It is a Cargo workspace of
+five crates plus two demo examples. It is an independent community project, not affiliated with
+LaunchBadge or the SQLx team.
 
-- **Master specification:** `SPEC.md` - the source of truth for scope, architecture, dependencies, security rules, roadmap and launch plan. Do not edit it without maintainer approval.
+- **Master specification:** `SPEC.md` - the source of truth for scope, architecture, dependencies,
+  security rules, roadmap and launch plan. Do not edit it without maintainer approval.
 - **Human docs:** `README.md` and `docs/` (published to GitHub Pages).
 - **Machine index:** `llms.txt` (repository) and `docs/llms.txt` (published site).
+- **Planning state:** `.planning/` (GSD artifacts: PROJECT, REQUIREMENTS, ROADMAP, STATE, research).
 
 ## Repository layout
 
@@ -22,6 +29,7 @@ sqlx-admin/
 ├── README.md                  # human + agent friendly project entry point
 ├── SPEC.md                    # master blueprint
 ├── llms.txt                   # machine-readable index of the repository
+├── Cargo.toml                 # virtual workspace root: metadata + lint policy
 ├── .gitignore
 ├── docs/                      # GitHub Pages site (Jekyll, published from docs/)
 │   ├── _config.yml
@@ -30,7 +38,8 @@ sqlx-admin/
 │   ├── assets/css/style.css
 │   ├── llms.txt
 │   └── *.md                   # one page per topic
-└── .github/workflows/pages.yml # deploys docs/ to GitHub Pages
+├── .github/workflows/         # pages.yml (docs deploy), quality.yml (all linters)
+└── .planning/                 # GSD planning artifacts
 ```
 
 Target workspace (see `SPEC.md` §3 - create it in Phase 1, not before):
@@ -48,16 +57,29 @@ examples/actix-saas-demo/
 
 ## Commands
 
+### Everything
+
+```shell
+scripts/lint.sh               # every linter available locally; skips missing tools
+```
+
+The authoritative matrix runs in CI (`.github/workflows/quality.yml`).
+
 ### Documentation (available now)
 
 ```shell
 # Preview the GitHub Pages site locally
 cd docs && bundle install && bundle exec jekyll serve
 
-# The site is deployed by .github/workflows/pages.yml on pushes to main.
+# Node-based linters (after npm install)
+npm run lint
+npm run hooks                  # install git hooks (lefthook)
+
+# Python-based YAML linter
+yamllint .
 ```
 
-Keep `llms.txt`, `docs/llms.txt` and the docs pages in sync (see the documentation contract below).
+Keep `llms.txt`, `docs/llms.txt` and the docs pages in sync (see the documentation contract).
 
 ### Rust workspace (available once Phase 1 scaffolds it)
 
@@ -66,6 +88,8 @@ cargo build --workspace --all-features
 cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
+cargo deny check
+cargo audit
 docker compose up -d   # ephemeral PostgreSQL for integration tests
 cargo run --example axum-saas-demo
 cargo run --example actix-saas-demo
@@ -77,25 +101,77 @@ If a command in this file no longer exists, fix this file in the same change.
 
 These summarize `SPEC.md` §2 - the SPEC wins on conflict.
 
-1. **Zero-panic library code.** No `.unwrap()` or `.expect()` outside tests and examples. Propagate errors through `AdminError` (`thiserror`) in core; convert to `IntoResponse` (Axum) or `ResponseError` (Actix) only in the adapter crates.
-2. **Framework separation.** `sqlx-admin-core` must never depend on `axum` or `actix-web`. Adapters stay thin (routing, extraction, response conversion; < 500 LOC each) and share the same core dispatcher.
-3. **SQL injection prevention.** Every table, column, sort field and filter identifier coming from HTTP must be validated against the in-memory `SchemaGraph` allowlist, quoted as an identifier, and every value bound with `sqlx::QueryBuilder::push_bind()`. Never interpolate user input into SQL.
-4. **Templates and assets in core.** HTML via Askama; CSS, Alpine.js and icons embedded with `rust-embed`. No Node.js build step for the product.
-5. **Toolchain.** Rust 1.94+ (SQLx 0.9 MSRV), edition 2024. `cargo fmt`, `cargo clippy -D warnings` and `cargo test` must pass before a change is done.
-6. **Dual-framework verification.** Run the identical end-to-end HTTP suite against both the Axum and Actix-web test servers before claiming a milestone complete.
+1. **Zero-panic library code.** No `.unwrap()` or `.expect()` outside tests and examples.
+   Propagate errors through `AdminError` (`thiserror`) in core; convert to `IntoResponse` (Axum) or
+   `ResponseError` (Actix) only in the adapter crates.
+2. **Framework separation.** `sqlx-admin-core` must never depend on `axum` or `actix-web`.
+   Adapters stay thin (routing, extraction, response conversion; < 500 LOC each) and share the same
+   core dispatcher.
+3. **SQL injection prevention.** Every table, column, sort field and filter identifier coming from
+   HTTP must be validated against the in-memory `SchemaGraph` allowlist, quoted as an identifier,
+   and every value bound with `sqlx::QueryBuilder::push_bind()`. Never interpolate user input into
+   SQL.
+4. **Templates and assets in core.** HTML via Askama; CSS, Alpine.js and icons embedded with
+   `rust-embed`. No Node.js build step for the product.
+5. **Toolchain.** Rust 1.94+ (SQLx 0.9 MSRV), edition 2024. `cargo fmt`, `cargo clippy -D warnings`
+   and `cargo test` must pass before a change is done.
+6. **Dual-framework verification.** Run the identical end-to-end HTTP suite against both the Axum
+   and Actix-web test servers before claiming a milestone complete.
+
+## Quality gates and linting
+
+Every surface of the repository is linted. The policy lives in config files at the root; never
+loosen a rule to make a change pass.
+
+| Surface | Tool | Config |
+| --- | --- | --- |
+| Rust formatting | `cargo fmt` | `rustfmt.toml` |
+| Rust lints | `clippy` + rustc lints | `clippy.toml`, `[workspace.lints]` in `Cargo.toml` |
+| Rust dependencies | `cargo-deny` | `deny.toml` |
+| Rust advisories | `cargo-audit` | - |
+| Rust MSRV | `cargo check` on 1.94 | `rust-toolchain.toml`, CI `msrv` job |
+| Markdown | `markdownlint-cli2` | `.markdownlint-cli2.jsonc` |
+| YAML | `yamllint` | `.yamllint.yml` |
+| TOML | `taplo` | `.taplo.toml` |
+| CSS | `stylelint` | `stylelint.config.mjs` |
+| JavaScript | `eslint` | `eslint.config.mjs` |
+| HTML | `htmlhint` | `.htmlhintrc` |
+| Shell | `shellcheck` | `.shellcheckrc` |
+| SQL | `sqlfluff` | `.sqlfluff` |
+| Links | `lychee` | `lychee.toml` |
+| Secrets | `gitleaks` | `.gitleaks.toml` |
+| Spelling | `typos` | `_typos.toml` |
+| Commit messages | `commitlint` | `commitlint.config.mjs` |
+| Editor defaults | EditorConfig | `.editorconfig` |
+
+Rules:
+
+- Every new crate must add `[lints] workspace = true` to its `Cargo.toml`.
+- Fix the cause; do not add `#[allow(...)]` unless genuinely unavoidable - and then with a comment
+  explaining why. Config-level exceptions live in the config file with a rationale.
+- New toolchains, file types or generated directories must be added to the matching config and to
+  `scripts/lint.sh` in the same change.
+- Node.js is development tooling only (`package.json`). The product build must never depend on it.
 
 ## Documentation maintenance contract
 
-Documentation is part of the product. A change is not done until its docs are updated **in the same pull request**:
+Documentation is part of the product. A change is not done until its docs are updated **in the
+same pull request**:
 
-- **`README.md`** - keep it readable for humans and agents: stable headings, accurate quickstarts, no dead links. Never remove the creator credit or the project links.
-- **`llms.txt` and `docs/llms.txt`** - follow the [llms.txt spec](https://llmstxt.org) (H1, one-line blockquote summary, optional `Base URL:`, H2 sections of `[name](url): notes`). Update both whenever pages, crates, features or entry points change.
-- **`docs/*.md`** - one page per topic, with `title`, `description` and `nav` front matter. Add new pages to `docs/_data/navigation.yml`.
-- If you add a crate, feature flag, config option, route, security control or dependency, update the README, both llms.txt files and the relevant docs page in the same commit.
+- **`README.md`** - keep it readable for humans and agents: stable headings, accurate quickstarts,
+  no dead links. Never remove the creator credit or the project links.
+- **`llms.txt` and `docs/llms.txt`** - follow the [llms.txt spec](https://llmstxt.org) (H1, one-line
+  blockquote summary, optional `Base URL:`, H2 sections of `[name](url): notes`). Update both
+  whenever pages, crates, features or entry points change.
+- **`docs/*.md`** - one page per topic, with `title`, `description` and `nav` front matter. Add new
+  pages to `docs/_data/navigation.yml`.
+- If you add a crate, feature flag, config option, route, security control or dependency, update
+  the README, both llms.txt files and the relevant docs page in the same commit.
 
 ## UI work
 
-All UI/UX work - admin panel templates, the docs site, demo pages, design tokens, accessibility reviews - goes through the **ui-ux-pro-max** skill:
+All UI/UX work - admin panel templates, the docs site, demo pages, design tokens, accessibility
+reviews - goes through the **ui-ux-pro-max** skill:
 
 <https://github.com/nextlevelbuilder/ui-ux-pro-max-skill>
 
@@ -108,7 +184,10 @@ npx ui-ux-pro-max-cli init --ai claude
 # /plugin install ui-ux-pro-max@ui-ux-pro-max-skill
 ```
 
-Use it to choose style, palette, typography and to run its pre-delivery checklist (contrast 4.5:1, visible focus states, 44x44 touch targets, `prefers-reduced-motion`, responsive checks at 375/768/1024/1440 px). Record durable design decisions in `docs/frontend.md`. Do not hand-roll a new visual language for the product UI or the docs site.
+Use it to choose style, palette, typography and to run its pre-delivery checklist (contrast 4.5:1,
+visible focus states, 44x44 touch targets, `prefers-reduced-motion`, responsive checks at
+375/768/1024/1440 px). Record durable design decisions in `docs/frontend.md`. Do not hand-roll a
+new visual language for the product UI or the docs site.
 
 ## Code style
 
@@ -122,21 +201,25 @@ Use it to choose style, palette, typography and to run its pre-delivery checklis
 
 - Unit tests live next to the module; integration tests in `tests/`.
 - Every bug fix gets a regression test.
-- Tests that need PostgreSQL use an ephemeral database (docker compose or `sqlx::test`). Never point tests at a real developer database.
+- Tests that need PostgreSQL use an ephemeral database (docker compose or `sqlx::test`). Never point
+  tests at a real developer database.
 - Tests must not depend on network access beyond PostgreSQL.
 
 ## Security
 
 - Never commit secrets, `.env` files, keys, database dumps or customer data.
 - Treat table and column names from HTTP as hostile until allowlisted.
-- Audit changes to query building, CSRF, masking and audit logging carefully, and update `docs/security.md` with them.
-- Report vulnerabilities privately as described in the README, not in public issues.
+- Audit changes to query building, CSRF, masking and audit logging carefully, and update
+  `docs/security.md` with them.
+- Report vulnerabilities privately as described in the docs, not in public issues.
 
 ## Git and pull requests
 
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `build:`, `ci:`.
-- Keep commits atomic. Docs updates belong with the code they describe (a directly following `docs:` commit in the same PR is fine).
-- PR description: behavior change, linked issue, and a docs checklist (README / llms.txt / docs / SPEC touched - or "not needed because ...").
+- Keep commits atomic. Docs updates belong with the code they describe (a directly following
+  `docs:` commit in the same PR is fine).
+- PR description: behavior change, linked issue, and a docs checklist (README / llms.txt / docs /
+  SPEC touched - or "not needed because ...").
 - Never force-push shared branches; never rewrite history on `main`.
 
 ## Do not

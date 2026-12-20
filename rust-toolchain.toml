@@ -1,0 +1,6 @@
+# Pinned toolchain policy - see docs/development.md.
+# "stable" keeps local development current; CI additionally checks the MSRV.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

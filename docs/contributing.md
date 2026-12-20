@@ -19,6 +19,19 @@ Thanks for helping. This project is documentation-first and spec-driven: read
 - Never interpolate request data into SQL; identifiers are allowlisted
   against the schema graph and values are bound.
 
+## Quality gates
+
+Every surface is linted in CI. Locally:
+
+```shell
+npm install
+scripts/lint.sh        # all linters available on your machine
+npm run hooks          # optional: run the same checks as git hooks
+```
+
+The full matrix lives in [Development](development.md#quality-gates). A pull request is not
+mergeable while any linter fails; fix the cause instead of suppressing the rule.
+
 ## Documentation contract
 
 A change is not done until its documentation is updated in the same pull

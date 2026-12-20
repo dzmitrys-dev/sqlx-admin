@@ -8,7 +8,9 @@ nav: intro
 
 **Drop-in, zero-config Admin UI for Rust (Axum & Actix-web + SQLx). Single binary, zero Node.js, safe by default.**
 
-`sqlx-admin` gives your Rust web application the Django Admin experience without an ORM rewrite: mount one router and get a secure, server-rendered dashboard to browse, filter, edit and audit your PostgreSQL records.
+`sqlx-admin` gives your Rust web application the Django Admin experience without an ORM rewrite:
+mount one router and get a secure, server-rendered dashboard to browse, filter, edit and audit your
+PostgreSQL records.
 
 > **Independent community crate built for SQLx - not officially affiliated with LaunchBadge or the core SQLx team.**
 
@@ -35,7 +37,8 @@ nav: intro
 
 ## Status
 
-Pre-release. The repository currently contains the specification and documentation; the Cargo workspace is built in phases. See [Development](development.md) for the roadmap and the toolchain.
+Pre-release. The repository currently contains the specification and documentation; the Cargo
+workspace is built in phases. See [Development](development.md) for the roadmap and the toolchain.
 
 ## Next steps
 

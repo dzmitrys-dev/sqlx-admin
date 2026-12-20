@@ -1,0 +1,50 @@
+# Git hooks - install with `npm run hooks` (see docs/development.md).
+# Bypass only when necessary: LEFTHOOK=0 git commit ...
+pre-commit:
+  parallel: true
+  jobs:
+    - name: rustfmt
+      glob: "*.rs"
+      run: cargo fmt --all --check
+    - name: clippy
+      glob: "*.rs"
+      run: cargo clippy --all-targets --all-features -- -D warnings
+    - name: markdownlint
+      glob: "*.md"
+      run: npx markdownlint-cli2 {staged_files}
+    - name: yamllint
+      glob: "*.{yml,yaml}"
+      skip:
+        - run: "! command -v yamllint >/dev/null 2>&1"
+      run: yamllint {staged_files}
+    - name: taplo
+      glob: "*.toml"
+      run: npx taplo fmt --check {staged_files}
+    - name: stylelint
+      glob: "*.css"
+      run: npx stylelint {staged_files}
+    - name: eslint
+      glob: "*.{js,mjs,cjs}"
+      run: npx eslint {staged_files}
+    - name: htmlhint
+      glob: "*.html"
+      run: npx htmlhint {staged_files}
+    - name: shellcheck
+      glob: "*.sh"
+      skip:
+        - run: "! command -v shellcheck >/dev/null 2>&1"
+      run: shellcheck {staged_files}
+    - name: typos
+      skip:
+        - run: "! command -v typos >/dev/null 2>&1"
+      run: typos {staged_files}
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: npx commitlint --edit {1}
+
+pre-push:
+  jobs:
+    - name: cargo-test
+      run: cargo test --all-features

@@ -1,6 +1,6 @@
 ---
 title: Development
-description: Toolchain, commands, dual-framework verification and roadmap for contributing to sqlx-admin.
+description: Toolchain, quality gates, dual-framework verification and roadmap for sqlx-admin.
 nav: development
 ---
 
@@ -10,36 +10,78 @@ nav: development
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| Rust | 1.94+ | MSRV matches SQLx 0.9; edition 2024. |
+| Rust | 1.94+ | MSRV matches SQLx 0.9; edition 2024. `rust-toolchain.toml` follows stable. |
 | PostgreSQL | current stable | The only supported database in v0.1. |
+| Node.js | 20+ | Development tooling only (linting) - the product never needs it. |
 | Ruby + `github-pages` gem | only for docs | Preview the Jekyll site locally. |
+| Python 3 | for `yamllint` / `sqlfluff` | CI installs them; locally optional. |
 
-Every commit must pass formatting, clippy and tests:
+## Quality gates
+
+Every surface of the repository is linted. Run everything locally with:
 
 ```shell
-cargo fmt --all --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --all-features
+npm install                   # once
+scripts/lint.sh               # all available linters; missing tools are skipped
+```
+
+The authoritative matrix runs in CI (`.github/workflows/quality.yml`):
+
+| Surface | Tool | Config |
+| --- | --- | --- |
+| Rust formatting | `cargo fmt` | `rustfmt.toml` |
+| Rust lints | `clippy` + rustc lints | `clippy.toml`, `[workspace.lints]` in `Cargo.toml` |
+| Rust dependencies | `cargo-deny` | `deny.toml` |
+| Rust advisories | `cargo-audit` | - |
+| Rust MSRV | `cargo check` on 1.94 | `rust-toolchain.toml`, CI `msrv` job |
+| Markdown | `markdownlint-cli2` | `.markdownlint-cli2.jsonc` |
+| YAML | `yamllint` | `.yamllint.yml` |
+| TOML | `taplo` | `.taplo.toml` |
+| CSS | `stylelint` | `stylelint.config.mjs` |
+| JavaScript | `eslint` | `eslint.config.mjs` |
+| HTML | `htmlhint` | `.htmlhintrc` |
+| Shell | `shellcheck` | `.shellcheckrc` |
+| SQL | `sqlfluff` | `.sqlfluff` |
+| Links | `lychee` | `lychee.toml` |
+| Secrets | `gitleaks` | `.gitleaks.toml` |
+| Spelling | `typos` | `_typos.toml` |
+| Commit messages | `commitlint` | `commitlint.config.mjs` |
+| Editor defaults | EditorConfig | `.editorconfig` |
+
+Rules:
+
+- Fix the cause; suppressing a lint requires a comment with the reason.
+- Every new crate adds `[lints] workspace = true` to its `Cargo.toml`.
+- New file types must be wired into the configs and `scripts/lint.sh` in the same change.
+
+Install the git hooks (lefthook) to run the same checks before commits:
+
+```shell
+npm run hooks
 ```
 
 ## Workspace commands
 
 ```shell
 cargo build --workspace --all-features
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
+cargo deny check
+cargo audit
 docker compose up -d                     # ephemeral PostgreSQL for integration tests
 cargo run --example axum-saas-demo        # http://localhost:3000/admin
 cargo run --example actix-saas-demo       # http://localhost:3000/admin
 ```
 
-Integration tests that need a database use an ephemeral PostgreSQL instance.
-Never point them at a real developer or production database.
+Integration tests that need a database use an ephemeral PostgreSQL instance. Never point them at a
+real developer or production database.
 
 ## Dual-framework verification
 
-A milestone is not complete until the **same** end-to-end HTTP suite passes
-against both the Axum and the Actix-web test server. The core dispatcher is
-shared - if behavior differs between adapters, one of them has leaked logic that
-belongs in core.
+A milestone is not complete until the **same** end-to-end HTTP suite passes against both the Axum
+and the Actix-web test server. The core dispatcher is shared - if behavior differs between adapters,
+one of them has leaked logic that belongs in core.
 
 ## Roadmap
 
@@ -66,13 +108,22 @@ bundle install
 bundle exec jekyll serve          # http://localhost:4000/sqlx-admin/
 ```
 
-Documentation is part of the product: update `README.md`, both `llms.txt` files
-and the relevant docs page in the same pull request as your change. See
-[Contributing](contributing.md) for the exact contract.
+Documentation is part of the product: update `README.md`, both `llms.txt` files and the relevant
+docs page in the same pull request as your change. See [Contributing](contributing.md) for the
+exact contract.
 
 ## Repository conventions
 
 - Conventional Commits (`feat:`, `fix:`, `docs:`, ...).
 - One logical change per commit; docs with the code they describe.
 - No secrets, no generated build output, no `.env` files.
-- UI work goes through the [ui-ux-pro-max skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill).
+- UI work goes through the
+  [ui-ux-pro-max skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill).
+
+## Known dev-tooling advisories
+
+`npm audit` reports moderate/low advisories in transitive development dependencies of
+`markdownlint-cli2` (katex) and `htmlhint` (glob/minimatch). They are development-only, never
+shipped and have no runtime exposure; `npm audit --omit=dev` is clean. The suggested fixes downgrade
+the tools to older majors, so we track upstream releases instead and re-check at every dependency
+bump.

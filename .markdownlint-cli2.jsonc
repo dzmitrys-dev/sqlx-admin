@@ -1,0 +1,32 @@
+{
+  "$schema": "https://raw.githubusercontent.com/DavidAnson/markdownlint-cli2/main/schema/markdownlint-cli2-config-schema.json",
+  "globs": ["**/*.md"],
+  "ignores": [
+    "target/**",
+    "node_modules/**",
+    "vendor/**",
+    "docs/_site/**",
+    ".planning/**",
+    "SPEC.md"
+  ],
+  "config": {
+    "default": true,
+    "MD013": {
+      "line_length": 120,
+      "code_blocks": false,
+      "tables": false,
+      "headings": false
+    },
+    "MD024": { "siblings_only": true },
+    "MD025": { "front_matter_title": "" },
+    "MD033": {
+      "allowed_elements": [
+        "a", "br", "code", "details", "div", "em", "h1", "img",
+        "kbd", "p", "pre", "strong", "sub", "summary", "sup"
+      ]
+    },
+    "MD044": { "names": ["sqlx-admin", "SQLx", "Axum", "Actix-web", "PostgreSQL", "Askama", "Alpine.js", "GitHub", "crates.io"], "code_blocks": false },
+    "MD046": { "style": "fenced" },
+    "MD048": { "style": "backtick" }
+  }
+}

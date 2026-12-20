@@ -1,0 +1,28 @@
+# taplo policy - TOML formatting and linting.
+include = ["**/*.toml"]
+exclude = ["target/**", "vendor/**", "node_modules/**"]
+
+[formatting]
+align_entries = false
+align_comments = false
+array_trailing_comma = true
+array_auto_expand = true
+array_auto_collapse = true
+compact_arrays = true
+compact_inline_tables = false
+inline_table_expand = true
+column_width = 100
+indent_tables = false
+indent_entries = false
+indent_string = "    "
+trailing_newline = true
+reorder_keys = false
+allowed_blank_lines = 1
+
+# Cargo manifests: keep dependency tables sorted.
+[[rule]]
+include = ["**/Cargo.toml"]
+keys = ["dependencies", "dev-dependencies", "build-dependencies", "workspace.dependencies"]
+
+[rule.formatting]
+reorder_keys = true

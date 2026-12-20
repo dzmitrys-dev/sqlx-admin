@@ -1,0 +1,19 @@
+{
+  "extends": ["html5"],
+  "rules": {
+    "attr-lowercase": true,
+    "attr-no-duplication": true,
+    "attr-unsafe-chars": true,
+    "attr-value-double-quotes": true,
+    "doctype-first": true,
+    "doctype-html5": true,
+    "id-unique": true,
+    "inline-script-disabled": true,
+    "inline-style-disabled": true,
+    "space-tab-mixed-disabled": "space4",
+    "spec-char-escape": true,
+    "src-not-empty": true,
+    "tag-pair": true,
+    "tagname-lowercase": true
+  }
+}

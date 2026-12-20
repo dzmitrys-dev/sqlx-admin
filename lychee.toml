@@ -1,0 +1,25 @@
+# lychee link-checking policy - https://lychee.cli.rs
+cache = true
+max_cache_age = "2d"
+max_retries = 3
+retry_wait_time = 2
+timeout = 30
+method = "get"
+accept = ["200", "429"]
+
+exclude = [
+    # LinkedIn blocks automated clients.
+    "^https://www\\.linkedin\\.com/",
+    # Not deployed yet - remove these three at the v0.1.0 release.
+    "^https://dzmitrys-dev\\.github\\.io/sqlx-admin",
+    "^https://docs\\.rs/sqlx-admin",
+    "^https://crates\\.io/crates/sqlx-admin",
+    # Local development URLs are intentionally not reachable in CI.
+    "^http://localhost:3000",
+    "^http://127\\.0\\.0\\.1",
+]
+
+exclude_path = ["target", "node_modules", "docs/_site", "vendor", ".git"]
+
+# Use GET (not HEAD): many docs hosts reject HEAD.
+scheme = ["http", "https", "file"]

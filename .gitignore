@@ -47,6 +47,8 @@ node_modules/
 npm-debug.log*
 pnpm-debug.log*
 yarn-error.log*
+.eslintcache
+.stylelintcache
 
 # Jekyll / GitHub Pages (docs site is built from docs/)
 _site/

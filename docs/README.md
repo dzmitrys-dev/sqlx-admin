@@ -45,6 +45,7 @@ Source** to **GitHub Actions**.
 
 - Documentation is part of the product: update it in the same PR as code.
 - `docs/llms.txt` and the root `llms.txt` must stay in sync.
+- Markdown sources are linted: run `npm run lint:md` (or `scripts/lint.sh`) before committing.
 - UI changes go through the
   [ui-ux-pro-max skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill).
 - Flip `pre_release` in `_config.yml` to `false` when v0.1.0 ships.

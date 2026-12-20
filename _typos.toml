@@ -1,0 +1,17 @@
+# typos configuration - https://github.com/crate-ci/typos
+[files]
+extend-exclude = ["target/", "vendor/", "node_modules/", "docs/_site/"]
+
+[default]
+extend-ignore-identifiers-re = ["sqlx", "PgRow", "PgPool"]
+
+[default.extend-words]
+# Domain vocabulary typos would otherwise flag.
+actix = "actix"
+askama = "askama"
+axum = "axum"
+pgbouncer = "pgbouncer"
+rustls = "rustls"
+serde = "serde"
+sqlx = "sqlx"
+tokio = "tokio"

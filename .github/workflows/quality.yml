@@ -1,0 +1,195 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+jobs:
+  rust:
+    name: Rust - fmt, clippy, test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect workspace crates
+        id: crates
+        run: |
+          if compgen -G 'crates/*/Cargo.toml' > /dev/null; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy
+        if: steps.crates.outputs.found == 'true'
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Tests
+        if: steps.crates.outputs.found == 'true'
+        run: cargo test --all-features
+
+  msrv:
+    name: Rust - MSRV 1.94
+    runs-on: ubuntu-latest
+    env:
+      # Override rust-toolchain.toml (stable) so the MSRV is actually tested.
+      RUSTUP_TOOLCHAIN: 1.94.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect workspace crates
+        id: crates
+        run: |
+          if compgen -G 'crates/*/Cargo.toml' > /dev/null; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@1.94.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Check on MSRV
+        if: steps.crates.outputs.found == 'true'
+        run: cargo check --workspace --all-features
+
+  rust-policy:
+    name: Rust - deny, audit, typos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect workspace crates
+        id: crates
+        run: |
+          if compgen -G 'crates/*/Cargo.toml' > /dev/null; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-audit,typos
+      - name: Dependency policy (cargo-deny)
+        if: steps.crates.outputs.found == 'true'
+        run: cargo deny check
+      - name: Security advisories (cargo-audit)
+        if: steps.crates.outputs.found == 'true'
+        run: cargo audit
+      - name: Spell check (typos)
+        run: typos
+
+  docs-config:
+    name: Docs and config - md, yaml, toml, css, js, html
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: pip install yamllint
+      - name: Markdown
+        run: npx markdownlint-cli2
+      - name: YAML
+        run: yamllint .
+      - name: TOML
+        run: |
+          npx taplo fmt --check
+          npx taplo lint
+      - name: CSS
+        run: npx stylelint "docs/assets/css/**/*.css"
+      - name: JavaScript
+        run: npx eslint .
+      - name: HTML
+        run: npx htmlhint "docs/_layouts/**/*.html"
+
+  links:
+    name: Links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config lychee.toml --no-progress .
+          fail: true
+
+  shell-sql:
+    name: Shell and SQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ShellCheck
+        run: |
+          mapfile -t files < <(git ls-files '*.sh')
+          if [ "${#files[@]}" -gt 0 ]; then shellcheck "${files[@]}"; fi
+      - name: sqlfluff
+        run: |
+          pip install sqlfluff
+          mapfile -t files < <(git ls-files '*.sql')
+          if [ "${#files[@]}" -gt 0 ]; then sqlfluff lint "${files[@]}"; fi
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint PR commits
+        run: >-
+          npx commitlint
+          --from "${{ github.event.pull_request.base.sha }}"
+          --to "${{ github.event.pull_request.head.sha }}"
+          --verbose

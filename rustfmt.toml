@@ -1,0 +1,12 @@
+# rustfmt configuration - only stable options are used so `cargo fmt --check`
+# runs cleanly on the stable toolchain (see docs/development.md).
+edition = "2024"
+style_edition = "2024"
+max_width = 100
+tab_spaces = 4
+newline_style = "Unix"
+use_field_init_shorthand = true
+use_try_shorthand = true
+reorder_imports = true
+reorder_modules = true
+match_block_trailing_comma = true

@@ -1,0 +1,4 @@
+# gitleaks policy - secret scanning with the full upstream rule set.
+# Allowlist entries are added only for proven false positives, with a reason.
+[extend]
+useDefault = true

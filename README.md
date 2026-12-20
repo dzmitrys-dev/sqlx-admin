@@ -1,24 +1,26 @@
-<div align="center">
+# sqlx-admin
 
-<h1>sqlx-admin</h1>
-
-<p><strong>Drop-in, zero-config Admin UI for Rust (Axum &amp; Actix-web + SQLx).</strong><br>
-Single binary, zero Node.js, safe by default.</p>
-
-</div>
+**Drop-in, zero-config Admin UI for Rust (Axum & Actix-web + SQLx).**
+**Single binary, zero Node.js, safe by default.**
 
 [![status: pre-release](https://img.shields.io/badge/status-pre--release-f59e0b?style=flat-square)](#project-status)
-[![rust: 1.94+](https://img.shields.io/badge/rust-1.94%2B-dea584?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
-[![database: PostgreSQL](https://img.shields.io/badge/database-PostgreSQL-4169e1?style=flat-square&logo=postgresql&logoColor=white)](#)
-[![axum: 0.8](https://img.shields.io/badge/axum-0.8-0f172a?style=flat-square)](#)
-[![actix-web: 4](https://img.shields.io/badge/actix--web-4-0f172a?style=flat-square)](#)
+[![rust: 1.94+](https://img.shields.io/badge/rust-1.94%2B-dea584?style=flat-square)](https://www.rust-lang.org)
+[![database: PostgreSQL](https://img.shields.io/badge/database-PostgreSQL-4169e1?style=flat-square)](https://www.postgresql.org)
+[![Axum 0.8](https://img.shields.io/badge/axum-0.8-0f172a?style=flat-square)](https://github.com/tokio-rs/axum)
+[![Actix-web 4](https://img.shields.io/badge/actix--web-4-0f172a?style=flat-square)](https://actix.rs)
 [![license: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-22c55e?style=flat-square)](#license)
 
-[Documentation](https://dzmitrys-dev.github.io/sqlx-admin/) · [llms.txt](llms.txt) · [AGENTS.md](AGENTS.md) · [SPEC.md](SPEC.md)
+[Documentation](https://dzmitrys-dev.github.io/sqlx-admin/) ·
+[llms.txt](llms.txt) ·
+[AGENTS.md](AGENTS.md) ·
+[SPEC.md](SPEC.md)
 
-> **Independent community crate built for SQLx - not officially affiliated with LaunchBadge / the core SQLx team.**
+> **Independent community crate built for SQLx - not officially affiliated with LaunchBadge /
+> the core SQLx team.**
 
-`sqlx-admin` gives your Rust web app the Django Admin experience without an ORM rewrite. Mount one router and get a secure, server-rendered dashboard to browse, filter, edit and audit your PostgreSQL records - in one binary, with no Node.js toolchain and no separate service to deploy.
+`sqlx-admin` gives your Rust web app the Django Admin experience without an ORM rewrite. Mount one
+router and get a secure, server-rendered dashboard to browse, filter, edit and audit your PostgreSQL
+records - in one binary, with no Node.js toolchain and no separate service to deploy.
 
 ## Quickstart
 
@@ -52,16 +54,23 @@ let server = actix_web::HttpServer::new(move || actix_web::App::new()
     .service(admin.into_actix_scope("/admin")));
 ```
 
-The mount prefix is up to you (`/admin`, `/internal/db`, ...) - the panel adapts. The snippets show the v0.1 API designed in [SPEC.md](SPEC.md); the crates are not published yet (see [Project status](#project-status)).
+The mount prefix is up to you (`/admin`, `/internal/db`, ...) - the panel adapts. The snippets show
+the v0.1 API designed in [SPEC.md](SPEC.md); the crates are not published yet (see
+[Project status](#project-status)).
 
 ## What you get
 
-- **Schema-aware UI, zero config** - tables, columns, primary keys, foreign keys and PostgreSQL enums are discovered from the catalog at startup.
-- **Two frameworks, one engine** - a framework-agnostic core with thin Axum and Actix-web adapters; no duplicated templates or SQL.
-- **Safe by default** - identifiers allowlisted against the schema graph, values bound with `push_bind`, HMAC-signed CSRF tokens, read-only mode, column masking and audit logging.
-- **Zero build step** - Askama templates and `rust-embed` assets (CSS, Alpine.js, icons) compile into your binary. No Node.js, npm, webpack or Vite.
+- **Schema-aware UI, zero config** - tables, columns, primary keys, foreign keys and PostgreSQL
+  enums are discovered from the catalog at startup.
+- **Two frameworks, one engine** - a framework-agnostic core with thin Axum and Actix-web adapters;
+  no duplicated templates or SQL.
+- **Safe by default** - identifiers allowlisted against the schema graph, values bound with
+  `push_bind`, HMAC-signed CSRF tokens, read-only mode, column masking and audit logging.
+- **Zero build step** - Askama templates and `rust-embed` assets (CSS, Alpine.js, icons) compile
+  into your binary. No Node.js, npm, webpack or Vite.
 - **ORM-free** - works with your existing SQLx `PgPool`; keep your data layer exactly as it is.
-- **Type-aware forms** - `uuid`, integers, decimals, booleans, text, timestamps, JSON/JSONB and enums map to the right HTML input with client-side validation.
+- **Type-aware forms** - `uuid`, integers, decimals, booleans, text, timestamps, JSON/JSONB and
+  enums map to the right HTML input with client-side validation.
 
 ## How it works
 
@@ -82,7 +91,8 @@ HTTP request
                                     PostgreSQL (SQLx)
 ```
 
-The adapters only translate HTTP types in and out (target: under 500 lines each). Every path, table and column is resolved inside `sqlx-admin-core`.
+The adapters only translate HTTP types in and out (target: under 500 lines each). Every path, table
+and column is resolved inside `sqlx-admin-core`.
 
 ## Workspace
 
@@ -104,7 +114,8 @@ The adapters only translate HTTP types in and out (target: under 500 lines each)
 
 ## Project status
 
-Pre-release. The repository is developed spec-first: `SPEC.md` is the contract, and the Cargo workspace follows the phased plan below.
+Pre-release. The repository is developed spec-first: `SPEC.md` is the contract, and the Cargo
+workspace follows the phased plan below.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -118,7 +129,8 @@ No crate has been published to crates.io yet. Star or watch the repository to fo
 
 ## Development
 
-Prerequisites: Rust 1.94+ (edition 2024), PostgreSQL, and - only for the docs site - Ruby with the `github-pages` gem.
+Prerequisites: Rust 1.94+ (edition 2024), PostgreSQL, and - only for the docs site - Ruby with the
+`github-pages` gem.
 
 ```shell
 cargo fmt --all --check
@@ -129,17 +141,29 @@ cargo run --example axum-saas-demo     # http://localhost:3000/admin
 cargo run --example actix-saas-demo    # http://localhost:3000/admin
 ```
 
+Run every linter (Rust, docs, YAML, TOML, CSS, JS, HTML, shell, SQL, links, secrets,
+spelling):
+
+```shell
+npm install
+scripts/lint.sh
+```
+
 Preview this documentation locally:
 
 ```shell
 cd docs && bundle install && bundle exec jekyll serve
 ```
 
-Contribution rules - including the documentation maintenance contract and the UI design workflow - live in [`AGENTS.md`](AGENTS.md) and on the [Contributing](https://dzmitrys-dev.github.io/sqlx-admin/contributing.html) page.
+Contribution rules - including the documentation maintenance contract and the UI design workflow -
+live in [`AGENTS.md`](AGENTS.md) and on the
+[Contributing](https://dzmitrys-dev.github.io/sqlx-admin/contributing.html) page.
 
 ## Creator
 
-Built and maintained by **[Dzmitry Sukhau](https://www.linkedin.com/in/dzmitrys/)** - AI-Native Solution Architect | .NET, Azure, Python, TypeScript, Rust | Enterprise AI, Cloud Architecture, High-Load Systems.
+Built and maintained by **[Dzmitry Sukhau](https://www.linkedin.com/in/dzmitrys/)** - AI-Native
+Solution Architect | .NET, Azure, Python, TypeScript, Rust | Enterprise AI, Cloud Architecture,
+High-Load Systems.
 
 More projects by the same maker:
 
@@ -148,8 +172,11 @@ More projects by the same maker:
 
 ## For AI agents
 
-Read in this order: [`AGENTS.md`](AGENTS.md) for operating rules, [`SPEC.md`](SPEC.md) for the architecture contract, [`llms.txt`](llms.txt) for a map of the repository and published docs. Keep the documentation set in sync with your changes.
+Read in this order: [`AGENTS.md`](AGENTS.md) for operating rules, [`SPEC.md`](SPEC.md) for the
+architecture contract, [`llms.txt`](llms.txt) for a map of the repository and published docs. Keep
+the documentation set in sync with your changes.
 
 ## License
 
-Dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option - the standard Rust ecosystem choice.
+Dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option - the standard
+Rust ecosystem choice.

@@ -1,0 +1,6 @@
+# shellcheck policy - https://www.shellcheck.net
+shell=bash
+enable=all
+external-sources=true
+# SC2317: "command is unreachable" - false positives inside trap handlers.
+disable=SC2317

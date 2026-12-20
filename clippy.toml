@@ -1,0 +1,34 @@
+# clippy configuration - read by every clippy invocation in the workspace.
+# Lint levels live in the workspace root Cargo.toml ([workspace.lints]).
+msrv = "1.94"
+
+# Never silently change a public API just to silence a lint.
+avoid-breaking-exported-api = true
+
+# Tests may unwrap/expect; library and example code may not (enforced by
+# clippy::unwrap_used / clippy::expect_used in Cargo.toml).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+# Complexity budgets - keep functions small and data types shallow.
+cognitive-complexity-threshold = 20
+too-many-arguments-threshold = 6
+too-many-lines-threshold = 100
+type-complexity-threshold = 200
+single-char-binding-names-threshold = 4
+
+# Extend the default list; ".." keeps clippy's built-in entries.
+doc-valid-idents = [
+    "PostgreSQL",
+    "SQLx",
+    "Axum",
+    "Actix",
+    "Actix-web",
+    "Askama",
+    "Alpine.js",
+    "JSONB",
+    "PgPool",
+    "PgRow",
+    "rustls",
+    "..",
+]
