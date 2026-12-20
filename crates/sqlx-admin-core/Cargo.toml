@@ -13,5 +13,15 @@ authors.workspace = true
 keywords = ["admin", "postgres", "sqlx", "web", "database"]
 categories = ["web-programming", "database"]
 
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies]
+http.workspace = true
+percent-encoding.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+
 [lints]
 workspace = true

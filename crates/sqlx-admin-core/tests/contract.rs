@@ -1,0 +1,64 @@
+//! End-to-end tracer test: one request through the public core API only.
+
+// Same documented exception as the library: sqlx 0.9 brings two hashbrown
+// majors into the dependency graph (see src/lib.rs).
+#![allow(clippy::multiple_crate_versions)]
+
+use http::{Method, StatusCode, header::ALLOW};
+use sqlx_admin_core::{AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody, Route};
+
+/// Builds a minimal owned request for `method` + `path`.
+fn request(method: Method, path: &str) -> AdminRequest {
+    AdminRequest {
+        method,
+        path: path.to_owned(),
+        query_string: None,
+        headers: http::HeaderMap::new(),
+        cookies: Vec::new(),
+        body_bytes: Vec::new(),
+        actor: None,
+    }
+}
+
+#[test]
+fn get_root_dispatches_dashboard_and_renders_an_empty_501() {
+    let panel = AdminPanel::new(AdminConfig::default());
+
+    let error = panel.handle(request(Method::GET, "/")).unwrap_err();
+    assert!(matches!(
+        error,
+        AdminError::NotImplemented {
+            route: Route::Dashboard
+        }
+    ));
+
+    let response = error.into_response();
+    assert_eq!(response.status, StatusCode::NOT_IMPLEMENTED);
+    assert_eq!(response.body, ResponseBody::Empty);
+}
+
+#[test]
+fn unknown_path_maps_to_404() {
+    let panel = AdminPanel::new(AdminConfig::default());
+
+    let error = panel
+        .handle(request(Method::GET, "/no-such-page"))
+        .unwrap_err();
+    assert!(matches!(error, AdminError::NotFound { .. }));
+
+    let response = error.into_response();
+    assert_eq!(response.status, StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn wrong_method_maps_to_405_with_allow_header() {
+    let panel = AdminPanel::new(AdminConfig::default());
+
+    let error = panel.handle(request(Method::POST, "/")).unwrap_err();
+    assert!(matches!(error, AdminError::MethodNotAllowed { .. }));
+
+    let response = error.into_response();
+    assert_eq!(response.status, StatusCode::METHOD_NOT_ALLOWED);
+    let allow = response.headers.get(ALLOW).unwrap().to_str().unwrap();
+    assert_eq!(allow, "GET");
+}
