@@ -1,9 +1,10 @@
 //! Shared end-to-end HTTP harness for the `sqlx-admin` adapters.
 //!
-//! One request table ([`cases`]) runs unchanged against every adapter, and
-//! each adapter's normalized response ([`Observed`]) is compared with the
-//! oracle: [`AdminPanel::handle`](sqlx_admin_core::AdminPanel::handle) called
-//! directly on the equivalent [`AdminRequest`](sqlx_admin_core::AdminRequest)
+//! One request table ([`cases`]) runs unchanged against every adapter under
+//! every mount prefix ([`mount_prefixes`]), and each adapter's normalized
+//! response ([`Observed`]) is compared with the oracle:
+//! [`AdminPanel::handle`](sqlx_admin_core::AdminPanel::handle) called directly
+//! on the equivalent [`AdminRequest`](sqlx_admin_core::AdminRequest)
 //! ([`core_response`]). No network, no live server, no PostgreSQL - parity is
 //! proven in process (D-05, D-06).
 
@@ -28,18 +29,91 @@ pub struct Case {
     pub body: &'static [u8],
 }
 
-/// The shared request table.
+/// One `GET` case with an empty body.
+fn get(path: &'static str) -> Case {
+    Case {
+        method: Method::GET,
+        path,
+        body: b"",
+    }
+}
+
+/// One `POST` case carrying `body`.
+fn post(path: &'static str, body: &'static [u8]) -> Case {
+    Case {
+        method: Method::POST,
+        path,
+        body,
+    }
+}
+
+/// One `HEAD` case with an empty body.
+fn head(path: &'static str) -> Case {
+    Case {
+        method: Method::HEAD,
+        path,
+        body: b"",
+    }
+}
+
+/// One `OPTIONS` case with an empty body.
+fn options(path: &'static str) -> Case {
+    Case {
+        method: Method::OPTIONS,
+        path,
+        body: b"",
+    }
+}
+
+/// The mount prefixes every case runs under.
 ///
-/// The walking skeleton proves one entry point; the full route matrix (eight
-/// routes, 405, 301, 400, 404) grows here in 02-03 without touching either
-/// adapter test.
+/// Callers normalize each prefix through
+/// [`AdminConfig::base_path`](sqlx_admin_core::AdminConfig::base_path) before
+/// building a URL: `"/admin/"` collapses to `"/admin"`, so the last entry
+/// proves the normalization instead of accidentally requesting
+/// `"/admin//users"`.
+#[must_use]
+pub fn mount_prefixes() -> [&'static str; 4] {
+    ["", "/admin", "/internal/db", "/admin/"]
+}
+
+/// The shared request table: the D-07 parity matrix.
+///
+/// Eight routes, an encoded slash, a query, a wrong method, a route that
+/// accepts POST, three non-canonical redirects, a malformed escape, an
+/// unknown path, HEAD and OPTIONS. No expected answer is ever hardcoded here:
+/// [`core_response`] is the oracle, and both frameworks run this table
+/// unchanged - no case is filtered, skipped or reordered per adapter.
 #[must_use]
 pub fn cases() -> Vec<Case> {
-    vec![Case {
-        method: Method::GET,
-        path: "/",
-        body: b"",
-    }]
+    vec![
+        // The eight documented routes: recognized, not yet implemented (501).
+        get("/"),
+        get("/assets/css/app.css"),
+        get("/users"),
+        get("/users/new"),
+        get("/users/42"),
+        get("/api/fk-lookup/users"),
+        get("/audit-logs"),
+        get("/schema/refresh"),
+        // An encoded slash stays one segment; a query is stripped by the parser.
+        get("/users/a%2Fb"),
+        get("/users?page=2"),
+        // Wrong method (405 + Allow) and a route that accepts POST (501).
+        post("/", b"{}"),
+        post("/schema/refresh", b"{}"),
+        // Non-canonical paths: 301 to the canonical form, the last one keeps
+        // the query string the adapter delivers separately.
+        get("/users/"),
+        get("//users"),
+        get("/users/?page=2"),
+        // A malformed escape (400) and an unknown path (404).
+        get("/users/%ZZ"),
+        get("/nope/x/y/z"),
+        // HEAD is checked like GET; OPTIONS is 405 with the Allow list.
+        head("/users"),
+        options("/"),
+    ]
 }
 
 /// The observable parts of one response that every adapter must agree on.

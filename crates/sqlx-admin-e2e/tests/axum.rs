@@ -16,7 +16,7 @@ use axum::{
 };
 use sqlx_admin_axum::AdminPanelAxumExt;
 use sqlx_admin_core::{AdminConfig, AdminPanel};
-use sqlx_admin_e2e::{Case, Observed, cases};
+use sqlx_admin_e2e::{Case, Observed, cases, mount_prefixes};
 use tower::ServiceExt;
 
 /// A panel with the default configuration; the adapter rewrites its base path.
@@ -53,7 +53,11 @@ async fn send(router: &Router, case: &Case, base: &str) -> Result<Observed, Box<
 
 #[tokio::test]
 async fn axum_matches_core_for_every_case_and_prefix() -> Result<(), Box<dyn Error>> {
-    for base in ["", "/admin"] {
+    for prefix in mount_prefixes() {
+        // URLs are built from the NORMALIZED prefix, so "/admin/" is mounted
+        // and requested exactly like "/admin" (never "/admin//users").
+        let config = AdminConfig::new().base_path(prefix);
+        let base = config.base_path_value();
         let router = panel().into_axum_router(base);
         for case in cases() {
             let observed = send(&router, &case, base).await?;

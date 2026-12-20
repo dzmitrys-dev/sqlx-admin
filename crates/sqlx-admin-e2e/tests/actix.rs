@@ -16,7 +16,7 @@ use actix_web::{
 };
 use sqlx_admin_actix::AdminPanelActixExt;
 use sqlx_admin_core::{AdminConfig, AdminPanel};
-use sqlx_admin_e2e::{Observed, cases};
+use sqlx_admin_e2e::{Observed, cases, mount_prefixes};
 
 /// A panel with the default configuration; the adapter rewrites its base path.
 fn panel() -> AdminPanel {
@@ -33,7 +33,11 @@ fn header(headers: &HeaderMap, name: &str) -> Option<String> {
 
 #[tokio::test]
 async fn actix_matches_core_for_every_case_and_prefix() -> Result<(), Box<dyn Error>> {
-    for base in ["", "/admin"] {
+    for prefix in mount_prefixes() {
+        // URLs are built from the NORMALIZED prefix, so "/admin/" is mounted
+        // and requested exactly like "/admin" (never "/admin//users").
+        let config = AdminConfig::new().base_path(prefix);
+        let base = config.base_path_value();
         let app = test::init_service(App::new().service(panel().into_actix_scope(base))).await;
         for case in cases() {
             let method = Method::from_bytes(case.method.as_str().as_bytes())
