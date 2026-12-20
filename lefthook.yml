@@ -47,4 +47,9 @@ commit-msg:
 pre-push:
   jobs:
     - name: cargo-test
-      run: cargo test --all-features
+      run: |
+        if compgen -G 'crates/*/Cargo.toml' > /dev/null; then
+          cargo test --all-features
+        else
+          echo "No workspace crates yet - skipping cargo test (see SPEC.md Phase 1)."
+        fi
