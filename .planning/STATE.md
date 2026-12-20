@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 1
 current_phase_name: Workspace Foundation & Core Contract
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-12-20T09:14:57.093Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-12-20T09:23:06.514Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 1 execution started
-state_head: 0e12c3db6f824c2abe63351be02feefb2e24dff7
+state_head: 5835203ce7f30cb8394a07decf0d50a414d5bd74
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 1 (Workspace Foundation & Core Contract) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 1 execution started
 
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | 5 min | 1 tasks | 11 files |
 | Phase 01 P02 | 1 min | 2 tasks | 6 files |
+| Phase 01 P03 | 2 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Crate-local allow for clippy::multiple_crate_versions (sqlx hashbrown duplicate); [workspace.lints] untouched
 - [Phase 01]: Redirect Location = base_path + canonical path, parsed through HeaderValue (never from_static on request data)
 - [Phase 01]: Targeted { crate = "hashbrown" } deny skip with rationale; multiple-versions stays deny (http skip deferred to Phase 2)
+- [Phase 01]: Route canonicalization rebuilds from RAW segments before decoding; a redirect appends the query only when non-empty
+- [Phase 01]: Asset segments reject a decoded slash or backslash on top of the global dot/control checks
+- [Phase 01]: Contract 404 test moved to /no-such-page/1/2 - a single segment is a valid table route (D-07)
 
 ### Pending Todos
 
@@ -91,6 +95,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T09:14:57.068Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-12-20T09:23:06.486Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

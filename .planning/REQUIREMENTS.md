@@ -26,7 +26,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [ ] **CORE-02**: One typed `AdminError` enum (`thiserror`); core never panics on request data.
 - [x] **CORE-03**: `sqlx-admin-core` has zero dependencies on `axum` or `actix-web` (including
   dev-dependencies).
-- [ ] **CORE-04**: Route parsing covers `/`, `/assets/{file}`, `/{table}`, `/{table}/new`,
+- [x] **CORE-04**: Route parsing covers `/`, `/assets/{file}`, `/{table}`, `/{table}/new`,
   `/{table}/{pk}`, `/api/fk-lookup/{table}`, `/audit-logs` and `/schema/refresh`.
 
 ### Framework Adapters (ADAPT)
@@ -176,7 +176,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CORE-01 | Phase 1 | Pending |
 | CORE-02 | Phase 1 | Pending |
 | CORE-03 | Phase 1 | Complete |
-| CORE-04 | Phase 1 | Pending |
+| CORE-04 | Phase 1 | Complete |
 | ADAPT-01 | Phase 2 | Pending |
 | ADAPT-02 | Phase 2 | Pending |
 | ADAPT-03 | Phase 2 | Pending |
