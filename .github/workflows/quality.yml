@@ -59,6 +59,11 @@ jobs:
       - name: Tests
         if: steps.crates.outputs.found == 'true'
         run: cargo test --all-features
+      - name: Framework separation (core must not depend on axum or actix-web)
+        if: steps.crates.outputs.found == 'true'
+        run: |
+          out=$(cargo tree -p sqlx-admin-core -e normal,dev)
+          ! grep -Eq ' (axum|actix-web) v[0-9]' <<<"$out"
 
   msrv:
     name: Rust - MSRV 1.94
