@@ -57,7 +57,7 @@ Plans:
   3. The shared end-to-end HTTP suite runs unchanged against both framework test servers and passes.
   4. Mounting under an arbitrary base path (e.g. `/admin`) works identically in both adapters, and generated links include the base path.
   5. Each adapter crate stays under 500 LOC and contains no business logic or HTML.
-**Plans:** 2/5 plans executed
+**Plans:** 3/5 plans executed
 
 Plans:
 **Wave 1**
@@ -65,7 +65,7 @@ Plans:
 - [x] 02-02-PLAN.md - Query-preserving 301 redirect in core (TDD)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-05-PLAN.md - Walking skeleton on Actix-web: same suite unchanged, http 0.2 -> 1.x boundary, deny skips
+- [x] 02-05-PLAN.md - Walking skeleton on Actix-web: same suite unchanged, http 0.2 -> 1.x boundary, deny skips
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-03-PLAN.md - Full parity matrix over four mount prefixes plus adapter LOC guards
@@ -136,7 +136,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
-| 2. Dual-Framework Walking Skeleton | 2/5 | In Progress | - |
+| 2. Dual-Framework Walking Skeleton | 3/5 | In Progress | - |
 | 3. Schema Introspection & Read-Only Browser | 0/0 | Not started | - |
 | 4. CRUD Write Paths | 0/0 | Not started | - |
 | 5. Security Guardrails & Audit | 0/0 | Not started | - |

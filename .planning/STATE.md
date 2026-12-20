@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 2
 current_phase_name: Dual-Framework Walking Skeleton
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-12-20T17:22:57.116Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-12-20T17:30:46.994Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 2 execution started
-state_head: c899e83ae3ec11f3689ccb95e9fc1be24ec5ae33
+state_head: 23c9d8ae1349355e9470283d2f51d9981895db9a
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 10
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 2 (Dual-Framework Walking Skeleton) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 2 execution started
 
@@ -63,6 +63,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 1 P05 | 4 min | 3 tasks | 6 files |
 | Phase 2 P01 | 8 min | 1 tasks | 10 files |
 | Phase 2 P2 | 3 min | 2 tasks | 1 files |
+| Phase 02 P05 | 4 min | 1 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,10 @@ Recent decisions affecting current work:
 - [Phase 2]: core_response returns Observed directly (clippy::unnecessary_wraps is denied); assert_matches_core keeps the Result
 - [Phase 2]: The redirect query rides on the Location, not the parsed path: handle appends query_string only when the target has no inline '?'
 - [Phase 2]: An empty query string is treated exactly like None - a bare '?' never reaches the Location
+- [Phase 02]: Actix boundary: http 0.2 -> 1.x via validating constructors only (from_bytes, as_str().parse(), from_u16), invalid entries skipped, duplicates preserved with append
+- [Phase 02]: actix-web workspace dependency with default features off (advisory h2/cookie); deny.toml documents the http and syn duplicate skips
+- [Phase 02]: The unparsable-method branch is the only error the Actix adapter names itself; every other failure goes through core AdminError::into_response (D-14)
+- [Phase 02]: Non-None AdminActor path is compile-verified only: actix-web 4.24 TestRequest has no request-extension injection, so the E2E table covers the None default (D-11)
 
 ### Pending Todos
 
@@ -109,6 +114,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T17:22:57.057Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-12-20T17:30:46.938Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None
