@@ -29,6 +29,10 @@ deny = [
 skip = [
     # sqlx 0.9.1 uses hashbrown 0.16 (hashlink) and 0.17 (indexmap) internally.
     { crate = "hashbrown" },
+    # axum/tower use http 1.x; actix-web/actix-http/actix-router still use http 0.2.
+    { crate = "http" },
+    # Proc-macro host deps: derive_more-impl on syn 2, actix codegen deps on syn 3.
+    { crate = "syn" },
 ]
 skip-tree = []
 

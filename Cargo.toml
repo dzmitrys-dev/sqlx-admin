@@ -17,6 +17,9 @@ documentation = "https://docs.rs/sqlx-admin"
 authors = ["Dzmitry Sukhau <https://www.linkedin.com/in/dzmitrys/>"]
 
 [workspace.dependencies]
+# Default features pull h2 and cookie, which carry RustSec advisories; features
+# are additive, so an embedding app that enables them loses nothing.
+actix-web = { version = "4", default-features = false }
 axum = "0.8"
 http = "1"
 percent-encoding = "2"

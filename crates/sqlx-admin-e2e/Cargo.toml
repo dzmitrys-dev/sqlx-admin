@@ -19,7 +19,9 @@ http.workspace = true
 sqlx-admin-core = { path = "../sqlx-admin-core", version = "0.0.1" }
 
 [dev-dependencies]
+actix-web.workspace = true
 axum.workspace = true
+sqlx-admin-actix = { path = "../sqlx-admin-actix", version = "0.0.1" }
 sqlx-admin-axum = { path = "../sqlx-admin-axum", version = "0.0.1" }
 tokio.workspace = true
 tower.workspace = true

@@ -16,5 +16,18 @@ categories = ["web-programming::http-server"]
 [lints]
 workspace = true
 
+[dependencies]
+actix-web.workspace = true
+# Actix re-exports http 0.2 while the core DTOs use 1.x (D-10): the adapter
+# needs the 1.x types directly to build an AdminRequest. No core re-export.
+http.workspace = true
+# Cargo does not support `version.workspace = true` inside a dependency entry
+# (verified on cargo 1.98: "invalid type: map, expected a string"), so the
+# workspace version is repeated literally; bump it with [workspace.package].
+sqlx-admin-core = { path = "../sqlx-admin-core", version = "0.0.1" }
+
+[dev-dependencies]
+tokio.workspace = true
+
 [package.metadata.docs.rs]
 all-features = true
