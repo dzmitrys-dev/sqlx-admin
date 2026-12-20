@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v0.1.0
 current_phase: 1
 current_phase_name: Workspace Foundation & Core Contract
-status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-12-20T09:32:30.166Z"
+status: verifying
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-12-20T09:40:20.857Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 1 execution started
-state_head: a7fb14e131c10117fad047014a3d1f8420628099
+state_head: ae052d483fe22ae7e53c81107faae7ba37a5c70e
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 4
+  completed_plans: 5
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 
 Phase: 1 (Workspace Foundation & Core Contract) — EXECUTING
 Plan: 5 of 5
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-20 — Phase 1 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P02 | 1 min | 2 tasks | 6 files |
 | Phase 01 P03 | 2 min | 3 tasks | 2 files |
 | Phase 01 P04 | 3 min | 2 tasks | 2 files |
+| Phase 1 P05 | 4 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Contract 404 test moved to /no-such-page/1/2 - a single segment is a valid table route (D-07)
 - [Phase 01]: AdminError Database/Internal bodies render fixed generic messages; their payloads are kept for logging only (D-15)
 - [Phase 01]: AdminResponse::text stores the string as ResponseBody::Html; the Content-Type header decides rendering (D-11, RESEARCH A1)
+- [Phase 1]: Normalization lives in the base_path builder; an empty result means the panel is mounted at the root
+- [Phase 1]: HEAD is an effective method for the allow-list check; Route stays method-free and the request is never mutated
+- [Phase 1]: Test assertions avoid panic! because the workspace denies clippy::all (including clippy::panic) in test code too
 
 ### Pending Todos
 
@@ -98,6 +102,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T09:32:30.133Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-12-20T09:40:20.826Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None
