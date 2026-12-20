@@ -33,15 +33,14 @@ run_npx() {
 }
 
 # ---- Rust -----------------------------------------------------------------
-run "rustfmt" cargo fmt --all --check
-
 if compgen -G 'crates/*/Cargo.toml' >/dev/null; then
+  run "rustfmt" cargo fmt --all --check
   run "clippy" cargo clippy --all-targets --all-features -- -D warnings
   run "cargo test" cargo test --all-features
   run "cargo-deny" cargo deny check
   run "cargo-audit" cargo audit
 else
-  printf '\n==> clippy/test/deny/audit (skipped: no crates yet - see SPEC.md Phase 1)\n'
+  printf '\n==> rustfmt/clippy/test/deny/audit (skipped: no crates yet - see SPEC.md Phase 1)\n'
 fi
 
 # ---- Docs and configuration ----------------------------------------------

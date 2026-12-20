@@ -51,6 +51,7 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: Formatting
+        if: steps.crates.outputs.found == 'true'
         run: cargo fmt --all --check
       - name: Clippy
         if: steps.crates.outputs.found == 'true'
