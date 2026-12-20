@@ -51,8 +51,7 @@ be read. See [Configuration](configuration.md) for every builder option.
 
 ```rust
 let admin = create_admin(pool.clone()).await?;
-let app = axum::Router::new()
-    .nest("/admin", admin.into_axum_router());
+let app = axum::Router::new().merge(admin.into_axum_router("/admin"));
 ```
 
 ## 3b. Mount in Actix-web 4
@@ -68,9 +67,10 @@ let server = actix_web::HttpServer::new(move || {
 
 Start your application and visit <http://localhost:3000/admin>.
 
-The mount prefix is arbitrary: `/admin`, `/internal/db` or anything else. The
-panel discovers its own base path, so links, assets and the Alpine.js helpers
-keep working under any prefix.
+The mount prefix is whatever you pass to the mount call: `/admin`,
+`/internal/db` or anything else. The adapter normalizes it, writes it into the
+panel, and renders links and redirects from that single value, so they stay
+consistent under any prefix.
 
 ## 5. Protect it
 

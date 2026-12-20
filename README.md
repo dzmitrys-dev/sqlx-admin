@@ -40,8 +40,7 @@ let admin = AdminPanel::builder(pool)
 use sqlx_admin::AdminPanel;
 
 let admin = AdminPanel::builder(pool).build().await?;
-let app = axum::Router::new()
-    .nest("/admin", admin.into_axum_router());
+let app = axum::Router::new().merge(admin.into_axum_router("/admin"));
 ```
 
 ### Actix-web 4
@@ -103,6 +102,7 @@ and column is resolved inside `sqlx-admin-core`.
 | `sqlx-admin-axum` | Thin Axum 0.8 adapter | Planned |
 | `sqlx-admin-actix` | Thin Actix-web 4 adapter | Planned |
 | `sqlx-admin-macros` | Optional `#[derive(AdminResource)]` proc macro | Planned |
+| `sqlx-admin-e2e` | Unpublished shared parity suite: one request table runs unchanged against both adapters and must match the core dispatcher | Internal (unpublished) |
 
 ## Documentation
 
