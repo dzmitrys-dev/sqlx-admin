@@ -14,7 +14,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [ ] **SETUP-01**: Five-crate Cargo workspace (`sqlx-admin`, `sqlx-admin-core`,
   `sqlx-admin-axum`, `sqlx-admin-actix`, `sqlx-admin-macros`) builds on Rust 1.94 / edition 2024
   with `[lints] workspace = true` in every crate.
-- [ ] **SETUP-02**: All five crate names are reserved on crates.io with `v0.0.1` placeholders
+- [x] **SETUP-02**: All five crate names are reserved on crates.io with `v0.0.1` placeholders
   carrying real metadata (description, license, repository, docs.rs config).
 - [ ] **SETUP-03**: CI gates pass: `cargo fmt --check`, `cargo clippy -D warnings`,
   `cargo test`, MSRV 1.94 check, `cargo deny check`, `cargo audit`, and the docs/config linters.
@@ -171,7 +171,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | SETUP-01 | Phase 1 | Pending |
-| SETUP-02 | Phase 1 | Pending |
+| SETUP-02 | Phase 1 | Complete |
 | SETUP-03 | Phase 1 | Pending |
 | CORE-01 | Phase 1 | Pending |
 | CORE-02 | Phase 1 | Pending |
