@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 2
 current_phase_name: Dual-Framework Walking Skeleton
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-12-20T17:30:46.994Z"
+stopped_at: Completed 02-03-PLAN.md
+last_updated: "2026-12-20T17:42:38.798Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 2 execution started
-state_head: 23c9d8ae1349355e9470283d2f51d9981895db9a
+state_head: 691119d4c5b8214cec2351ff4f938a315329b611
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 9
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 2 (Dual-Framework Walking Skeleton) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 2 execution started
 
@@ -64,6 +64,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 2 P01 | 8 min | 1 tasks | 10 files |
 | Phase 2 P2 | 3 min | 2 tasks | 1 files |
 | Phase 02 P05 | 4 min | 1 tasks | 7 files |
+| Phase 02 P03 | 6 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,9 @@ Recent decisions affecting current work:
 - [Phase 02]: actix-web workspace dependency with default features off (advisory h2/cookie); deny.toml documents the http and syn duplicate skips
 - [Phase 02]: The unparsable-method branch is the only error the Actix adapter names itself; every other failure goes through core AdminError::into_response (D-14)
 - [Phase 02]: Non-None AdminActor path is compile-verified only: actix-web 4.24 TestRequest has no request-extension injection, so the E2E table covers the None default (D-11)
+- [Phase 02]: The e2e oracle never hardcodes an expected status: a Case is (method, path, body) only, and core_response decides the answer
+- [Phase 02]: Parity runners are duplicated per test file on purpose: adapters are dev-dependencies of test targets only, so they cannot live in the e2e lib
+- [Phase 02]: LOC/logic-free guards use include_str! on their own crate only, token-boundary manifest matching and lowercased source markers; both were mutation-checked
 
 ### Pending Todos
 
@@ -114,6 +118,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T17:30:46.938Z
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-12-20T17:42:38.739Z
+Stopped at: Completed 02-03-PLAN.md
 Resume file: None

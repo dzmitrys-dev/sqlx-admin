@@ -35,7 +35,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
   request/response types, and stays under 500 LOC.
 - [ ] **ADAPT-02**: Actix-web 4 adapter mounts via an extension trait with behavior identical to
   Axum, and stays under 500 LOC.
-- [ ] **ADAPT-03**: One shared end-to-end HTTP suite runs unchanged against both framework test
+- [x] **ADAPT-03**: One shared end-to-end HTTP suite runs unchanged against both framework test
   servers.
 - [ ] **ADAPT-04**: Both adapters strip an arbitrary mount base path identically, and the panel
   renders its base path into templates.
@@ -179,7 +179,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CORE-04 | Phase 1 | Complete |
 | ADAPT-01 | Phase 2 | Pending |
 | ADAPT-02 | Phase 2 | Pending |
-| ADAPT-03 | Phase 2 | Pending |
+| ADAPT-03 | Phase 2 | Complete |
 | ADAPT-04 | Phase 2 | Pending |
 | SCHEMA-01 | Phase 3 | Pending |
 | SCHEMA-02 | Phase 3 | Pending |
