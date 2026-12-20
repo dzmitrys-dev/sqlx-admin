@@ -15,13 +15,26 @@ SQL builder or asset is duplicated.
 | Crate | Depends on | Responsibility |
 | --- | --- | --- |
 | `sqlx-admin-core` | SQLx, Askama, rust-embed, serde, ... (never Axum or Actix-web) | `AdminPanel`, `SchemaGraph`, query builders, HTML rendering, assets, CSRF, audit logging, `AdminError`. |
-| `sqlx-admin-axum` | `axum` 0.8, `tower` 0.5, core | Translate `axum::extract::Request` to `AdminRequest`, `AdminResponse` back to `axum::response::Response`. |
-| `sqlx-admin-actix` | `actix-web` 4, core | Translate `HttpRequest` + `web::Bytes` to `AdminRequest`, `AdminResponse` to `HttpResponse`. |
+| `sqlx-admin-axum` | `axum` 0.8, `tower` 0.5 (tests), core | Translate `axum::extract::Request` to `AdminRequest`, `AdminResponse` back to `axum::response::Response`; mount through `AdminPanelAxumExt::into_axum_router(base_path)`. |
+| `sqlx-admin-actix` | `actix-web` 4, `http` 1.x, core | Translate `HttpRequest` + `web::Bytes` to `AdminRequest`, `AdminResponse` to `HttpResponse`; mount through `AdminPanelActixExt::into_actix_scope(base_path)`. |
+| `sqlx-admin-e2e` | both adapters + core (dev-dependencies) | Unpublished shared parity suite: one request table runs unchanged against both adapters and must equal `AdminPanel::handle`. |
 | `sqlx-admin-macros` | proc-macro only | Optional `#[derive(AdminResource)]` ergonomics. |
 | `sqlx-admin` | core + feature-gated adapters | The umbrella facade users depend on. |
 
 Adapters target fewer than 500 lines each. If logic is needed in both, it
 belongs in core.
+
+The adapter boundary is one extension trait per framework:
+`AdminPanelAxumExt::into_axum_router(base_path)` and
+`AdminPanelActixExt::into_actix_scope(base_path)` consume the panel, normalize
+the base path through `AdminConfig` and return the framework object already
+mounted at that prefix. `AdminConfig::strip_mount` is the single source of
+truth for the mount prefix: both adapters strip it from the full request path
+before dispatch, so the path reaching `AdminPanel::handle` is always relative
+to the mount. The Axum adapter mounts with `Router::nest_service` and reads
+`OriginalUri` - a documented deviation from the literal `nest` wording,
+because `nest` does not match the trailing-slash URL `/admin/` while Actix's
+`web::scope` does.
 
 ## Request flow
 

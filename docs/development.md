@@ -67,6 +67,7 @@ cargo build --workspace --all-features
 cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
+cargo test -p sqlx-admin-e2e            # shared parity suite: one table, both frameworks
 # Framework separation (CORE-03): core's normal and dev edges must stay free of
 # both frameworks. The same guarded check runs in CI.
 out=$(cargo tree -p sqlx-admin-core -e normal,dev) && ! grep -Eq ' (axum|actix-web) v[0-9]' <<<"$out"
@@ -83,8 +84,10 @@ real developer or production database.
 ## Dual-framework verification
 
 A milestone is not complete until the **same** end-to-end HTTP suite passes against both the Axum
-and the Actix-web test server. The core dispatcher is shared - if behavior differs between adapters,
-one of them has leaked logic that belongs in core.
+and the Actix-web test server. The suite lives in `crates/sqlx-admin-e2e`: one request table runs
+unchanged through both adapters, and `tests/parity.rs` also asserts that Axum and Actix-web agree
+with `AdminPanel::handle` directly. The core dispatcher is shared - if behavior differs between
+adapters, one of them has leaked logic that belongs in core.
 
 ## Roadmap
 
