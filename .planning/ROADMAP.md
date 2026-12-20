@@ -12,7 +12,7 @@ sqlx-admin starts from an already-shipped documentation-first bootstrap and ends
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Workspace Foundation & Core Contract** - Five-crate workspace, CI gates, crate reservations and the framework-agnostic core contract.
+- [x] **Phase 1: Workspace Foundation & Core Contract** - Five-crate workspace, CI gates, crate reservations and the framework-agnostic core contract. (completed 2026-12-20)
 - [ ] **Phase 2: Dual-Framework Walking Skeleton** - Axum and Actix-web adapters proven identical by one shared end-to-end HTTP suite.
 - [ ] **Phase 3: Schema Introspection & Read-Only Browser** - `SchemaGraph` from live PostgreSQL drives secure list and detail browsing.
 - [ ] **Phase 4: CRUD Write Paths** - Type-aware forms, transactional mutations, CSRF and read-only enforcement.
@@ -32,7 +32,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Every documented route (`/`, `/assets/{file}`, `/{table}`, `/{table}/new`, `/{table}/{pk}`, `/api/fk-lookup/{table}`, `/audit-logs`, `/schema/refresh`) parses into a typed route; malformed requests produce a typed 400/404, never a panic.
   4. `AdminPanel::handle(AdminRequest) -> Result<AdminResponse, AdminError>` is the single dispatch entry point, and library code contains no `.unwrap()`/`.expect()` (enforced by lints).
   5. `cargo tree -p sqlx-admin-core` shows no `axum` or `actix-web` anywhere in core's dependency tree, dev-dependencies included.
-**Plans:** 5/5 plans executed
+**Plans:** 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -121,7 +121,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Workspace Foundation & Core Contract | 5/5 | In Progress | - |
+| 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
 | 2. Dual-Framework Walking Skeleton | 0/0 | Not started | - |
 | 3. Schema Introspection & Read-Only Browser | 0/0 | Not started | - |
 | 4. CRUD Write Paths | 0/0 | Not started | - |

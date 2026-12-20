@@ -3,7 +3,9 @@
 extend-exclude = ["target/", "vendor/", "node_modules/", "docs/_site/"]
 
 [default]
-extend-ignore-identifiers-re = ["sqlx", "PgRow", "PgPool"]
+# Git short/full commit hashes are hex identifiers, never words - typos otherwise
+# flags fragments like "abd" inside d7abd0c.
+extend-ignore-identifiers-re = ["sqlx", "PgRow", "PgPool", "[0-9a-f]{7,40}"]
 
 [default.extend-words]
 # Domain vocabulary typos would otherwise flag.
