@@ -643,7 +643,20 @@ every documented route                              -> NotImplemented { .. }
 | A10 | `[package.metadata.docs.rs]` uses `all-features = true` per crate | Standard Stack | If one adapter must not be built with all features, docs.rs config needs per-crate `features` instead. |
 | A11 | `serde` 1.0.230 and `tracing` 0.1.45 are the versions to use later | Standard Stack | Registry metadata only (no docs.rs page fetched for them this session); re-check before adding in a later phase. |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All eight questions are resolved. Decisions (auto mode, based on the recommendations above and the locked CONTEXT.md decisions):
+
+| # | Resolution |
+|---|------------|
+| 1 | `NotImplemented` → 501 with an **empty** body (D-08 is specific); D-15's text/plain applies to 400/403/404/405/500. |
+| 2 | `HEAD` is treated as `GET` in `allows()` (adapters drop the body); `OPTIONS` answers 405 + `Allow` in Phase 1, revisited in Phase 2. |
+| 3 | Adapters stay independent of core in Phase 1; `{ path, version }` deps arrive in Phase 2. |
+| 4 | Keep D-11's four variants: string bodies use `Html`, plain text uses `Bytes` with a `text/plain` header. |
+| 5 | Targeted `[bans] skip` entries with a per-crate comment; never relax `multiple-versions`. |
+| 6 | Keep the PostgreSQL service in CI. |
+| 7 | Start with `sqlx default-features = false`; enable driver features in Phase 3. |
+| 8 | Update `docs/architecture.md`; leave `SPEC.md` untouched without maintainer approval and list the discrepancies in the PR description. |
 
 1. **`NotImplemented` body: empty or text?**
    - What we know: D-08 says "501 with an empty body"; D-15 says error bodies are text/plain.
