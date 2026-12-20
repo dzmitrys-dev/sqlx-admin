@@ -72,12 +72,16 @@ impl AdminError {
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
+            Self::Database(_) => "database_error",
+            Self::CsrfInvalid => "csrf_invalid",
+            Self::ReadOnly => "read_only",
+            Self::MaskedColumn => "masked_column",
+            Self::Forbidden => "forbidden",
             Self::BadRequest { .. } => "bad_request",
             Self::NotFound { .. } => "not_found",
             Self::MethodNotAllowed { .. } => "method_not_allowed",
             Self::NotImplemented { .. } => "not_implemented",
-            // RED stub: the new variants' codes arrive with the GREEN step.
-            _ => "unimplemented",
+            Self::Internal { .. } => "internal_error",
         }
     }
 
@@ -85,20 +89,42 @@ impl AdminError {
     #[must_use]
     pub fn status_code(&self) -> StatusCode {
         match self {
+            Self::Database(_) | Self::Internal { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::CsrfInvalid | Self::ReadOnly | Self::MaskedColumn | Self::Forbidden => {
+                StatusCode::FORBIDDEN
+            },
             Self::BadRequest { .. } => StatusCode::BAD_REQUEST,
             Self::NotFound { .. } => StatusCode::NOT_FOUND,
             Self::MethodNotAllowed { .. } => StatusCode::METHOD_NOT_ALLOWED,
             Self::NotImplemented { .. } => StatusCode::NOT_IMPLEMENTED,
-            // RED stub: the new variants' statuses arrive with the GREEN step.
-            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    /// The client-safe message rendered into the body.
+    ///
+    /// `Database` and `Internal` deliberately drop their payload: the source
+    /// text is for logs only and never reaches a response (D-15).
+    fn public_message(&self) -> String {
+        match self {
+            Self::Database(_) => "database error".to_owned(),
+            Self::Internal { .. } => "internal error".to_owned(),
+            Self::CsrfInvalid => "invalid CSRF token".to_owned(),
+            Self::ReadOnly => "the panel is read-only".to_owned(),
+            Self::MaskedColumn => "column is masked".to_owned(),
+            Self::Forbidden => "forbidden".to_owned(),
+            Self::BadRequest { message } => message.clone(),
+            Self::NotFound { path } => format!("no route matches {path}"),
+            Self::MethodNotAllowed { .. } => "method not allowed".to_owned(),
+            Self::NotImplemented { .. } => "not implemented".to_owned(),
         }
     }
 
     /// Renders the error into the response adapters send to the client.
     ///
     /// Recognized-but-unimplemented routes answer `501` with an empty body.
-    /// Every other error answers a `text/plain` body of the form
-    /// `{status} {code}: {message}`; raw database error text never appears.
+    /// `405` additionally carries an `Allow` header. Every other error answers
+    /// a `text/plain` body of the form `{status} {code}: {message}`; raw
+    /// database error text never appears.
     #[must_use]
     pub fn into_response(self) -> AdminResponse {
         let status = self.status_code();
@@ -120,9 +146,10 @@ impl AdminError {
                 response.headers.insert(ALLOW, value);
             }
         }
-        response.body = ResponseBody::Bytes(
-            format!("{} {}: {self}", status.as_u16(), self.code()).into_bytes(),
-        );
+        let code = self.code();
+        let message = self.public_message();
+        response.body =
+            ResponseBody::Bytes(format!("{} {code}: {message}", status.as_u16()).into_bytes());
         response
     }
 }
