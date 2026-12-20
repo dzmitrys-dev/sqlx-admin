@@ -95,6 +95,14 @@ mod tests {
         }
     }
 
+    /// Builds a minimal owned request carrying an adapter-shaped query string.
+    fn request_with_query(method: Method, path: &str, query: Option<&str>) -> AdminRequest {
+        AdminRequest {
+            query_string: query.map(str::to_owned),
+            ..request(method, path)
+        }
+    }
+
     /// A panel with the default configuration (mounted at the root).
     fn panel() -> AdminPanel {
         AdminPanel::new(AdminConfig::default())
@@ -198,6 +206,56 @@ mod tests {
         assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
         assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
         assert_eq!(response.body, ResponseBody::Empty);
+    }
+
+    #[test]
+    fn a_redirect_preserves_the_adapter_query_string() {
+        let response = panel()
+            .handle(request_with_query(Method::GET, "/users/", Some("page=2")))
+            .unwrap();
+        assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
+        assert_eq!(response.headers.get(LOCATION).unwrap(), "/users?page=2");
+    }
+
+    #[test]
+    fn a_redirect_renders_the_base_path_before_the_query() {
+        let panel = AdminPanel::new(AdminConfig::default().base_path("/admin"));
+        let response = panel
+            .handle(request_with_query(Method::GET, "/users/", Some("page=2")))
+            .unwrap();
+        assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
+        assert_eq!(
+            response.headers.get(LOCATION).unwrap(),
+            "/admin/users?page=2"
+        );
+    }
+
+    #[test]
+    fn an_inline_query_survives_a_redirect_without_a_query_string() {
+        let response = panel()
+            .handle(request_with_query(Method::GET, "/users/?page=2", None))
+            .unwrap();
+        assert_eq!(response.headers.get(LOCATION).unwrap(), "/users?page=2");
+    }
+
+    #[test]
+    fn an_inline_query_is_never_duplicated() {
+        let response = panel()
+            .handle(request_with_query(
+                Method::GET,
+                "/users/?page=2",
+                Some("page=3"),
+            ))
+            .unwrap();
+        assert_eq!(response.headers.get(LOCATION).unwrap(), "/users?page=2");
+    }
+
+    #[test]
+    fn an_empty_query_string_is_ignored() {
+        let response = panel()
+            .handle(request_with_query(Method::GET, "/users/", Some("")))
+            .unwrap();
+        assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
     }
 
     #[test]
