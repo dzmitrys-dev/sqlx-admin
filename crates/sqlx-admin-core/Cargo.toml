@@ -1,0 +1,17 @@
+[package]
+name = "sqlx-admin-core"
+description = "Framework-agnostic engine for sqlx-admin: PostgreSQL introspection, dynamic queries, Askama UI and audit logging."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme = "README.md"
+authors.workspace = true
+keywords = ["admin", "postgres", "sqlx", "web", "database"]
+categories = ["web-programming", "database"]
+
+[lints]
+workspace = true

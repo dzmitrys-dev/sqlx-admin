@@ -1,0 +1,17 @@
+[package]
+name = "sqlx-admin-actix"
+description = "Thin Actix-web 4 adapter for sqlx-admin."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme = "README.md"
+authors.workspace = true
+keywords = ["admin", "actix", "sqlx", "postgres", "web"]
+categories = ["web-programming::http-server"]
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+[package]
+name = "sqlx-admin"
+description = "Drop-in, zero-config Admin UI for Rust web apps on Axum or Actix-web with SQLx (PostgreSQL)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme = "README.md"
+authors.workspace = true
+keywords = ["admin", "axum", "actix", "sqlx", "postgres"]
+categories = ["web-programming", "database"]
+
+[lints]
+workspace = true

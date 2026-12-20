@@ -4,10 +4,10 @@
 # crate inherits a single, strict standard via `[lints] workspace = true`.
 [workspace]
 resolver = "3"
-members = []
+members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.0.1"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT OR Apache-2.0"
