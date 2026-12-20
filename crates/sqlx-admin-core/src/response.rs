@@ -1,6 +1,9 @@
 //! Owned response DTO: adapters convert it into their native response.
 
-use http::{HeaderMap, HeaderValue, StatusCode, header::LOCATION};
+use http::{
+    HeaderMap, HeaderValue, StatusCode,
+    header::{CONTENT_TYPE, LOCATION},
+};
 
 /// The response payload, typed so adapters can map it without guessing.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,6 +44,45 @@ impl AdminResponse {
         }
     }
 
+    /// Builds a response with a `text/plain; charset=utf-8` string body.
+    ///
+    /// [`ResponseBody`] has no dedicated text variant (D-11): the string is
+    /// stored as [`ResponseBody::Html`] and the `Content-Type` header decides
+    /// how adapters render it.
+    #[must_use]
+    pub fn text(status: StatusCode, body: impl Into<String>) -> Self {
+        let mut response = Self::empty(status);
+        response.headers.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("text/plain; charset=utf-8"),
+        );
+        response.body = ResponseBody::Html(body.into());
+        response
+    }
+
+    /// Builds a response with a `text/html; charset=utf-8` body.
+    #[must_use]
+    pub fn html(status: StatusCode, body: impl Into<String>) -> Self {
+        let mut response = Self::empty(status);
+        response.headers.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("text/html; charset=utf-8"),
+        );
+        response.body = ResponseBody::Html(body.into());
+        response
+    }
+
+    /// Builds a response with an `application/json` body.
+    #[must_use]
+    pub fn json(status: StatusCode, value: serde_json::Value) -> Self {
+        let mut response = Self::empty(status);
+        response
+            .headers
+            .insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        response.body = ResponseBody::Json(value);
+        response
+    }
+
     /// Builds a `301 Moved Permanently` redirect to `location`.
     ///
     /// The location is parsed into a [`HeaderValue`], so CR/LF and other
@@ -54,5 +96,101 @@ impl AdminResponse {
             response.headers.insert(LOCATION, value);
         }
         response
+    }
+
+    /// Builds a response from opaque bytes and a content type.
+    ///
+    /// The content type is parsed into a [`HeaderValue`]; an invalid value is
+    /// dropped instead of injected.
+    #[must_use]
+    pub fn bytes(status: StatusCode, content_type: &str, body: Vec<u8>) -> Self {
+        let mut response = Self::empty(status);
+        if let Ok(value) = HeaderValue::from_str(content_type) {
+            response.headers.insert(CONTENT_TYPE, value);
+        }
+        response.body = ResponseBody::Bytes(body);
+        response
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AdminResponse, ResponseBody};
+    use http::{
+        StatusCode,
+        header::{CONTENT_TYPE, LOCATION},
+    };
+    use serde_json::json;
+
+    #[test]
+    fn empty_has_no_headers_and_no_body() {
+        let response = AdminResponse::empty(StatusCode::NO_CONTENT);
+        assert_eq!(response.status, StatusCode::NO_CONTENT);
+        assert!(response.headers.is_empty());
+        assert_eq!(response.body, ResponseBody::Empty);
+    }
+
+    #[test]
+    fn text_sets_the_plain_text_content_type() {
+        let response = AdminResponse::text(StatusCode::BAD_REQUEST, "boom");
+        assert_eq!(response.status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response.headers.get(CONTENT_TYPE).unwrap(),
+            "text/plain; charset=utf-8"
+        );
+        assert_eq!(response.body, ResponseBody::Html("boom".to_owned()));
+    }
+
+    #[test]
+    fn html_sets_the_html_content_type() {
+        let response = AdminResponse::html(StatusCode::OK, "<h1>hi</h1>");
+        assert_eq!(response.status, StatusCode::OK);
+        assert_eq!(
+            response.headers.get(CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(response.body, ResponseBody::Html("<h1>hi</h1>".to_owned()));
+    }
+
+    #[test]
+    fn json_sets_the_json_content_type() {
+        let value = json!({ "ok": true });
+        let response = AdminResponse::json(StatusCode::OK, value.clone());
+        assert_eq!(response.status, StatusCode::OK);
+        assert_eq!(
+            response.headers.get(CONTENT_TYPE).unwrap(),
+            "application/json"
+        );
+        assert_eq!(response.body, ResponseBody::Json(value));
+    }
+
+    #[test]
+    fn redirect_is_301_with_the_location() {
+        let response = AdminResponse::redirect("/admin/users");
+        assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
+        assert_eq!(response.headers.get(LOCATION).unwrap(), "/admin/users");
+        assert_eq!(response.body, ResponseBody::Empty);
+    }
+
+    #[test]
+    fn redirect_drops_a_header_injection_attempt() {
+        let response = AdminResponse::redirect("/users\r\nSet-Cookie: evil=1");
+        assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
+        assert!(response.headers.get(LOCATION).is_none());
+    }
+
+    #[test]
+    fn bytes_carry_the_supplied_content_type() {
+        let response = AdminResponse::bytes(StatusCode::OK, "image/png", vec![1, 2, 3]);
+        assert_eq!(response.status, StatusCode::OK);
+        assert_eq!(response.headers.get(CONTENT_TYPE).unwrap(), "image/png");
+        assert_eq!(response.body, ResponseBody::Bytes(vec![1, 2, 3]));
+    }
+
+    #[test]
+    fn bytes_drop_an_invalid_content_type() {
+        let response = AdminResponse::bytes(StatusCode::OK, "text/plain\r\nX-Evil: 1", Vec::new());
+        assert!(response.headers.get(CONTENT_TYPE).is_none());
+        assert_eq!(response.body, ResponseBody::Bytes(Vec::new()));
     }
 }

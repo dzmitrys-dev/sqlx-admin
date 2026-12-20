@@ -1,14 +1,8 @@
 //! The typed error enum every fallible core operation returns.
 
-use http::{
-    HeaderValue, Method, StatusCode,
-    header::{ALLOW, CONTENT_TYPE},
-};
+use http::{HeaderValue, Method, StatusCode, header::ALLOW};
 
-use crate::{
-    response::{AdminResponse, ResponseBody},
-    route::Route,
-};
+use crate::{response::AdminResponse, route::Route};
 
 /// Every failure in the admin core, mapped to one HTTP response by core itself.
 ///
@@ -131,11 +125,10 @@ impl AdminError {
         if matches!(self, Self::NotImplemented { .. }) {
             return AdminResponse::empty(status);
         }
-        let mut response = AdminResponse::empty(status);
-        response.headers.insert(
-            CONTENT_TYPE,
-            HeaderValue::from_static("text/plain; charset=utf-8"),
-        );
+        let code = self.code();
+        let message = self.public_message();
+        let mut response =
+            AdminResponse::text(status, format!("{} {code}: {message}", status.as_u16()));
         if let Self::MethodNotAllowed { allowed } = &self {
             let allow = allowed
                 .iter()
@@ -146,10 +139,6 @@ impl AdminError {
                 response.headers.insert(ALLOW, value);
             }
         }
-        let code = self.code();
-        let message = self.public_message();
-        response.body =
-            ResponseBody::Bytes(format!("{} {code}: {message}", status.as_u16()).into_bytes());
         response
     }
 }
