@@ -3,8 +3,8 @@
 /// Configuration for one [`AdminPanel`](crate::AdminPanel).
 ///
 /// The panel is usually mounted under a base path (for example `/admin`).
-/// Adapters strip that prefix from the request path before dispatching, and
-/// core renders it back into links and redirects.
+/// Adapters strip that prefix from the request path before dispatching
+/// (D-10), and core renders it back into links and redirects.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AdminConfig {
     base_path: String,
@@ -19,11 +19,24 @@ impl AdminConfig {
 
     /// Sets the mount base path, for example `/admin`.
     ///
-    /// The value is stored exactly as given; normalization lands with the
-    /// adapter work.
+    /// The value is normalized: it is split on `/`, empty segments are
+    /// dropped and the remainder is re-joined behind a single leading slash.
+    /// `"/admin/"`, `"admin"` and `"//admin"` all become `"/admin"`; `"/"`,
+    /// `""` and a path of only slashes all become `""` - the panel is mounted
+    /// at the root. The base path is never a routing input: adapters strip the
+    /// mount prefix before dispatching (D-10), core only renders it into links.
     #[must_use]
     pub fn base_path(mut self, path: impl Into<String>) -> Self {
-        self.base_path = path.into();
+        let path = path.into();
+        let segments: Vec<&str> = path
+            .split('/')
+            .filter(|segment| !segment.is_empty())
+            .collect();
+        self.base_path = if segments.is_empty() {
+            String::new()
+        } else {
+            format!("/{}", segments.join("/"))
+        };
         self
     }
 
