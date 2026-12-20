@@ -1,5 +1,7 @@
 //! The framework-agnostic dispatcher every adapter calls into.
 
+use http::Method;
+
 use crate::{
     config::AdminConfig,
     error::AdminError,
@@ -35,15 +37,25 @@ impl AdminPanel {
     ///
     /// Returns the rendered response on success, or a typed [`AdminError`]
     /// that adapters turn into a response with [`AdminError::into_response`].
+    ///
+    /// `HEAD` is treated as `GET` for the allow-list decision: an HTTP `HEAD`
+    /// is a `GET` without a body, so a route that answers `GET` must not
+    /// answer `405` to it (the adapter drops the body).
     pub fn handle(&self, request: AdminRequest) -> Result<AdminResponse, AdminError> {
         let AdminRequest { method, path, .. } = request;
+        // Compute the effective method instead of mutating the request.
+        let effective = if method == Method::HEAD {
+            Method::GET
+        } else {
+            method
+        };
         match parse_path(&path) {
             Ok(ParsedPath::Redirect(to)) => Ok(AdminResponse::redirect(&format!(
                 "{}{to}",
                 self.config.base_path_value()
             ))),
             Ok(ParsedPath::Route(route)) => {
-                if !route.allows(&method) {
+                if !route.allows(&effective) {
                     return Err(AdminError::MethodNotAllowed {
                         allowed: route.allowed_methods().to_vec(),
                     });
