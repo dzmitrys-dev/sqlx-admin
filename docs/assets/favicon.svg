@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="sqlx-admin">
+  <rect width="64" height="64" rx="14" fill="#0F172A"/>
+  <rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="#22C55E" stroke-opacity=".35"/>
+  <text x="32" y="43" font-family="JetBrains Mono, ui-monospace, monospace" font-size="27" font-weight="700" text-anchor="middle" fill="#22C55E">sq</text>
+</svg>

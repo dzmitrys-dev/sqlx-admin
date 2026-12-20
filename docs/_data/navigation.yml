@@ -1,0 +1,35 @@
+# Sidebar navigation for the docs site.
+# Add an entry here whenever a new page is added to docs/, and give the page
+# matching `nav` front matter so the active state works.
+- title: Overview
+  items:
+    - id: intro
+      title: Introduction
+      url: /
+- title: Guides
+  items:
+    - id: getting-started
+      title: Getting started
+      url: /getting-started.html
+    - id: configuration
+      title: Configuration
+      url: /configuration.html
+    - id: security
+      title: Security
+      url: /security.html
+    - id: frontend
+      title: Frontend & UI
+      url: /frontend.html
+- title: Reference
+  items:
+    - id: architecture
+      title: Architecture
+      url: /architecture.html
+- title: Project
+  items:
+    - id: development
+      title: Development
+      url: /development.html
+    - id: contributing
+      title: Contributing
+      url: /contributing.html

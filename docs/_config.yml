@@ -1,0 +1,42 @@
+# GitHub Pages configuration for the sqlx-admin documentation site.
+# The site is built by .github/workflows/pages.yml from this directory.
+
+title: sqlx-admin
+tagline: Drop-in admin UI for Axum & Actix-web + SQLx
+description: >-
+  Zero-config, single-binary Admin UI for Rust web applications built on
+  Axum or Actix-web with SQLx (PostgreSQL).
+
+url: https://dzmitrys-dev.github.io
+baseurl: /sqlx-admin
+repository: dzmitrys-dev/sqlx-admin
+github_edit_base: https://github.com/dzmitrys-dev/sqlx-admin/edit/main/docs
+
+lang: en
+timezone: UTC
+markdown: kramdown
+highlighter: rouge
+
+# Pre-release banner; flip to false when v0.1.0 ships.
+pre_release: true
+
+plugins:
+  - jekyll-relative-links
+
+relative_links:
+  enabled: true
+  collections: false
+
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: default
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
+  - vendor
+  - .bundle

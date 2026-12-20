@@ -1,0 +1,95 @@
+---
+title: Architecture
+description: Crate boundaries, request flow, schema introspection and dynamic query building.
+nav: architecture
+---
+
+# Architecture
+
+`sqlx-admin` is a Cargo workspace with one framework-agnostic engine and two
+thin HTTP adapters. The same `AdminPanel` powers both frameworks; no template,
+SQL builder or asset is duplicated.
+
+## Crates
+
+| Crate | Depends on | Responsibility |
+| --- | --- | --- |
+| `sqlx-admin-core` | SQLx, Askama, rust-embed, serde, ... (never Axum or Actix-web) | `AdminPanel`, `SchemaGraph`, query builders, HTML rendering, assets, CSRF, audit logging, `AdminError`. |
+| `sqlx-admin-axum` | `axum` 0.8, `tower` 0.5, core | Translate `axum::extract::Request` to `AdminRequest`, `AdminResponse` back to `axum::response::Response`. |
+| `sqlx-admin-actix` | `actix-web` 4, core | Translate `HttpRequest` + `web::Bytes` to `AdminRequest`, `AdminResponse` to `HttpResponse`. |
+| `sqlx-admin-macros` | proc-macro only | Optional `#[derive(AdminResource)]` ergonomics. |
+| `sqlx-admin` | core + feature-gated adapters | The umbrella facade users depend on. |
+
+Adapters target fewer than 500 lines each. If logic is needed in both, it
+belongs in core.
+
+## Request flow
+
+```text
+Axum request ──> sqlx-admin-axum ──┐
+                                   ├──> AdminRequest ──> AdminPanel::handle()
+Actix request ─> sqlx-admin-actix ──┘                          |
+                                                              v
+                              +------------------------------------------------+
+                              | route: /, /{table}, /{table}/new, /{table}/{pk}, |
+                              | /api/fk-lookup/{table}, /audit-logs, ...          |
+                              | CSRF check -> schema allowlist -> query builder  |
+                              | -> Askama HTML or JSON                           |
+                              +------------------------+-----------------------+
+                                                       |
+                                                       v
+                                          AdminResponse { status, headers,
+                                                          cookies, body }
+```
+
+`AdminRequest` carries the method, path, query string, headers, cookies, body
+bytes and an optional `AdminActor`. `AdminResponse` is the framework-neutral
+reply that each adapter converts into its native type.
+
+## Schema introspection
+
+At startup (and on `/schema/refresh`) the engine queries `pg_catalog` and
+`information_schema` and stores an immutable `SchemaGraph` behind
+`Arc<RwLock<SchemaGraph>>`:
+
+- base tables and views in allowed schemas (`public` by default),
+- columns with type, nullability, default, primary-key flag and max length,
+- foreign keys from `pg_constraint` (`contype = 'f'`), including a
+  human-readable display column on the parent table (`name`, `title`, `email`,
+  `slug`, falling back to the primary key),
+- PostgreSQL enums from `pg_type` + `pg_enum`.
+
+The graph is the allowlist for every identifier that arrives over HTTP.
+
+## Dynamic query engine
+
+Queries use `sqlx::QueryBuilder<'_, Postgres>` and manual `PgRow` extraction,
+because table shapes are only known at runtime:
+
+- **List:** validated sort, text search and filters + `LIMIT`/`OFFSET`
+  pagination. Large tables use `pg_class.reltuples` for an approximate count;
+  keyset pagination is the planned refinement.
+- **Read:** one row by primary key (composite keys supported).
+- **Create / update / delete:** validated column set, bound values, a
+  transaction, constraint-error mapping (unique, foreign-key, not-null) into
+  user-friendly form errors, and an audit entry in the same transaction.
+
+## Error model
+
+`sqlx-admin-core` exposes one `AdminError` enum (`thiserror`). Adapters implement
+`IntoResponse` (Axum) and `ResponseError` (Actix-web) for it, so both frameworks
+render identical status codes and identical HTML/JSON bodies. Library code never
+panics on request data.
+
+## Assets and templates
+
+Askama templates and `rust-embed` assets live in core. The adapters serve the
+same `/assets/{file}` route, so the panel looks identical in both frameworks.
+
+## Non-goals
+
+- Building a full-stack web framework.
+- Requiring an ORM (SeaORM, Diesel) or a JavaScript toolchain.
+- Duplicating business logic across adapters.
+
+See `SPEC.md` §3-§4 for the full contract.

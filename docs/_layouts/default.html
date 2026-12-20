@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="{{ site.lang | default: 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page.title %}{{ page.title }} - {% endif %}{{ site.title }}</title>
+  <meta name="description" content="{{ page.description | default: site.description | strip_newlines }}">
+  <meta name="color-scheme" content="dark light">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+  <link rel="describedby" href="{{ '/llms.txt' | relative_url }}">
+  <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="{{ '/' | relative_url }}">
+        <span class="brand__mark" aria-hidden="true">sq</span>
+        <span class="brand__name">sqlx-admin</span>
+      </a>
+      {% if site.pre_release %}<span class="badge badge--warn">pre-release</span>{% endif %}
+      <nav class="topbar__links" aria-label="Project links">
+        <a href="https://github.com/{{ site.repository }}">GitHub</a>
+        <a href="https://github.com/{{ site.repository }}/blob/main/SPEC.md">Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <details class="nav" open>
+        <summary>Documentation</summary>
+        {% for section in site.data.navigation %}
+        <section class="nav__section">
+          <h2 class="nav__title">{{ section.title }}</h2>
+          <ul>
+            {% for item in section.items %}
+            <li>
+              <a href="{{ item.url | relative_url }}"{% if page.nav == item.id %} aria-current="page"{% endif %}>{{ item.title }}</a>
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endfor %}
+        <a class="nav__llms" href="{{ '/llms.txt' | relative_url }}">llms.txt - index for AI agents</a>
+      </details>
+    </aside>
+
+    <main id="main" class="main">
+      {% if site.pre_release %}
+      <div class="notice" role="note">
+        <strong>Pre-release.</strong> These docs describe the planned v0.1 API from
+        <a href="https://github.com/{{ site.repository }}/blob/main/SPEC.md">SPEC.md</a>;
+        details can change before the first release.
+      </div>
+      {% endif %}
+
+      <article class="prose">
+        {{ content }}
+      </article>
+
+      <footer class="footer">
+        <p class="footer__creator">
+          Built by <a href="https://www.linkedin.com/in/dzmitrys/">Dzmitry Sukhau</a> -
+          AI-Native Solution Architect | .NET, Azure, Python, TypeScript, Rust |
+          Enterprise AI, Cloud Architecture, High-Load Systems.
+        </p>
+        <p class="footer__projects">
+          Other projects: <a href="https://ferrohex.com">ferrohex.com</a> ·
+          <a href="https://softchat.ru">softchat.ru</a>
+        </p>
+        <p class="footer__note">
+          Independent community project - not affiliated with LaunchBadge or the SQLx team.
+          {% if page.path %}<a href="{{ site.github_edit_base }}/{{ page.path }}">Edit this page</a>.{% endif %}
+        </p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

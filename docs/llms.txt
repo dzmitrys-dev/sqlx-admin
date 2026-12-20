@@ -1,0 +1,32 @@
+# sqlx-admin documentation
+
+> Official documentation for sqlx-admin - a drop-in, zero-config Admin UI for Rust web apps built on Axum or Actix-web with SQLx (PostgreSQL). Single binary, zero Node.js, safe by default.
+
+Independent community crate built for SQLx - not officially affiliated with LaunchBadge or the core SQLx team.
+
+Pre-release: the crates are not published yet and the API can change. The repository specification (`SPEC.md`) is the source of truth.
+
+## Documentation
+
+- [Introduction](index.html): What sqlx-admin is, what it is not, and current status.
+- [Getting started](getting-started.html): Mount the panel in Axum 0.8 or Actix-web 4.
+- [Configuration](configuration.html): Builder options, table config and URL conventions.
+- [Security](security.html): SQL injection prevention, CSRF, read-only mode, masking, audit logging and what you must provide yourself.
+- [Frontend & UI](frontend.html): Zero-build Askama + Alpine.js UI, embedded assets and the ui-ux-pro-max design workflow.
+- [Architecture](architecture.html): Crate boundaries, request flow, schema introspection and the dynamic query engine.
+- [Development](development.html): Toolchain, commands, dual-framework verification and roadmap.
+- [Contributing](contributing.html): Documentation contract, UI contributions and pull request rules.
+
+## Repository
+
+- [GitHub repository](https://github.com/dzmitrys-dev/sqlx-admin): Source code and issues.
+- [SPEC.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/SPEC.md): Master specification.
+- [README.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/README.md): Project overview and quickstarts.
+- [AGENTS.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/AGENTS.md): Rules for AI coding agents.
+- [Repository llms.txt](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/llms.txt): Index of the whole repository.
+
+## Creator
+
+- [Dzmitry Sukhau](https://www.linkedin.com/in/dzmitrys/): AI-Native Solution Architect | .NET, Azure, Python, TypeScript, Rust | Enterprise AI, Cloud Architecture, High-Load Systems.
+- [ferrohex.com](https://ferrohex.com): Project by the same creator.
+- [softchat.ru](https://softchat.ru): Project by the same creator.
