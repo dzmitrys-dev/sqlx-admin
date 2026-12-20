@@ -1,0 +1,147 @@
+# AGENTS.md
+
+Operating instructions for AI coding agents (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Windsurf, Copilot, ...) working in this repository. Humans are welcome to follow it too.
+
+This project follows the open [AGENTS.md](https://agents.md) format: plain Markdown, no required fields, nearest file wins.
+
+## What this project is
+
+`sqlx-admin` is a drop-in, zero-config Admin UI for Rust web applications built on SQLx (PostgreSQL), with first-class adapters for both Axum and Actix-web. It is a Cargo workspace of five crates plus two demo examples. It is an independent community project, not affiliated with LaunchBadge or the SQLx team.
+
+- **Master specification:** `SPEC.md` - the source of truth for scope, architecture, dependencies, security rules, roadmap and launch plan. Do not edit it without maintainer approval.
+- **Human docs:** `README.md` and `docs/` (published to GitHub Pages).
+- **Machine index:** `llms.txt` (repository) and `docs/llms.txt` (published site).
+
+## Repository layout
+
+Current state - documentation-first bootstrap:
+
+```text
+sqlx-admin/
+├── AGENTS.md                  # this file
+├── README.md                  # human + agent friendly project entry point
+├── SPEC.md                    # master blueprint
+├── llms.txt                   # machine-readable index of the repository
+├── .gitignore
+├── docs/                      # GitHub Pages site (Jekyll, published from docs/)
+│   ├── _config.yml
+│   ├── _data/navigation.yml
+│   ├── _layouts/default.html
+│   ├── assets/css/style.css
+│   ├── llms.txt
+│   └── *.md                   # one page per topic
+└── .github/workflows/pages.yml # deploys docs/ to GitHub Pages
+```
+
+Target workspace (see `SPEC.md` §3 - create it in Phase 1, not before):
+
+```text
+crates/sqlx-admin/             # umbrella facade, feature-gated re-exports
+crates/sqlx-admin-core/        # framework-agnostic engine
+crates/sqlx-admin-axum/        # thin Axum 0.8 adapter
+crates/sqlx-admin-actix/       # thin Actix-web 4 adapter
+crates/sqlx-admin-macros/      # #[derive(AdminResource)]
+assets/                        # vendored alpine.min.js + CSS
+examples/axum-saas-demo/
+examples/actix-saas-demo/
+```
+
+## Commands
+
+### Documentation (available now)
+
+```shell
+# Preview the GitHub Pages site locally
+cd docs && bundle install && bundle exec jekyll serve
+
+# The site is deployed by .github/workflows/pages.yml on pushes to main.
+```
+
+Keep `llms.txt`, `docs/llms.txt` and the docs pages in sync (see the documentation contract below).
+
+### Rust workspace (available once Phase 1 scaffolds it)
+
+```shell
+cargo build --workspace --all-features
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
+docker compose up -d   # ephemeral PostgreSQL for integration tests
+cargo run --example axum-saas-demo
+cargo run --example actix-saas-demo
+```
+
+If a command in this file no longer exists, fix this file in the same change.
+
+## Engineering rules (non-negotiable)
+
+These summarize `SPEC.md` §2 - the SPEC wins on conflict.
+
+1. **Zero-panic library code.** No `.unwrap()` or `.expect()` outside tests and examples. Propagate errors through `AdminError` (`thiserror`) in core; convert to `IntoResponse` (Axum) or `ResponseError` (Actix) only in the adapter crates.
+2. **Framework separation.** `sqlx-admin-core` must never depend on `axum` or `actix-web`. Adapters stay thin (routing, extraction, response conversion; < 500 LOC each) and share the same core dispatcher.
+3. **SQL injection prevention.** Every table, column, sort field and filter identifier coming from HTTP must be validated against the in-memory `SchemaGraph` allowlist, quoted as an identifier, and every value bound with `sqlx::QueryBuilder::push_bind()`. Never interpolate user input into SQL.
+4. **Templates and assets in core.** HTML via Askama; CSS, Alpine.js and icons embedded with `rust-embed`. No Node.js build step for the product.
+5. **Toolchain.** Rust 1.94+ (SQLx 0.9 MSRV), edition 2024. `cargo fmt`, `cargo clippy -D warnings` and `cargo test` must pass before a change is done.
+6. **Dual-framework verification.** Run the identical end-to-end HTTP suite against both the Axum and Actix-web test servers before claiming a milestone complete.
+
+## Documentation maintenance contract
+
+Documentation is part of the product. A change is not done until its docs are updated **in the same pull request**:
+
+- **`README.md`** - keep it readable for humans and agents: stable headings, accurate quickstarts, no dead links. Never remove the creator credit or the project links.
+- **`llms.txt` and `docs/llms.txt`** - follow the [llms.txt spec](https://llmstxt.org) (H1, one-line blockquote summary, optional `Base URL:`, H2 sections of `[name](url): notes`). Update both whenever pages, crates, features or entry points change.
+- **`docs/*.md`** - one page per topic, with `title`, `description` and `nav` front matter. Add new pages to `docs/_data/navigation.yml`.
+- If you add a crate, feature flag, config option, route, security control or dependency, update the README, both llms.txt files and the relevant docs page in the same commit.
+
+## UI work
+
+All UI/UX work - admin panel templates, the docs site, demo pages, design tokens, accessibility reviews - goes through the **ui-ux-pro-max** skill:
+
+<https://github.com/nextlevelbuilder/ui-ux-pro-max-skill>
+
+Install it in the project with one of:
+
+```shell
+npx ui-ux-pro-max-cli init --ai claude
+# or, inside Claude Code:
+# /plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill
+# /plugin install ui-ux-pro-max@ui-ux-pro-max-skill
+```
+
+Use it to choose style, palette, typography and to run its pre-delivery checklist (contrast 4.5:1, visible focus states, 44x44 touch targets, `prefers-reduced-motion`, responsive checks at 375/768/1024/1440 px). Record durable design decisions in `docs/frontend.md`. Do not hand-roll a new visual language for the product UI or the docs site.
+
+## Code style
+
+- Respect the module boundaries in `SPEC.md` §4.
+- Document public items (`#![warn(missing_docs)]`); rustdoc examples must compile.
+- Errors are typed (`thiserror`), never strings, in public APIs.
+- Templates live in core; adapters never contain HTML string literals.
+- Prefer small, focused modules and deep interfaces over framework-specific duplication.
+
+## Testing
+
+- Unit tests live next to the module; integration tests in `tests/`.
+- Every bug fix gets a regression test.
+- Tests that need PostgreSQL use an ephemeral database (docker compose or `sqlx::test`). Never point tests at a real developer database.
+- Tests must not depend on network access beyond PostgreSQL.
+
+## Security
+
+- Never commit secrets, `.env` files, keys, database dumps or customer data.
+- Treat table and column names from HTTP as hostile until allowlisted.
+- Audit changes to query building, CSRF, masking and audit logging carefully, and update `docs/security.md` with them.
+- Report vulnerabilities privately as described in the README, not in public issues.
+
+## Git and pull requests
+
+- Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `build:`, `ci:`.
+- Keep commits atomic. Docs updates belong with the code they describe (a directly following `docs:` commit in the same PR is fine).
+- PR description: behavior change, linked issue, and a docs checklist (README / llms.txt / docs / SPEC touched - or "not needed because ...").
+- Never force-push shared branches; never rewrite history on `main`.
+
+## Do not
+
+- Do not add Node.js, npm, webpack or Vite to the product build.
+- Do not add `axum` or `actix-web` dependencies to `sqlx-admin-core`.
+- Do not bypass failing tests or clippy warnings without maintainer approval.
+- Do not commit build output (`target/`, `docs/_site/`) or generated agent state.
