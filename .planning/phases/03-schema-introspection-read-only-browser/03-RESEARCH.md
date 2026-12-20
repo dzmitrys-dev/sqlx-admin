@@ -881,7 +881,18 @@ SELECT "name" FROM "public"."organizations" WHERE "id" = $1 LIMIT 1;
 | A11 | Дочери партиций скрываются (`NOT relispartition`). | Code Examples A | Иначе данные показываются дважды (родитель + партиция). |
 | A12 | Materialized views и foreign tables тоже browsable (`relkind m/f`). | Code Examples A | Можно ограничиться `r,p,v`. |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All five questions are resolved (auto mode; resolutions recorded inline):
+
+| # | Resolution |
+|---|------------|
+| 1 | Accept the breaking change: `AdminPanel::handle` becomes `async fn`; `AdminPanel::new` stays config-only with `connect(config, pool)` / `with_base_path` helpers so adapters cannot silently drop the pool or graph. Migrate all 23 `handle(` call sites and the adapters. |
+| 2 | Deep-page rule: when `page * per_page > 10_000`, take one `OFFSET` anchor probe (`LIMIT 1`) at the page boundary and scan with a NULL-safe three-branch keyset predicate from that anchor; the response states the mode. Exact COUNT is not run in this mode (the `reltuples` estimate is shown). |
+| 3 | TLS stays off in this phase: enable `sqlx` features `runtime-tokio` + `postgres` only; add TLS (and its license entry) in the phase that first needs a remote database. Local/ephemeral PostgreSQL needs none. |
+| 4 | `per_page` above the cap is clamped to 100 (never rejected); "form views" in UI-01 is a Phase 4 boundary item and is not built here. |
+| 5 | Installing `ui-ux-pro-max` (`npx -y ui-ux-pro-max-cli init`) is a mandatory Task with a checkpoint in the UI plan; all UI work goes through it (user instruction + UI-05). |
+
 
 1. **Async-миграция `handle`**
    - What we know: SQLx асинхронен; 23 вызова `handle(` и 14 `AdminPanel::new(` в workspace.
