@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 2
 current_phase_name: Dual-Framework Walking Skeleton
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-12-20T16:58:46.304Z"
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-12-20T17:17:12.130Z"
 last_activity: 2026-12-20
-last_activity_desc: Phase 1 complete, transitioned to Phase 2
-state_head: a69268718435578747f52c1eedc3b35936ab2822
+last_activity_desc: Phase 2 execution started
+state_head: 0e58de9d1ce0a4cee4e59fa5be87fea3b9fcc1de
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 10
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-20)
 
 **Core value:** Mount a secure, schema-aware admin panel into an existing Rust app with one line of code - no ORM, no Node.js, no second service - and have it behave identically on Axum and Actix-web.
-**Current focus:** Phase 1 — Workspace Foundation & Core Contract
+**Current focus:** Phase 2 — Dual-Framework Walking Skeleton
 
 ## Current Position
 
-Phase: 2 (Dual-Framework Walking Skeleton) — READY TO EXECUTE
-Plan: Not started
+Phase: 2 (Dual-Framework Walking Skeleton) — EXECUTING
+Plan: 2 of 5
 Status: Ready to execute
-Last activity: 2026-12-20 — Phase 1 complete, transitioned to Phase 2
+Last activity: 2026-12-20 — Phase 2 execution started
 
 Progress: [██░░░░░░░░] 17%
 
@@ -61,6 +61,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 01 P03 | 2 min | 3 tasks | 2 files |
 | Phase 01 P04 | 3 min | 2 tasks | 2 files |
 | Phase 1 P05 | 4 min | 3 tasks | 6 files |
+| Phase 2 P01 | 8 min | 1 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Recent decisions affecting current work:
 - [Phase 1]: Normalization lives in the base_path builder; an empty result means the panel is mounted at the root
 - [Phase 1]: HEAD is an effective method for the allow-list check; Route stays method-free and the request is never mutated
 - [Phase 1]: Test assertions avoid panic! because the workspace denies clippy::all (including clippy::panic) in test code too
+- [Phase 2]: Axum mounts with nest_service + OriginalUri (not nest): trailing-slash /admin/ parity with Actix; documented deviation from D-03's literal wording
+- [Phase 2]: Cargo has no per-field workspace inheritance for dependency versions; local path deps carry the literal workspace version 0.0.1
+- [Phase 2]: core_response returns Observed directly (clippy::unnecessary_wraps is denied); assert_matches_core keeps the Result
 
 ### Pending Todos
 
@@ -102,6 +106,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T14:26:54.845Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-dual-framework-walking-skeleton/02-CONTEXT.md
+Last session: 2026-12-20T17:17:12.071Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None

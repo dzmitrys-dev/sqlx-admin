@@ -57,11 +57,11 @@ Plans:
   3. The shared end-to-end HTTP suite runs unchanged against both framework test servers and passes.
   4. Mounting under an arbitrary base path (e.g. `/admin`) works identically in both adapters, and generated links include the base path.
   5. Each adapter crate stays under 500 LOC and contains no business logic or HTML.
-**Plans:** 5 plans
+**Plans:** 1/5 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md - Walking skeleton: one request end-to-end through the Axum adapter and the shared suite
+- [x] 02-01-PLAN.md - Walking skeleton: one request end-to-end through the Axum adapter and the shared suite
 - [ ] 02-02-PLAN.md - Query-preserving 301 redirect in core (TDD)
 
 **Wave 2** *(blocked on Wave 1 completion)*
@@ -136,7 +136,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
-| 2. Dual-Framework Walking Skeleton | 0/4 | Planned | - |
+| 2. Dual-Framework Walking Skeleton | 1/5 | In Progress | - |
 | 3. Schema Introspection & Read-Only Browser | 0/0 | Not started | - |
 | 4. CRUD Write Paths | 0/0 | Not started | - |
 | 5. Security Guardrails & Audit | 0/0 | Not started | - |
