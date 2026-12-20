@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 1
 current_phase_name: Workspace Foundation & Core Contract
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-12-20T09:23:06.514Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-12-20T09:32:30.166Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 1 execution started
-state_head: 5835203ce7f30cb8394a07decf0d50a414d5bd74
+state_head: a7fb14e131c10117fad047014a3d1f8420628099
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 1 (Workspace Foundation & Core Contract) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 1 execution started
 
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | 5 min | 1 tasks | 11 files |
 | Phase 01 P02 | 1 min | 2 tasks | 6 files |
 | Phase 01 P03 | 2 min | 3 tasks | 2 files |
+| Phase 01 P04 | 3 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Route canonicalization rebuilds from RAW segments before decoding; a redirect appends the query only when non-empty
 - [Phase 01]: Asset segments reject a decoded slash or backslash on top of the global dot/control checks
 - [Phase 01]: Contract 404 test moved to /no-such-page/1/2 - a single segment is a valid table route (D-07)
+- [Phase 01]: AdminError Database/Internal bodies render fixed generic messages; their payloads are kept for logging only (D-15)
+- [Phase 01]: AdminResponse::text stores the string as ResponseBody::Html; the Content-Type header decides rendering (D-11, RESEARCH A1)
 
 ### Pending Todos
 
@@ -95,6 +98,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T09:23:06.486Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-12-20T09:32:30.133Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None

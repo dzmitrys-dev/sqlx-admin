@@ -23,7 +23,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 
 - [ ] **CORE-01**: `AdminPanel::handle(AdminRequest) -> Result<AdminResponse, AdminError>`
   dispatches every admin route inside `sqlx-admin-core`.
-- [ ] **CORE-02**: One typed `AdminError` enum (`thiserror`); core never panics on request data.
+- [x] **CORE-02**: One typed `AdminError` enum (`thiserror`); core never panics on request data.
 - [x] **CORE-03**: `sqlx-admin-core` has zero dependencies on `axum` or `actix-web` (including
   dev-dependencies).
 - [x] **CORE-04**: Route parsing covers `/`, `/assets/{file}`, `/{table}`, `/{table}/new`,
@@ -174,7 +174,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | SETUP-02 | Phase 1 | Complete |
 | SETUP-03 | Phase 1 | Complete |
 | CORE-01 | Phase 1 | Pending |
-| CORE-02 | Phase 1 | Pending |
+| CORE-02 | Phase 1 | Complete |
 | CORE-03 | Phase 1 | Complete |
 | CORE-04 | Phase 1 | Complete |
 | ADAPT-01 | Phase 2 | Pending |
