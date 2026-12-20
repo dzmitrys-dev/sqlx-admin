@@ -18,6 +18,7 @@ LaunchBadge or the SQLx team.
 - **Human docs:** `README.md` and `docs/` (published to GitHub Pages).
 - **Machine index:** `llms.txt` (repository) and `docs/llms.txt` (published site).
 - **Planning state:** `.planning/` (GSD artifacts: PROJECT, REQUIREMENTS, ROADMAP, STATE, research).
+  Run `/gsd-progress` to see the next GSD step; `SPEC.md` still wins on product scope.
 
 ## Repository layout
 
