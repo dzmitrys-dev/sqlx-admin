@@ -35,10 +35,15 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans:** 5 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md - Walking skeleton: one request end-to-end through the core contract
 - [ ] 01-02-PLAN.md - docs.rs metadata, deny-policy hashbrown skip, framework-separation CI gate
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-03-PLAN.md - Complete admin route grammar (TDD)
 - [ ] 01-04-PLAN.md - Full AdminError taxonomy and AdminResponse constructors
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-05-PLAN.md - DTOs, base-path config, dispatcher matrix, integration suite, docs sync
 
 ### Phase 2: Dual-Framework Walking Skeleton
