@@ -13,7 +13,7 @@ sqlx-admin starts from an already-shipped documentation-first bootstrap and ends
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Workspace Foundation & Core Contract** - Five-crate workspace, CI gates, crate reservations and the framework-agnostic core contract. (completed 2026-12-20)
-- [ ] **Phase 2: Dual-Framework Walking Skeleton** - Axum and Actix-web adapters proven identical by one shared end-to-end HTTP suite.
+- [x] **Phase 2: Dual-Framework Walking Skeleton** - Axum and Actix-web adapters proven identical by one shared end-to-end HTTP suite. (completed 2026-12-20)
 - [ ] **Phase 3: Schema Introspection & Read-Only Browser** - `SchemaGraph` from live PostgreSQL drives secure list and detail browsing.
 - [ ] **Phase 4: CRUD Write Paths** - Type-aware forms, transactional mutations, CSRF and read-only enforcement.
 - [ ] **Phase 5: Security Guardrails & Audit** - Masking, table allow-lists, `AdminActor` and a transactional audit viewer.
@@ -57,7 +57,7 @@ Plans:
   3. The shared end-to-end HTTP suite runs unchanged against both framework test servers and passes.
   4. Mounting under an arbitrary base path (e.g. `/admin`) works identically in both adapters, and generated links include the base path.
   5. Each adapter crate stays under 500 LOC and contains no business logic or HTML.
-**Plans:** 5/5 plans executed
+**Plans:** 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -136,7 +136,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
-| 2. Dual-Framework Walking Skeleton | 5/5 | In Progress | - |
+| 2. Dual-Framework Walking Skeleton | 5/5 | Complete    | 2026-12-20 |
 | 3. Schema Introspection & Read-Only Browser | 0/0 | Not started | - |
 | 4. CRUD Write Paths | 0/0 | Not started | - |
 | 5. Security Guardrails & Audit | 0/0 | Not started | - |
