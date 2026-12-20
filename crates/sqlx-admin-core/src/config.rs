@@ -33,3 +33,51 @@ impl AdminConfig {
         &self.base_path
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AdminConfig;
+
+    /// The base path of a config built from `path`.
+    fn normalized(path: &str) -> String {
+        AdminConfig::new()
+            .base_path(path)
+            .base_path_value()
+            .to_owned()
+    }
+
+    #[test]
+    fn default_base_path_is_empty() {
+        assert_eq!(AdminConfig::default().base_path_value(), "");
+    }
+
+    #[test]
+    fn an_already_canonical_path_is_unchanged() {
+        assert_eq!(normalized("/admin"), "/admin");
+    }
+
+    #[test]
+    fn a_trailing_slash_is_removed() {
+        assert_eq!(normalized("/admin/"), "/admin");
+    }
+
+    #[test]
+    fn a_missing_leading_slash_is_added() {
+        assert_eq!(normalized("admin"), "/admin");
+    }
+
+    #[test]
+    fn the_root_collapses_to_empty() {
+        assert_eq!(normalized("/"), "");
+    }
+
+    #[test]
+    fn an_empty_path_stays_empty() {
+        assert_eq!(normalized(""), "");
+    }
+
+    #[test]
+    fn empty_segments_are_collapsed() {
+        assert_eq!(normalized("//admin//panel//"), "/admin/panel");
+    }
+}

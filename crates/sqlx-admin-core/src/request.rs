@@ -46,3 +46,42 @@ pub struct AdminRequest {
     /// The authenticated principal, when the embedding app provides one.
     pub actor: Option<AdminActor>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{AdminActor, AdminRequest};
+    use http::{HeaderMap, Method};
+
+    #[test]
+    fn actor_exposes_its_id() {
+        let actor = AdminActor::new("admin@acme.com");
+        assert_eq!(actor.id(), "admin@acme.com");
+    }
+
+    #[test]
+    fn request_carries_all_seven_fields() {
+        let request = AdminRequest {
+            method: Method::POST,
+            path: "/users/42".to_owned(),
+            query_string: Some("page=2".to_owned()),
+            headers: HeaderMap::new(),
+            cookies: vec![("session".to_owned(), "abc".to_owned())],
+            body_bytes: b"name=ada".to_vec(),
+            actor: Some(AdminActor::new("admin@acme.com")),
+        };
+        let clone = request.clone();
+        assert_eq!(clone.method, Method::POST);
+        assert_eq!(clone.path, "/users/42");
+        assert_eq!(clone.query_string.as_deref(), Some("page=2"));
+        assert_eq!(
+            clone.cookies,
+            vec![("session".to_owned(), "abc".to_owned())]
+        );
+        assert_eq!(clone.body_bytes, b"name=ada".to_vec());
+        assert_eq!(
+            clone.actor.as_ref().map(AdminActor::id),
+            Some("admin@acme.com")
+        );
+        assert!(format!("{request:?}").contains("AdminRequest"));
+    }
+}
