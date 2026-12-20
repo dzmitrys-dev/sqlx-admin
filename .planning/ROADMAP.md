@@ -32,7 +32,14 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Every documented route (`/`, `/assets/{file}`, `/{table}`, `/{table}/new`, `/{table}/{pk}`, `/api/fk-lookup/{table}`, `/audit-logs`, `/schema/refresh`) parses into a typed route; malformed requests produce a typed 400/404, never a panic.
   4. `AdminPanel::handle(AdminRequest) -> Result<AdminResponse, AdminError>` is the single dispatch entry point, and library code contains no `.unwrap()`/`.expect()` (enforced by lints).
   5. `cargo tree -p sqlx-admin-core` shows no `axum` or `actix-web` anywhere in core's dependency tree, dev-dependencies included.
-**Plans**: TBD
+**Plans:** 5 plans
+
+Plans:
+- [ ] 01-01-PLAN.md - Walking skeleton: one request end-to-end through the core contract
+- [ ] 01-02-PLAN.md - docs.rs metadata, deny-policy hashbrown skip, framework-separation CI gate
+- [ ] 01-03-PLAN.md - Complete admin route grammar (TDD)
+- [ ] 01-04-PLAN.md - Full AdminError taxonomy and AdminResponse constructors
+- [ ] 01-05-PLAN.md - DTOs, base-path config, dispatcher matrix, integration suite, docs sync
 
 ### Phase 2: Dual-Framework Walking Skeleton
 **Goal**: Mount the panel through both the Axum 0.8 and Actix-web 4 adapters and prove identical behavior with one shared end-to-end HTTP suite.
@@ -109,7 +116,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Workspace Foundation & Core Contract | 0/0 | Not started | - |
+| 1. Workspace Foundation & Core Contract | 0/5 | Planned | - |
 | 2. Dual-Framework Walking Skeleton | 0/0 | Not started | - |
 | 3. Schema Introspection & Read-Only Browser | 0/0 | Not started | - |
 | 4. CRUD Write Paths | 0/0 | Not started | - |
