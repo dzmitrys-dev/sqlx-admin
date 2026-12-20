@@ -1,0 +1,229 @@
+# Requirements: sqlx-admin
+
+**Defined:** 2026-12-20
+**Core Value:** Mount a secure, schema-aware admin panel into an existing Rust app with one line of
+code - no ORM, no Node.js, no second service - and have it behave identically on Axum and
+Actix-web.
+
+## v1 Requirements
+
+Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadmap phase.
+
+### Workspace & Tooling (SETUP)
+
+- [ ] **SETUP-01**: Five-crate Cargo workspace (`sqlx-admin`, `sqlx-admin-core`,
+  `sqlx-admin-axum`, `sqlx-admin-actix`, `sqlx-admin-macros`) builds on Rust 1.94 / edition 2024
+  with `[lints] workspace = true` in every crate.
+- [ ] **SETUP-02**: All five crate names are reserved on crates.io with `v0.0.1` placeholders
+  carrying real metadata (description, license, repository, docs.rs config).
+- [ ] **SETUP-03**: CI gates pass: `cargo fmt --check`, `cargo clippy -D warnings`,
+  `cargo test`, MSRV 1.94 check, `cargo deny check`, `cargo audit`, and the docs/config linters.
+
+### Core Engine (CORE)
+
+- [ ] **CORE-01**: `AdminPanel::handle(AdminRequest) -> Result<AdminResponse, AdminError>`
+  dispatches every admin route inside `sqlx-admin-core`.
+- [ ] **CORE-02**: One typed `AdminError` enum (`thiserror`); core never panics on request data.
+- [ ] **CORE-03**: `sqlx-admin-core` has zero dependencies on `axum` or `actix-web` (including
+  dev-dependencies).
+- [ ] **CORE-04**: Route parsing covers `/`, `/assets/{file}`, `/{table}`, `/{table}/new`,
+  `/{table}/{pk}`, `/api/fk-lookup/{table}`, `/audit-logs` and `/schema/refresh`.
+
+### Framework Adapters (ADAPT)
+
+- [ ] **ADAPT-01**: Axum 0.8 adapter mounts via an extension trait, only translates
+  request/response types, and stays under 500 LOC.
+- [ ] **ADAPT-02**: Actix-web 4 adapter mounts via an extension trait with behavior identical to
+  Axum, and stays under 500 LOC.
+- [ ] **ADAPT-03**: One shared end-to-end HTTP suite runs unchanged against both framework test
+  servers.
+- [ ] **ADAPT-04**: Both adapters strip an arbitrary mount base path identically, and the panel
+  renders its base path into templates.
+
+### Schema Introspection (SCHEMA)
+
+- [ ] **SCHEMA-01**: `SchemaGraph` discovers tables and views in allowed schemas, excluding
+  `_sqlx_migrations` and internal audit tables.
+- [ ] **SCHEMA-02**: Column metadata includes data type, `udt_name`, nullability, default,
+  primary-key flag and maximum length.
+- [ ] **SCHEMA-03**: Foreign keys map child columns to parent tables/columns, with an automatic
+  human-readable display column.
+- [ ] **SCHEMA-04**: PostgreSQL enums are introspected with all variants for `<select>` rendering.
+- [ ] **SCHEMA-05**: `/schema/refresh` rebuilds the schema graph safely without a restart.
+
+### Dynamic Query Engine (QUERY)
+
+- [ ] **QUERY-01**: List view paginates with a hard server-side cap on `per_page`.
+- [ ] **QUERY-02**: Sorting is allowlisted against the schema graph; direction is an enum.
+- [ ] **QUERY-03**: Free-text search runs over configured or string columns with bound `ILIKE`.
+- [ ] **QUERY-04**: Column filters support the v0.1 operators (eq, contains, gt/lt, is null) with
+  allowlisted columns and operators.
+- [ ] **QUERY-05**: Detail view reads one record by primary key, including composite keys.
+- [ ] **QUERY-06**: Large tables use approximate counts (`pg_class.reltuples`) and a keyset
+  pagination fallback for deep pages.
+- [ ] **QUERY-07**: No identifier from HTTP reaches SQL without `SchemaGraph` validation, and every
+  value is bound with `QueryBuilder::push_bind()`.
+
+### User Interface (UI)
+
+- [ ] **UI-01**: Askama layout, sidebar navigation, list, detail and form views render server-side.
+- [ ] **UI-02**: CSS, vendored Alpine.js and icons are embedded via `rust-embed` and served with
+  correct MIME types.
+- [ ] **UI-03**: Alpine `dataTable()` manages search, filters, sort, selection and URL state sync.
+- [ ] **UI-04**: Dark/light mode, responsive layouts at 375/768/1024/1440 px, and accessible basics
+  (focus states, 4.5:1 contrast, keyboard operability) are in place.
+- [ ] **UI-05**: All UI work is designed through the ui-ux-pro-max skill and recorded in
+  `docs/frontend.md`.
+
+### CRUD & Forms (CRUD)
+
+- [ ] **CRUD-01**: Dynamic form widgets cover the v0.1 type set (uuid, ints, floats, numeric, bool,
+  text, dates/timestamps, JSON/JSONB, enums, nullable variants).
+- [ ] **CRUD-02**: Create, update and delete run in one transaction with `RETURNING`.
+- [ ] **CRUD-03**: Form state distinguishes missing, null and value (`Field<T>` tri-state).
+- [ ] **CRUD-04**: PostgreSQL constraint errors map to field-level messages and preserve submitted
+  values.
+- [ ] **CRUD-05**: FK lookup endpoint returns id + label, and the Alpine combobox is
+  keyboard-navigable.
+- [ ] **CRUD-06**: Composite primary keys work across detail, edit, delete and FK lookup, with a
+  property-tested tuple codec.
+- [ ] **CRUD-07**: Delete requires an explicit confirmation modal.
+- [ ] **CRUD-08**: Writes to masked columns are rejected.
+
+### Security (SEC)
+
+- [ ] **SEC-01**: CSRF token is HMAC-signed, delivered via `<meta>` + `HttpOnly; SameSite=Strict`
+  cookie, and verified from `X-CSRF-Token` for every mutation in core.
+- [ ] **SEC-02**: `read_only(true)` rejects all mutations with `403` and hides mutation controls,
+  verified by tests (not only by hidden buttons).
+- [ ] **SEC-03**: Table include/exclude lists are enforced at introspection time.
+- [ ] **SEC-04**: Column masking is enforced at render and write; masked values never appear in
+  HTML responses.
+- [ ] **SEC-05**: `AdminActor` is extracted from both frameworks' request extensions and shown in
+  the audit trail.
+
+### Audit Log (AUDIT)
+
+- [ ] **AUDIT-01**: `_admin_audit_logs` is created automatically, and each mutation writes its audit
+  row in the same transaction.
+- [ ] **AUDIT-02**: Audit rows store canonical before/after JSON with sensitive values redacted.
+- [ ] **AUDIT-03**: Audit viewer lists and filters entries and shows a diff drawer in Alpine.
+
+### Macros (MACRO)
+
+- [ ] **MACRO-01**: `#[derive(AdminResource)]` is available behind the optional `macros` feature.
+
+### Release & Documentation (RELEASE)
+
+- [ ] **RELEASE-01**: Rustdoc passes `#![warn(missing_docs)]` and `RUSTDOCFLAGS="-D warnings"`, with
+  runnable doctests for both frameworks.
+- [ ] **RELEASE-02**: Docs pages, README and both `llms.txt` files describe the shipped API.
+- [ ] **RELEASE-03**: `docs.rs` metadata is configured and all five crates are published at
+  `v0.1.0` in dependency order (core -> macros -> adapters -> umbrella).
+
+## v2 Requirements
+
+Deferred to a future release. Tracked but not in the current roadmap.
+
+### Data Workflows
+
+- **DATA-01**: CSV/JSON bulk export.
+- **DATA-02**: Bulk actions and custom row actions.
+- **DATA-03**: File upload fields via a pluggable storage trait.
+- **DATA-04**: Inline related-record lists on the detail page (read-only first).
+- **DATA-05**: Saved views / filter presets.
+
+### Databases
+
+- **DB-01**: MySQL support via a feature flag.
+- **DB-02**: SQLite support via a feature flag.
+
+### Extensibility
+
+- **EXT-01**: Authorizer / RBAC hook (read-only policy seam).
+- **EXT-02**: Plugin system and custom field renderers.
+- **EXT-03**: i18n of the UI.
+- **EXT-04**: Dashboard widgets and charts.
+
+## Out of Scope
+
+Explicitly excluded. Documented to prevent scope creep.
+
+| Feature | Reason |
+|---------|--------|
+| Built-in login / user management / password reset | The embedding app owns auth; the panel only receives `AdminActor`. |
+| Arbitrary SQL console | Bypasses allowlists, masking, pagination and audit; use pgAdmin/psql. |
+| DDL / schema editor | Schema belongs to migrations; a UI that mutates it can break the app. |
+| Backup / restore / role management | Different product category; use pgAdmin or managed database tooling. |
+| GraphQL/REST API generation | The embedding app already has an API; this is a UI-only admin. |
+| Real-time / websocket updates | High complexity, low admin value; explicit refresh instead. |
+| Workflow / approval engine | Requires an identity and policy model the panel does not own. |
+| Full RBAC / permission matrix in v0.1 | Would drift from the app's authorization and create false safety. |
+| React/Vue SPA frontend | Violates the zero-build single-binary value proposition. |
+| Node.js/npm/webpack/Vite in the product build | Same reason; Node is dev tooling only. |
+| ORM lock-in (SeaORM/Diesel rewrite) | The product exists on raw SQLx. |
+| Official affiliation with LaunchBadge / SQLx | Independent community project; trademark etiquette. |
+
+## Traceability
+
+Which phases cover which requirements. Populated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| SETUP-01 | TBD | Pending |
+| SETUP-02 | TBD | Pending |
+| SETUP-03 | TBD | Pending |
+| CORE-01 | TBD | Pending |
+| CORE-02 | TBD | Pending |
+| CORE-03 | TBD | Pending |
+| CORE-04 | TBD | Pending |
+| ADAPT-01 | TBD | Pending |
+| ADAPT-02 | TBD | Pending |
+| ADAPT-03 | TBD | Pending |
+| ADAPT-04 | TBD | Pending |
+| SCHEMA-01 | TBD | Pending |
+| SCHEMA-02 | TBD | Pending |
+| SCHEMA-03 | TBD | Pending |
+| SCHEMA-04 | TBD | Pending |
+| SCHEMA-05 | TBD | Pending |
+| QUERY-01 | TBD | Pending |
+| QUERY-02 | TBD | Pending |
+| QUERY-03 | TBD | Pending |
+| QUERY-04 | TBD | Pending |
+| QUERY-05 | TBD | Pending |
+| QUERY-06 | TBD | Pending |
+| QUERY-07 | TBD | Pending |
+| UI-01 | TBD | Pending |
+| UI-02 | TBD | Pending |
+| UI-03 | TBD | Pending |
+| UI-04 | TBD | Pending |
+| UI-05 | TBD | Pending |
+| CRUD-01 | TBD | Pending |
+| CRUD-02 | TBD | Pending |
+| CRUD-03 | TBD | Pending |
+| CRUD-04 | TBD | Pending |
+| CRUD-05 | TBD | Pending |
+| CRUD-06 | TBD | Pending |
+| CRUD-07 | TBD | Pending |
+| CRUD-08 | TBD | Pending |
+| SEC-01 | TBD | Pending |
+| SEC-02 | TBD | Pending |
+| SEC-03 | TBD | Pending |
+| SEC-04 | TBD | Pending |
+| SEC-05 | TBD | Pending |
+| AUDIT-01 | TBD | Pending |
+| AUDIT-02 | TBD | Pending |
+| AUDIT-03 | TBD | Pending |
+| MACRO-01 | TBD | Pending |
+| RELEASE-01 | TBD | Pending |
+| RELEASE-02 | TBD | Pending |
+| RELEASE-03 | TBD | Pending |
+
+**Coverage:**
+- v1 requirements: 48 total
+- Mapped to phases: 0 (roadmap pending)
+- Unmapped: 48
+
+---
+*Requirements defined: 2026-12-20*
+*Last updated: 2026-12-20 after initial definition*
