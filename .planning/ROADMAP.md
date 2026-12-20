@@ -57,17 +57,20 @@ Plans:
   3. The shared end-to-end HTTP suite runs unchanged against both framework test servers and passes.
   4. Mounting under an arbitrary base path (e.g. `/admin`) works identically in both adapters, and generated links include the base path.
   5. Each adapter crate stays under 500 LOC and contains no business logic or HTML.
-**Plans:** 4 plans
+**Plans:** 5 plans
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md - Walking skeleton: one request end-to-end through both adapters and the shared suite
+- [ ] 02-01-PLAN.md - Walking skeleton: one request end-to-end through the Axum adapter and the shared suite
 - [ ] 02-02-PLAN.md - Query-preserving 301 redirect in core (TDD)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-03-PLAN.md - Full parity matrix over four mount prefixes plus adapter LOC guards
+- [ ] 02-05-PLAN.md - Walking skeleton on Actix-web: same suite unchanged, http 0.2 -> 1.x boundary, deny skips
 
 **Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-03-PLAN.md - Full parity matrix over four mount prefixes plus adapter LOC guards
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 02-04-PLAN.md - Documentation sync: mount snippets, e2e crate, adapter READMEs
 
 ### Phase 3: Schema Introspection & Read-Only Browser
