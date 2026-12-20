@@ -42,7 +42,12 @@ impl AdminPanel {
     /// is a `GET` without a body, so a route that answers `GET` must not
     /// answer `405` to it (the adapter drops the body).
     pub fn handle(&self, request: AdminRequest) -> Result<AdminResponse, AdminError> {
-        let AdminRequest { method, path, .. } = request;
+        let AdminRequest {
+            method,
+            path,
+            query_string,
+            ..
+        } = request;
         // Compute the effective method instead of mutating the request.
         let effective = if method == Method::HEAD {
             Method::GET
@@ -50,10 +55,20 @@ impl AdminPanel {
             method
         };
         match parse_path(&path) {
-            Ok(ParsedPath::Redirect(to)) => Ok(AdminResponse::redirect(&format!(
-                "{}{to}",
-                self.config.base_path_value()
-            ))),
+            Ok(ParsedPath::Redirect(to)) => {
+                // Adapters deliver the query separately; a query already
+                // embedded in the path must never be appended twice.
+                let location = match query_string {
+                    Some(query) if !query.is_empty() && !to.contains('?') => {
+                        format!("{to}?{query}")
+                    },
+                    _ => to,
+                };
+                Ok(AdminResponse::redirect(&format!(
+                    "{}{location}",
+                    self.config.base_path_value()
+                )))
+            },
             Ok(ParsedPath::Route(route)) => {
                 if !route.allows(&effective) {
                     return Err(AdminError::MethodNotAllowed {
