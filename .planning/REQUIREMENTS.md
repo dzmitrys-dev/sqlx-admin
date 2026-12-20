@@ -16,7 +16,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
   with `[lints] workspace = true` in every crate.
 - [x] **SETUP-02**: All five crate names are reserved on crates.io with `v0.0.1` placeholders
   carrying real metadata (description, license, repository, docs.rs config).
-- [ ] **SETUP-03**: CI gates pass: `cargo fmt --check`, `cargo clippy -D warnings`,
+- [x] **SETUP-03**: CI gates pass: `cargo fmt --check`, `cargo clippy -D warnings`,
   `cargo test`, MSRV 1.94 check, `cargo deny check`, `cargo audit`, and the docs/config linters.
 
 ### Core Engine (CORE)
@@ -24,7 +24,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [ ] **CORE-01**: `AdminPanel::handle(AdminRequest) -> Result<AdminResponse, AdminError>`
   dispatches every admin route inside `sqlx-admin-core`.
 - [ ] **CORE-02**: One typed `AdminError` enum (`thiserror`); core never panics on request data.
-- [ ] **CORE-03**: `sqlx-admin-core` has zero dependencies on `axum` or `actix-web` (including
+- [x] **CORE-03**: `sqlx-admin-core` has zero dependencies on `axum` or `actix-web` (including
   dev-dependencies).
 - [ ] **CORE-04**: Route parsing covers `/`, `/assets/{file}`, `/{table}`, `/{table}/new`,
   `/{table}/{pk}`, `/api/fk-lookup/{table}`, `/audit-logs` and `/schema/refresh`.
@@ -172,10 +172,10 @@ Which phases cover which requirements. Populated during roadmap creation.
 |-------------|-------|--------|
 | SETUP-01 | Phase 1 | Complete |
 | SETUP-02 | Phase 1 | Complete |
-| SETUP-03 | Phase 1 | Pending |
+| SETUP-03 | Phase 1 | Complete |
 | CORE-01 | Phase 1 | Pending |
 | CORE-02 | Phase 1 | Pending |
-| CORE-03 | Phase 1 | Pending |
+| CORE-03 | Phase 1 | Complete |
 | CORE-04 | Phase 1 | Pending |
 | ADAPT-01 | Phase 2 | Pending |
 | ADAPT-02 | Phase 2 | Pending |

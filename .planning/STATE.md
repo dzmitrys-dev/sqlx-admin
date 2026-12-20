@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 1
 current_phase_name: Workspace Foundation & Core Contract
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-20T09:10:16.189Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-20T09:14:57.093Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 1 execution started
-state_head: da086d375d3c6c1edd1b93e3e16a4d346e226a1c
+state_head: 0e12c3db6f824c2abe63351be02feefb2e24dff7
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 1 (Workspace Foundation & Core Contract) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 1 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 5 min | 1 tasks | 11 files |
+| Phase 01 P02 | 1 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -68,6 +69,7 @@ Recent decisions affecting current work:
 - Roadmap: 6 phases derived from the requirement dependency graph; the research's 7-phase suggestion was compressed by merging macro/umbrella/demo work into the release phase (single-requirement phases should fold into a neighbor).
 - [Phase 01]: Crate-local allow for clippy::multiple_crate_versions (sqlx hashbrown duplicate); [workspace.lints] untouched
 - [Phase 01]: Redirect Location = base_path + canonical path, parsed through HeaderValue (never from_static on request data)
+- [Phase 01]: Targeted { crate = "hashbrown" } deny skip with rationale; multiple-versions stays deny (http skip deferred to Phase 2)
 
 ### Pending Todos
 
@@ -89,6 +91,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T09:10:16.159Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-20T09:14:57.068Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
