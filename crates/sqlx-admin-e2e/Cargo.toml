@@ -1,0 +1,28 @@
+[package]
+name = "sqlx-admin-e2e"
+description = "Shared end-to-end HTTP suite: the Axum and Actix-web adapters must match the core byte for byte."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+authors.workspace = true
+
+[dependencies]
+http.workspace = true
+# Cargo does not support `version.workspace = true` inside a dependency entry
+# (verified on cargo 1.98: "invalid type: map, expected a string"), so the
+# workspace version is repeated literally; bump it with [workspace.package].
+sqlx-admin-core = { path = "../sqlx-admin-core", version = "0.0.1" }
+
+[dev-dependencies]
+axum.workspace = true
+sqlx-admin-axum = { path = "../sqlx-admin-axum", version = "0.0.1" }
+tokio.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

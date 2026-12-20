@@ -45,6 +45,25 @@ impl AdminConfig {
     pub fn base_path_value(&self) -> &str {
         &self.base_path
     }
+
+    /// Strips the mount prefix from a full request path.
+    ///
+    /// Segment-boundary safe: the mount prefix only matches whole leading
+    /// segments, so `/administrator` is not under `/admin`. Returns the path
+    /// relative to the mount (`/` for the mount root itself, with or without a
+    /// trailing slash), or `None` when the path is not under the mount. An
+    /// empty base path mounts at the root and returns the path unchanged.
+    #[must_use]
+    pub fn strip_mount<'a>(&self, full_path: &'a str) -> Option<&'a str> {
+        if self.base_path.is_empty() {
+            return Some(full_path);
+        }
+        match full_path.strip_prefix(self.base_path.as_str()) {
+            Some("") => Some("/"),
+            Some(rest) if rest.starts_with('/') => Some(rest),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -92,5 +111,40 @@ mod tests {
     #[test]
     fn empty_segments_are_collapsed() {
         assert_eq!(normalized("//admin//panel//"), "/admin/panel");
+    }
+
+    #[test]
+    fn strip_mount_at_the_root_returns_the_path_unchanged() {
+        let config = AdminConfig::new();
+        assert_eq!(config.strip_mount("/users"), Some("/users"));
+        assert_eq!(config.strip_mount("//users"), Some("//users"));
+    }
+
+    #[test]
+    fn strip_mount_removes_an_exact_prefix() {
+        let config = AdminConfig::new().base_path("/admin");
+        assert_eq!(config.strip_mount("/admin/users"), Some("/users"));
+        assert_eq!(config.strip_mount("/admin/users/42"), Some("/users/42"));
+    }
+
+    #[test]
+    fn strip_mount_maps_the_mount_root_to_slash() {
+        let config = AdminConfig::new().base_path("/admin");
+        assert_eq!(config.strip_mount("/admin"), Some("/"));
+        assert_eq!(config.strip_mount("/admin/"), Some("/"));
+    }
+
+    #[test]
+    fn strip_mount_keeps_a_double_slash_after_the_mount() {
+        let config = AdminConfig::new().base_path("/admin");
+        assert_eq!(config.strip_mount("/admin//users"), Some("//users"));
+    }
+
+    #[test]
+    fn strip_mount_rejects_partial_segment_matches() {
+        let config = AdminConfig::new().base_path("/admin");
+        assert_eq!(config.strip_mount("/administrator"), None);
+        assert_eq!(config.strip_mount("/adminx/users"), None);
+        assert_eq!(config.strip_mount("/users"), None);
     }
 }

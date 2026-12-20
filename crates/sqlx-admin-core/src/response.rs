@@ -32,6 +32,26 @@ pub struct AdminResponse {
     pub body: ResponseBody,
 }
 
+impl ResponseBody {
+    /// Renders the body as raw bytes for a native response.
+    ///
+    /// `Content-Type` is already set by the [`AdminResponse`] constructors, so
+    /// nothing is re-derived here (D-12). The enum is `#[non_exhaustive]`, so
+    /// the match needs one wildcard arm anyway; it covers [`Self::Empty`] and
+    /// any future variant, which render as an empty body until an adapter
+    /// needs them (a separate `Empty` arm would trip `clippy::match_same_arms`).
+    #[must_use]
+    pub fn into_bytes(self) -> Vec<u8> {
+        match self {
+            Self::Html(text) => text.into_bytes(),
+            Self::Json(value) => value.to_string().into_bytes(),
+            Self::Bytes(bytes) => bytes,
+            // `Empty` and future variants render as an empty body.
+            _ => Vec::new(),
+        }
+    }
+}
+
 impl AdminResponse {
     /// Builds an empty response with the given status.
     #[must_use]
@@ -192,5 +212,34 @@ mod tests {
         let response = AdminResponse::bytes(StatusCode::OK, "text/plain\r\nX-Evil: 1", Vec::new());
         assert!(response.headers.get(CONTENT_TYPE).is_none());
         assert_eq!(response.body, ResponseBody::Bytes(Vec::new()));
+    }
+
+    #[test]
+    fn empty_body_renders_no_bytes() {
+        assert!(ResponseBody::Empty.into_bytes().is_empty());
+    }
+
+    #[test]
+    fn html_body_renders_utf8_bytes() {
+        assert_eq!(
+            ResponseBody::Html("<h1>hi</h1>".to_owned()).into_bytes(),
+            b"<h1>hi</h1>".to_vec()
+        );
+    }
+
+    #[test]
+    fn json_body_renders_its_serialized_form() {
+        assert_eq!(
+            ResponseBody::Json(json!({ "ok": true })).into_bytes(),
+            br#"{"ok":true}"#.to_vec()
+        );
+    }
+
+    #[test]
+    fn bytes_body_passes_through_unchanged() {
+        assert_eq!(
+            ResponseBody::Bytes(vec![1, 2, 3]).into_bytes(),
+            vec![1, 2, 3]
+        );
     }
 }

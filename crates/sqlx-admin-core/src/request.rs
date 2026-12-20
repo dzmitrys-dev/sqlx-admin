@@ -1,6 +1,16 @@
 //! Owned request DTO: the single input type of the core dispatcher.
 
-use http::{HeaderMap, Method};
+use http::{HeaderMap, Method, header::COOKIE};
+
+/// The largest request body an adapter reads into
+/// [`AdminRequest::body_bytes`], in bytes (256 KiB).
+///
+/// This is the single limit both adapters use: Axum passes it to
+/// `axum::body::to_bytes`, Actix configures its payload extractor with it. A
+/// larger body is refused by the framework reader, and the adapter forwards an
+/// empty body instead of failing the request. Response parity for over-limit
+/// bodies is deferred to Phase 4, where bodies are actually used.
+pub const MAX_BODY_BYTES: usize = 262_144;
 
 /// The authenticated principal behind a request.
 ///
@@ -47,10 +57,64 @@ pub struct AdminRequest {
     pub actor: Option<AdminActor>,
 }
 
+impl AdminRequest {
+    /// Builds a request from its parts, deriving cookie pairs from `headers`.
+    ///
+    /// Six arguments sit exactly at the clippy `too_many_arguments` threshold
+    /// (`clippy.toml`): the seven DTO fields minus `cookies`, which are parsed
+    /// here so every adapter derives them the same way (D-09).
+    #[must_use]
+    pub fn new(
+        method: Method,
+        path: impl Into<String>,
+        query_string: Option<String>,
+        headers: HeaderMap,
+        body_bytes: Vec<u8>,
+        actor: Option<AdminActor>,
+    ) -> Self {
+        let cookies = parse_cookie_pairs(&headers);
+        Self {
+            method,
+            path: path.into(),
+            query_string,
+            headers,
+            cookies,
+            body_bytes,
+            actor,
+        }
+    }
+}
+
+/// Parses every `Cookie` header into name/value pairs.
+///
+/// Each header is split on `;` and every fragment on its first `=`; both sides
+/// are trimmed. Fragments without `=` or with an empty name are skipped, so a
+/// malformed cookie never panics and never discards its neighbours.
+#[must_use]
+pub fn parse_cookie_pairs(headers: &HeaderMap) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for header in headers.get_all(COOKIE) {
+        let Ok(text) = header.to_str() else {
+            continue;
+        };
+        for fragment in text.split(';') {
+            let Some((name, value)) = fragment.split_once('=') else {
+                continue;
+            };
+            let name = name.trim();
+            if name.is_empty() {
+                continue;
+            }
+            pairs.push((name.to_owned(), value.trim().to_owned()));
+        }
+    }
+    pairs
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{AdminActor, AdminRequest};
-    use http::{HeaderMap, Method};
+    use super::{AdminActor, AdminRequest, parse_cookie_pairs};
+    use http::{HeaderMap, HeaderValue, Method, header::COOKIE};
 
     #[test]
     fn actor_exposes_its_id() {
@@ -83,5 +147,59 @@ mod tests {
             Some("admin@acme.com")
         );
         assert!(format!("{request:?}").contains("AdminRequest"));
+    }
+
+    #[test]
+    fn new_derives_cookie_pairs_from_headers() {
+        let mut headers = HeaderMap::new();
+        headers.insert(COOKIE, HeaderValue::from_static("session=abc; theme=dark"));
+        let request = AdminRequest::new(Method::GET, "/users", None, headers, Vec::new(), None);
+        assert_eq!(request.method, Method::GET);
+        assert_eq!(request.path, "/users");
+        assert_eq!(request.query_string, None);
+        assert_eq!(
+            request.cookies,
+            vec![
+                ("session".to_owned(), "abc".to_owned()),
+                ("theme".to_owned(), "dark".to_owned()),
+            ]
+        );
+        assert!(request.body_bytes.is_empty());
+        assert_eq!(request.actor, None);
+    }
+
+    #[test]
+    fn every_cookie_header_is_parsed_in_order() {
+        let mut headers = HeaderMap::new();
+        headers.append(COOKIE, HeaderValue::from_static("a=1"));
+        headers.append(COOKIE, HeaderValue::from_static("b=2"));
+        assert_eq!(
+            parse_cookie_pairs(&headers),
+            vec![
+                ("a".to_owned(), "1".to_owned()),
+                ("b".to_owned(), "2".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn malformed_cookie_fragments_are_skipped() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            COOKIE,
+            HeaderValue::from_static(" a = 1 ; junk ; =nameless; b = 2 ;"),
+        );
+        assert_eq!(
+            parse_cookie_pairs(&headers),
+            vec![
+                ("a".to_owned(), "1".to_owned()),
+                ("b".to_owned(), "2".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn empty_headers_yield_no_cookies() {
+        assert!(parse_cookie_pairs(&HeaderMap::new()).is_empty());
     }
 }

@@ -17,11 +17,14 @@ documentation = "https://docs.rs/sqlx-admin"
 authors = ["Dzmitry Sukhau <https://www.linkedin.com/in/dzmitrys/>"]
 
 [workspace.dependencies]
+axum = "0.8"
 http = "1"
 percent-encoding = "2"
 serde_json = "1"
 sqlx = { version = "0.9", default-features = false }
 thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt"] }
+tower = { version = "0.5", features = ["util"] }
 
 # ---------------------------------------------------------------------------
 # Lint policy. Every member crate must add:
