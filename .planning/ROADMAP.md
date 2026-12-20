@@ -84,7 +84,45 @@ Plans:
   3. A user can open one record by primary key (composite keys included) and follow foreign-key links to the parent record's display column; enum and nullable columns render correctly.
   4. Large tables stay usable: approximate counts are shown and deep pages still work through the keyset fallback.
   5. The interface is responsive at 375/768/1024/1440 px with dark/light mode, keyboard-operable controls and 4.5:1 contrast; assets are served from the binary with correct MIME types; the design goes through ui-ux-pro-max and is recorded in `docs/frontend.md`.
-**Plans**: TBD
+**Plans:** 13 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md - Async dispatcher contract: one awaited dispatch path through core and both adapters
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-02-PLAN.md - PostgreSQL dev infrastructure, Phase 3 dependencies and the DB test harness
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-03-PLAN.md - SchemaGraph domain model and identifier quoting (TDD)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-04-PLAN.md - Catalog introspection, panel schema state and atomic refresh
+- [ ] 03-05-PLAN.md - Query parameter parsing (TDD)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03-06-PLAN.md - SQL builder, typed binding and row decoding with the hostile-identifier proof
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 03-07-PLAN.md - List page end-to-end, counts and keyset fallback
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 03-08-PLAN.md - Detail page, primary-key codec and foreign-key display
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 03-09-PLAN.md - Embedded assets (CSS, fonts, icons) with MIME and lint configuration
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 03-10-PLAN.md - Alpine dataTable, theme and the URL-state contract (has a blocking checkpoint)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 03-11-PLAN.md - Responsive, themed, accessible UI completion and the design record
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 03-12-PLAN.md - DB-backed E2E parity and the adapter pool-retention proof
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 03-13-PLAN.md - Documentation sync (README, llms.txt, docs pages, AGENTS.md)
 **UI hint**: yes
 
 ### Phase 4: CRUD Write Paths
