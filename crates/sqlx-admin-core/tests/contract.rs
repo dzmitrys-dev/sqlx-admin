@@ -4,7 +4,10 @@
 // majors into the dependency graph (see src/lib.rs).
 #![allow(clippy::multiple_crate_versions)]
 
-use http::{Method, StatusCode, header::ALLOW};
+use http::{
+    Method, StatusCode,
+    header::{ALLOW, LOCATION},
+};
 use sqlx_admin_core::{AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody, Route};
 
 /// Builds a minimal owned request for `method` + `path`.
@@ -61,4 +64,89 @@ fn wrong_method_maps_to_405_with_allow_header() {
     assert_eq!(response.status, StatusCode::METHOD_NOT_ALLOWED);
     let allow = response.headers.get(ALLOW).unwrap().to_str().unwrap();
     assert_eq!(allow, "GET");
+}
+
+#[test]
+fn every_documented_route_answers_501() {
+    let panel = AdminPanel::new(AdminConfig::default());
+
+    let cases = [
+        ("/", Route::Dashboard),
+        (
+            "/assets/css/app.css",
+            Route::Asset {
+                path: vec!["css".to_owned(), "app.css".to_owned()],
+            },
+        ),
+        (
+            "/users",
+            Route::List {
+                table: "users".to_owned(),
+            },
+        ),
+        (
+            "/users/new",
+            Route::New {
+                table: "users".to_owned(),
+            },
+        ),
+        (
+            "/users/42",
+            Route::Row {
+                table: "users".to_owned(),
+                pk: "42".to_owned(),
+            },
+        ),
+        (
+            "/api/fk-lookup/users",
+            Route::FkLookup {
+                table: "users".to_owned(),
+            },
+        ),
+        ("/audit-logs", Route::AuditLogs),
+        ("/schema/refresh", Route::SchemaRefresh),
+    ];
+
+    for (path, expected) in cases {
+        let error = panel.handle(request(Method::GET, path)).unwrap_err();
+        assert!(
+            matches!(&error, AdminError::NotImplemented { route } if *route == expected),
+            "{path} did not reach the dispatcher: {error:?}"
+        );
+        let response = error.into_response();
+        assert_eq!(response.status, StatusCode::NOT_IMPLEMENTED, "{path}");
+        assert_eq!(response.body, ResponseBody::Empty, "{path}");
+    }
+}
+
+#[test]
+fn non_canonical_path_redirects_with_location() {
+    let panel = AdminPanel::new(AdminConfig::default());
+
+    let response = panel.handle(request(Method::GET, "/users/")).unwrap();
+    assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
+    assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
+    assert_eq!(response.body, ResponseBody::Empty);
+
+    // The redirect target re-parses to a route, never to another redirect.
+    let target = panel.handle(request(Method::GET, "/users"));
+    assert!(matches!(
+        target,
+        Err(AdminError::NotImplemented {
+            route: Route::List { .. }
+        })
+    ));
+}
+
+#[test]
+fn malformed_path_is_a_typed_400() {
+    let panel = AdminPanel::new(AdminConfig::default());
+
+    let error = panel
+        .handle(request(Method::GET, "/users/%ZZ"))
+        .unwrap_err();
+    assert!(matches!(&error, AdminError::BadRequest { .. }));
+
+    let response = error.into_response();
+    assert_eq!(response.status, StatusCode::BAD_REQUEST);
 }

@@ -76,9 +76,10 @@ because table shapes are only known at runtime:
 
 ## Error model
 
-`sqlx-admin-core` exposes one `AdminError` enum (`thiserror`). Adapters implement
-`IntoResponse` (Axum) and `ResponseError` (Actix-web) for it, so both frameworks
-render identical status codes and identical HTML/JSON bodies. Library code never
+`sqlx-admin-core` exposes one `AdminError` enum (`thiserror`) that owns the HTTP
+mapping: `status_code()` and `into_response()` render the status, headers and
+body in core, so both frameworks receive an identical `AdminResponse`. Adapters
+only convert that `AdminResponse` into their native type. Library code never
 panics on request data.
 
 ## Assets and templates

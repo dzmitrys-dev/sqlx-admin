@@ -67,6 +67,9 @@ cargo build --workspace --all-features
 cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
+# Framework separation (CORE-03): core's normal and dev edges must stay free of
+# both frameworks. The same guarded check runs in CI.
+out=$(cargo tree -p sqlx-admin-core -e normal,dev) && ! grep -Eq ' (axum|actix-web) v[0-9]' <<<"$out"
 cargo deny check
 cargo audit
 docker compose up -d                     # ephemeral PostgreSQL for integration tests
