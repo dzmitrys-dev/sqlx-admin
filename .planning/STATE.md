@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 1
 current_phase_name: Workspace Foundation & Core Contract
 status: executing
-stopped_at: Phase 1 context gathered
-last_updated: "2026-12-20T08:56:22.755Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-20T09:10:16.189Z"
 last_activity: 2026-12-20
-last_activity_desc: Roadmap derived from 48 v1 requirements (6 phases)
-state_head: 104c5df60d6d285445be687ab903f7a23c91966e
+last_activity_desc: Phase 1 execution started
+state_head: da086d375d3c6c1edd1b93e3e16a4d346e226a1c
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 5
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-20)
 
 **Core value:** Mount a secure, schema-aware admin panel into an existing Rust app with one line of code - no ORM, no Node.js, no second service - and have it behave identically on Axum and Actix-web.
-**Current focus:** Phase 1 - Workspace Foundation & Core Contract
+**Current focus:** Phase 1 — Workspace Foundation & Core Contract
 
 ## Current Position
 
-Phase: 1 (Workspace Foundation & Core Contract) — READY TO EXECUTE
-Plan: 0 of 0 in current phase
+Phase: 1 (Workspace Foundation & Core Contract) — EXECUTING
+Plan: 2 of 5
 Status: Ready to execute
-Last activity: 2026-12-20 - Roadmap derived from 48 v1 requirements (6 phases)
+Last activity: 2026-12-20 — Phase 1 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -52,6 +52,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: Stable
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 5 min | 1 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -61,6 +66,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
 - Roadmap: 6 phases derived from the requirement dependency graph; the research's 7-phase suggestion was compressed by merging macro/umbrella/demo work into the release phase (single-requirement phases should fold into a neighbor).
+- [Phase 01]: Crate-local allow for clippy::multiple_crate_versions (sqlx hashbrown duplicate); [workspace.lints] untouched
+- [Phase 01]: Redirect Location = base_path + canonical path, parsed through HeaderValue (never from_static on request data)
 
 ### Pending Todos
 
@@ -82,6 +89,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T07:12:43.040Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-workspace-foundation-core-contract/01-CONTEXT.md
+Last session: 2026-12-20T09:10:16.159Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None
