@@ -1,4 +1,13 @@
 //! The typed admin route grammar: a path-only enum plus its parser.
+//!
+//! # Reserved names
+//!
+//! Matching is static-first: the first segment `assets`, `api`, `audit-logs`
+//! or `schema` always selects its static route, so those names can never be
+//! table names. `new` is reserved as the second segment (`/{table}/new`), so a
+//! record whose primary key is `new` is unreachable - list the table instead.
+//! Every other non-empty decoded segment is a table name in Phase 1; the
+//! `SchemaGraph` allowlist validates it in Phase 3.
 
 use http::Method;
 
@@ -90,14 +99,121 @@ pub enum ParseError {
 
 /// Parses a request path into a route or a canonicalizing redirect.
 ///
-/// The full grammar arrives in a later plan; this slice recognizes only `/`
-/// and answers [`ParseError::NotFound`] for every other path.
+/// The path is split on `/` before any segment is percent-decoded, so an
+/// encoded slash (`%2F`) stays inside a single segment. A non-canonical path
+/// (empty segments, a trailing slash) answers [`ParsedPath::Redirect`] with
+/// the canonical path; a query string is preserved on the redirect target.
+///
+/// # Errors
+///
+/// [`ParseError::NotAbsolute`] when the path does not start with `/`,
+/// [`ParseError::BadPercent`] for a malformed `%` escape,
+/// [`ParseError::BadUtf8`] when a decoded segment is not valid UTF-8,
+/// [`ParseError::BadSegment`] for a dot segment, a control character or a
+/// decoded separator inside an asset path, and [`ParseError::NotFound`] when
+/// no route matches.
 pub fn parse_path(path: &str) -> Result<ParsedPath, ParseError> {
-    if path == "/" {
-        Ok(ParsedPath::Route(Route::Dashboard))
-    } else {
-        Err(ParseError::NotFound)
+    let (path, query) = path
+        .split_once('?')
+        .map_or((path, None), |(head, query)| (head, Some(query)));
+    let Some(rest) = path.strip_prefix('/') else {
+        return Err(ParseError::NotAbsolute);
+    };
+    let raw_segments: Vec<&str> = rest
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    let canonical = format!("/{}", raw_segments.join("/"));
+    if canonical != path {
+        return Ok(ParsedPath::Redirect(match query {
+            Some(query) if !query.is_empty() => format!("{canonical}?{query}"),
+            _ => canonical,
+        }));
     }
+    let segments = raw_segments
+        .iter()
+        .map(|raw| decode_segment(raw))
+        .collect::<Result<Vec<_>, _>>()?;
+    if segments.iter().any(|segment| is_forbidden(segment)) {
+        return Err(ParseError::BadSegment);
+    }
+    let route = match segments.as_slice() {
+        [] => Route::Dashboard,
+        [first, rest @ ..] => match first.as_str() {
+            "assets" => {
+                if rest.is_empty() {
+                    return Err(ParseError::NotFound);
+                }
+                if rest
+                    .iter()
+                    .any(|segment| segment.contains('/') || segment.contains('\\'))
+                {
+                    return Err(ParseError::BadSegment);
+                }
+                Route::Asset {
+                    path: rest.to_vec(),
+                }
+            },
+            "api" => match rest {
+                [fk, table] if fk == "fk-lookup" => Route::FkLookup {
+                    table: table.clone(),
+                },
+                _ => return Err(ParseError::NotFound),
+            },
+            "audit-logs" => match rest {
+                [] => Route::AuditLogs,
+                _ => return Err(ParseError::NotFound),
+            },
+            "schema" => match rest {
+                [refresh] if refresh == "refresh" => Route::SchemaRefresh,
+                _ => return Err(ParseError::NotFound),
+            },
+            table => match rest {
+                [] => Route::List {
+                    table: table.to_owned(),
+                },
+                [new] if new == "new" => Route::New {
+                    table: table.to_owned(),
+                },
+                [pk] => Route::Row {
+                    table: table.to_owned(),
+                    pk: pk.clone(),
+                },
+                _ => return Err(ParseError::NotFound),
+            },
+        },
+    };
+    Ok(ParsedPath::Route(route))
+}
+
+/// Percent-decodes one raw path segment after validating every `%` escape.
+///
+/// `percent-encoding` passes malformed escapes through literally, so each `%`
+/// is first checked to be followed by two ASCII hex digits
+/// ([`ParseError::BadPercent`]); decoded bytes that are not UTF-8 are
+/// [`ParseError::BadUtf8`].
+fn decode_segment(raw: &str) -> Result<String, ParseError> {
+    let mut bytes = raw.as_bytes().iter();
+    while let Some(byte) = bytes.next() {
+        if *byte == b'%' {
+            let high = bytes.next().ok_or(ParseError::BadPercent)?;
+            let low = bytes.next().ok_or(ParseError::BadPercent)?;
+            if !high.is_ascii_hexdigit() || !low.is_ascii_hexdigit() {
+                return Err(ParseError::BadPercent);
+            }
+        }
+    }
+    percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .map(std::borrow::Cow::into_owned)
+        .map_err(|_| ParseError::BadUtf8)
+}
+
+/// Whether a decoded segment is unsafe: empty, a dot segment or containing a
+/// control character (NUL, CR/LF, ...) - the traversal and header-injection
+/// guard.
+fn is_forbidden(segment: &str) -> bool {
+    segment.is_empty() || segment == "." || segment == ".." || segment.chars().any(char::is_control)
 }
 
 #[cfg(test)]

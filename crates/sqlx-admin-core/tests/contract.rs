@@ -42,7 +42,7 @@ fn unknown_path_maps_to_404() {
     let panel = AdminPanel::new(AdminConfig::default());
 
     let error = panel
-        .handle(request(Method::GET, "/no-such-page"))
+        .handle(request(Method::GET, "/no-such-page/1/2"))
         .unwrap_err();
     assert!(matches!(error, AdminError::NotFound { .. }));
 
