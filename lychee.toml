@@ -17,9 +17,6 @@ exclude = [
     # Local development URLs are intentionally not reachable in CI.
     "^http://localhost:3000",
     "^http://127\\.0\\.0\\.1",
-    # TODO(ferrohex): its HTTPS endpoint drops the connection right after the
-    # TLS handshake (checked 2026-12-20). Remove this once the site responds.
-    "^https://ferrohex\\.com",
 ]
 
 exclude_path = [
