@@ -46,7 +46,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
   `_sqlx_migrations` and internal audit tables.
 - [x] **SCHEMA-02**: Column metadata includes data type, `udt_name`, nullability, default,
   primary-key flag and maximum length.
-- [ ] **SCHEMA-03**: Foreign keys map child columns to parent tables/columns, with an automatic
+- [x] **SCHEMA-03**: Foreign keys map child columns to parent tables/columns, with an automatic
   human-readable display column.
 - [x] **SCHEMA-04**: PostgreSQL enums are introspected with all variants for `<select>` rendering.
 - [x] **SCHEMA-05**: `/schema/refresh` rebuilds the schema graph safely without a restart.
@@ -58,7 +58,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [ ] **QUERY-03**: Free-text search runs over configured or string columns with bound `ILIKE`.
 - [ ] **QUERY-04**: Column filters support the v0.1 operators (eq, contains, gt/lt, is null) with
   allowlisted columns and operators.
-- [ ] **QUERY-05**: Detail view reads one record by primary key, including composite keys.
+- [x] **QUERY-05**: Detail view reads one record by primary key, including composite keys.
 - [x] **QUERY-06**: Large tables use approximate counts (`pg_class.reltuples`) and a keyset
   pagination fallback for deep pages.
 - [ ] **QUERY-07**: No identifier from HTTP reaches SQL without `SchemaGraph` validation, and every
@@ -183,14 +183,14 @@ Which phases cover which requirements. Populated during roadmap creation.
 | ADAPT-04 | Phase 2 | Complete |
 | SCHEMA-01 | Phase 3 | Complete |
 | SCHEMA-02 | Phase 3 | Complete |
-| SCHEMA-03 | Phase 3 | Pending |
+| SCHEMA-03 | Phase 3 | Complete |
 | SCHEMA-04 | Phase 3 | Complete |
 | SCHEMA-05 | Phase 3 | Complete |
 | QUERY-01 | Phase 3 | Complete |
 | QUERY-02 | Phase 3 | Complete |
 | QUERY-03 | Phase 3 | Pending |
 | QUERY-04 | Phase 3 | Pending |
-| QUERY-05 | Phase 3 | Pending |
+| QUERY-05 | Phase 3 | Complete |
 | QUERY-06 | Phase 3 | Complete |
 | QUERY-07 | Phase 3 | Pending |
 | UI-01 | Phase 3 | Pending |
