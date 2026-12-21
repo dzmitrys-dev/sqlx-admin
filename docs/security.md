@@ -55,23 +55,29 @@ The read-only browser (Phase 3) applies the same rule end to end:
 
 ### CSRF
 
-- State-changing requests require an `X-CSRF-Token` header.
-- The token is HMAC-signed and injected into the page as
-  `<meta name="csrf-token">`.
-- It is paired with an `HttpOnly; SameSite=Strict` cookie.
-- The Alpine.js `fetch` helper attaches the header automatically; you do not
-  have to write it by hand.
+The CSRF guard is implemented in core:
+
+- Every HTML page carries `<meta name="csrf-token">` whose value is an
+  HMAC-SHA256 signature of a per-browser value.
+- The value lives in an `HttpOnly; SameSite=Strict` cookie (`sqlx_admin_csrf`),
+  so a cross-site document can neither read nor send it.
+- Mutations verify the token from the `X-CSRF-Token` header (fetch callers) or
+  the `_csrf` form field (plain form posts); a missing or mismatched token is
+  `403 Forbidden` before any SQL.
+- The signing secret comes from `AdminConfig::csrf_secret` (random per process
+  by default).
 
 ### Read-only mode
 
-`read_only(true)` rejects all mutations with `403 Forbidden` and hides every
-create/edit/delete control in the UI. Use it for public sandboxes and for the
-first deployment of an internal panel.
+`read_only(true)` rejects all mutations with `403 Forbidden` in core and hides
+every create/edit/delete control in the UI. Use it for public sandboxes and for
+the first deployment of an internal panel.
 
 ### Column masking
 
-`mask_columns([("users", "password_hash")])` renders the value as `********`
-and blocks edits - the real value never reaches the HTML.
+`mask_columns([("users", "password_hash")])` rejects writes to the listed
+columns with `403 Forbidden` in the current workspace; rendering the value
+masked is the next security phase.
 
 ### Audit logging
 

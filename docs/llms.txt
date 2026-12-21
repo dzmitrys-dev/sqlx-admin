@@ -1,6 +1,6 @@
 # sqlx-admin documentation
 
-> Official documentation for sqlx-admin - a drop-in, zero-config Admin UI for Rust web apps built on Axum or Actix-web with SQLx (PostgreSQL). Single binary, zero Node.js, safe by default - live schema introspection and a read-only browser for your tables.
+> Official documentation for sqlx-admin - a drop-in, zero-config Admin UI for Rust web apps built on Axum or Actix-web with SQLx (PostgreSQL). Single binary, zero Node.js, safe by default - live schema introspection, a read-only browser and guarded CRUD forms for your tables.
 
 Independent community crate built for SQLx - not officially affiliated with LaunchBadge or the core SQLx team.
 

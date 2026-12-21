@@ -159,14 +159,14 @@ impl Observed {
         let Ok(text) = std::str::from_utf8(&self.body) else {
             return;
         };
-        let marker = "<meta name=\"csrf-token\" content=\"";
-        let Some((before, rest)) = text.split_once(marker) else {
-            return;
-        };
-        let Some((_, after)) = rest.split_once('"') else {
-            return;
-        };
-        self.body = format!("{before}{marker}TOKEN\"{after}").into_bytes();
+        let mut normalized = text.to_owned();
+        for marker in [
+            "<meta name=\"csrf-token\" content=\"",
+            "name=\"_csrf\" value=\"",
+        ] {
+            normalized = redact_after(&normalized, marker);
+        }
+        self.body = normalized.into_bytes();
     }
 
     /// Checks this adapter response against the core oracle for one case.
@@ -194,13 +194,17 @@ impl Observed {
 #[must_use]
 pub fn db_cases() -> Vec<Case> {
     vec![
+        get("/"),
         get("/users"),
         get("/users?page=1&per_page=2&sort=name&dir=desc"),
         get("/users?q=ada&filter[feeling][contains]=hap"),
         get("/users/1"),
+        get("/users/1/edit"),
         get("/orders/1~2"),
+        get("/api/fk-lookup/teams?q=a"),
         get("/assets/css/admin.css"),
         get("/schema/refresh"),
+        post("/schema/refresh", b""),
     ]
 }
 
@@ -274,4 +278,24 @@ fn header(headers: &HeaderMap, name: &str) -> Option<String> {
         .get(name)
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned)
+}
+
+/// Replaces every quoted value that follows `marker` with the word TOKEN.
+fn redact_after(text: &str, marker: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, tail)) = rest.split_once(marker) {
+        result.push_str(before);
+        result.push_str(marker);
+        result.push_str("TOKEN");
+        if let Some((_, after)) = tail.split_once('"') {
+            result.push('"');
+            rest = after;
+        } else {
+            rest = tail;
+            break;
+        }
+    }
+    result.push_str(rest);
+    result
 }

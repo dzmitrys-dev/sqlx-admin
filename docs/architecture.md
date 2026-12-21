@@ -73,6 +73,11 @@ adapter awaits it.
 The read path is `request -> SchemaGraph -> QueryBuilder -> PgRow -> Askama -> AdminResponse`:
 no stage re-parses a request string as SQL or HTML.
 
+Write paths follow the same gate: a form post is parsed against graph-owned
+fields, checked for read-only mode and CSRF, then executed as one transaction
+(`INSERT`/`UPDATE`/`DELETE ... RETURNING`) and answered with a `303` redirect.
+Constraint failures come back as the same form with field-level messages.
+
 ## Schema introspection
 
 At startup (and on `/schema/refresh`) the engine queries `pg_catalog` only -

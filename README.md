@@ -66,6 +66,9 @@ the v0.1 API designed in [SPEC.md](SPEC.md); the crates are not published yet (s
   no duplicated templates or SQL.
 - **Safe by default** - identifiers allowlisted against the schema graph, values bound with
   `push_bind`, HMAC-signed CSRF tokens, read-only mode, column masking and audit logging.
+- **Write paths, guarded** - create, edit and delete through type-aware forms with tri-state
+  nullable fields, a foreign-key combobox, field-level constraint messages, HMAC CSRF on every
+  mutation and masked columns that reject writes.
 - **Zero build step** - Askama templates and `rust-embed` assets (CSS, Alpine.js, icons) compile
   into your binary. No Node.js, npm, webpack or Vite.
 - **ORM-free** - works with your existing SQLx `PgPool`; keep your data layer exactly as it is.

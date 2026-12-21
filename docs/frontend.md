@@ -25,10 +25,11 @@ No npm, webpack or Vite is required at build time or runtime.
 
 | Component | Responsibility |
 | --- | --- |
-| `dataTable()` | Search, filters, sort, row selection and URL query-string sync (`history.replaceState`) while fetching table fragments. |
-| `fkLookup(table, initialId)` | Debounced, keyboard-navigable foreign-key combobox backed by `/api/fk-lookup/{table}`. |
-| JSON validation | Live `JSON.parse` validation and prettifying for `json`/`jsonb` textareas before submit. |
-| Modals, drawers, toasts | Delete confirmation, audit-diff slide-over and auto-dismissing notifications via `x-transition`. |
+| `appShell` | Sidebar drawer state and `markBusy` for in-flight navigation. |
+| `themeToggle` | Theme switch backed by `localStorage["sqlx-admin-theme"]` (the pre-paint script reads it first). |
+| `dataTable()` | List state (search, sort, direction, filters, rows per page) and URL sync via `history.replaceState`. |
+| `fkLookup` | Native datalist combobox fed by `/api/fk-lookup/{table}`. |
+| `recordActions` | Delete confirmation dialog on the detail page. |
 
 The layout renders `<meta name="admin-base-path">` and
 `<meta name="csrf-token">`; every component reads them instead of hard-coding

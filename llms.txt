@@ -1,6 +1,6 @@
 # sqlx-admin
 
-> Drop-in, zero-config Admin UI for Rust web apps built on Axum or Actix-web with SQLx (PostgreSQL). Single binary, zero Node.js, safe by default - live schema introspection and a read-only browser for your tables.
+> Drop-in, zero-config Admin UI for Rust web apps built on Axum or Actix-web with SQLx (PostgreSQL). Single binary, zero Node.js, safe by default - live schema introspection, a read-only browser and guarded CRUD forms for your tables.
 
 Base URL: https://dzmitrys-dev.github.io/sqlx-admin/
 

@@ -19,33 +19,34 @@ checkout once the workspace exists.
 
 ## 1. Add the dependency
 
-```shell
-cargo add sqlx-admin --features axum    # or: --features actix
-```
+The crates are not published yet; depend on the workspace by path until the
+first release.
 
 ## 2. Build the panel
 
 The panel is framework-agnostic: build it once and mount it wherever you like.
 
 ```rust
-use sqlx::PgPool;
-use sqlx_admin::{AdminPanel, TableConfig};
+use sqlx_admin_core::{AdminConfig, AdminPanel};
 
-pub async fn create_admin(pool: PgPool) -> Result<AdminPanel, sqlx_admin::AdminError> {
-    AdminPanel::builder(pool)
-        .title("Acme Internal Admin")
-        .exclude_tables(["_sqlx_migrations"])
-        .mask_columns([("users", "password_hash")])
-        .read_only(false)
-        .enable_audit_log(true)
-        .table("orders", TableConfig::new().search_columns(["order_number", "customer_email"]))
-        .build()
-        .await
+pub async fn create_admin(
+    pool: sqlx::PgPool,
+) -> Result<AdminPanel, sqlx_admin_core::AdminError> {
+    AdminPanel::connect(
+        AdminConfig::new()
+            .base_path("/admin")
+            .allowed_schemas(vec!["public".to_owned()])
+            .mask_columns(vec![("users".to_owned(), "password_hash".to_owned())])
+            .read_only(false),
+        pool,
+    )
+    .await
 }
 ```
 
-`build()` runs schema introspection and returns an error if the database cannot
-be read. See [Configuration](configuration.md) for every builder option.
+`AdminPanel::connect` runs schema introspection and returns an error if the
+database cannot be read. See [Configuration](configuration.md) for every
+option.
 
 ## 3a. Mount in Axum 0.8
 
@@ -66,6 +67,11 @@ let server = actix_web::HttpServer::new(move || {
 ## 4. Open the panel
 
 Start your application and visit <http://localhost:3000/admin>.
+
+You can list, search, sort and page tables, open a record, create one at
+`/{table}/new`, edit it at `/{table}/{pk}/edit`, and delete it with the
+confirmed delete action (`POST /{table}/{pk}/delete`). Every mutation carries
+the CSRF token; `read_only(true)` turns all of them into `403`.
 
 The mount prefix is whatever you pass to the mount call: `/admin`,
 `/internal/db` or anything else. The adapter normalizes it, writes it into the
