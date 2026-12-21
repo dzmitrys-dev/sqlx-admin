@@ -92,7 +92,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 
 ### Security (SEC)
 
-- [ ] **SEC-01**: CSRF token is HMAC-signed, delivered via `<meta>` + `HttpOnly; SameSite=Strict`
+- [x] **SEC-01**: CSRF token is HMAC-signed, delivered via `<meta>` + `HttpOnly; SameSite=Strict`
   cookie, and verified from `X-CSRF-Token` for every mutation in core.
 - [ ] **SEC-02**: `read_only(true)` rejects all mutations with `403` and hides mutation controls,
   verified by tests (not only by hidden buttons).
@@ -206,7 +206,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CRUD-06 | Phase 4 | Pending |
 | CRUD-07 | Phase 4 | Pending |
 | CRUD-08 | Phase 4 | Pending |
-| SEC-01 | Phase 4 | Pending |
+| SEC-01 | Phase 4 | Complete |
 | SEC-02 | Phase 4 | Pending |
 | SEC-03 | Phase 5 | Pending |
 | SEC-04 | Phase 5 | Pending |
