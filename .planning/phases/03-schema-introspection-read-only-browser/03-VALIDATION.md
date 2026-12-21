@@ -55,7 +55,7 @@ created: "2026-12-20"
 | 3-TBD | TBD | 2 | UI-02 | T-3-03 | Assets served from binary with MIME | unit | `cargo test -p sqlx-admin-core ui::assets::tests` | ❌ W0 | ⬜ pending |
 | 3-TBD | TBD | 2 | UI-03 | T-3-03 | `dataTable()` syncs URL state | manual + smoke | Manual checklist (no JS runner); eslint covers syntax | ❌ W0 | ⬜ pending |
 | 3-TBD | TBD | 2 | UI-04 | T-3-03 | Responsive 375/768/1024/1440, dark/light, focus, contrast | manual | ui-ux-pro-max checklist + browser check | ❌ W0 | ⬜ pending |
-| 3-TBD | TBD | 2 | UI-05 | T-3-03 | Design through ui-ux-pro-max, recorded in docs/frontend.md | manual + docs | Content check of `docs/frontend.md` | ❌ W0 (skill not installed) | ⬜ pending |
+| 3-TBD | TBD | 2 | UI-05 | T-3-03 | Design through ui-ux-pro-max (installed this session), recorded in docs/frontend.md | manual + docs | Content check of `docs/frontend.md` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

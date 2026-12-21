@@ -86,8 +86,7 @@ result
 
 # Local agent state and installed skills (reinstall via their CLIs)
 .opencode/
-.claude/settings.local.json
-.claude/skills/ui-ux-pro-max/
+.claude/
 .agents/skills/
 .planning/research/.cache/
 

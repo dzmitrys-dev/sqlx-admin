@@ -56,7 +56,7 @@
 | UI-02 | CSS, vendored Alpine.js and icons are embedded via `rust-embed` and served with correct MIME types. | rust-embed 8.14 + mime_guess 2.0.5 проверены пробой; ассеты обязаны лежать внутри каталога крейта, иначе не попадут в `cargo package`. |
 | UI-03 | Alpine `dataTable()` manages search, filters, sort, selection and URL state sync. | CSP-сборка Alpine: вся логика в `Alpine.data('dataTable', ...)`, inline-выражения только простые вызовы методов. |
 | UI-04 | Dark/light mode, responsive layouts at 375/768/1024/1440 px, and accessible basics (focus states, 4.5:1 contrast, keyboard operability) are in place. | CSS-токены + `prefers-color-scheme` + `localStorage`; чек-лист ui-ux-pro-max (контраст, focus-visible, 44px, reduced-motion). |
-| UI-05 | All UI work is designed through the ui-ux-pro-max skill and recorded in `docs/frontend.md`. | Скилл в этой среде НЕ установлен; `npx ui-ux-pro-max-cli` резолвится в 2.15.0 на npm. План обязан содержать задачу установки (D-16) и запись результата в `docs/frontend.md`. |
+| UI-05 | All UI work is designed through the ui-ux-pro-max skill and recorded in `docs/frontend.md`. | Скилл установлен в этой сессии в `.claude/skills/ui-ux-pro-max` (npx ui-ux-pro-max-cli init, v2.15.0); UI-работа идёт через него, решения записываются в `docs/frontend.md`. |
 </phase_requirements>
 
 ## Summary
@@ -891,7 +891,7 @@ All five questions are resolved (auto mode; resolutions recorded inline):
 | 2 | Deep-page rule: when `page * per_page > 10_000`, take one `OFFSET` anchor probe (`LIMIT 1`) at the page boundary and scan with a NULL-safe three-branch keyset predicate from that anchor; the response states the mode. Exact COUNT is not run in this mode (the `reltuples` estimate is shown). |
 | 3 | TLS stays off in this phase: enable `sqlx` features `runtime-tokio` + `postgres` only; add TLS (and its license entry) in the phase that first needs a remote database. Local/ephemeral PostgreSQL needs none. |
 | 4 | `per_page` above the cap is clamped to 100 (never rejected); "form views" in UI-01 is a Phase 4 boundary item and is not built here. |
-| 5 | Installing `ui-ux-pro-max` (`npx -y ui-ux-pro-max-cli init`) is a mandatory Task with a checkpoint in the UI plan; all UI work goes through it (user instruction + UI-05). |
+| 5 | `ui-ux-pro-max` is installed in this session (`.claude/skills/ui-ux-pro-max`, v2.15.0); no install task is needed, but all UI work must go through it and its outcome recorded in `docs/frontend.md` (user instruction + UI-05). |
 
 
 1. **Async-миграция `handle`**

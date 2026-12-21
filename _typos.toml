@@ -1,6 +1,6 @@
 # typos configuration - https://github.com/crate-ci/typos
 [files]
-extend-exclude = ["target/", "vendor/", "node_modules/", "docs/_site/"]
+extend-exclude = ["target/", "vendor/", "node_modules/", "docs/_site/", ".claude/", ".opencode/"]
 
 [default]
 # Git short/full commit hashes are hex identifiers, never words - typos otherwise
