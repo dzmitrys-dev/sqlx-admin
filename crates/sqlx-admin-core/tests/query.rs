@@ -526,6 +526,100 @@ async fn list_pk_cell_links_to_detail() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
+/// FK values link to the parent record; a deleted parent shows the badge with
+/// no link.
+#[tokio::test]
+async fn detail_resolves_foreign_keys() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE organizations (id bigint PRIMARY KEY, name text NOT NULL);
+         CREATE TABLE members (
+             id bigint PRIMARY KEY,
+             org_id bigint NOT NULL REFERENCES organizations (id)
+         );
+         INSERT INTO organizations (id, name) VALUES (1, 'Acme');
+         INSERT INTO members (id, org_id) VALUES (1, 1);",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/members/1", None).await?;
+    assert!(html.contains("href=\"/organizations/1\""), "{html}");
+    assert!(html.contains(">Acme</a>"), "{html}");
+
+    db.apply(
+        "ALTER TABLE members DROP CONSTRAINT members_org_id_fkey;
+         DELETE FROM organizations;",
+    )
+    .await?;
+    let dangling = page_html(&panel, "/members/1", None).await?;
+    assert!(dangling.contains("badge-missing"), "{dangling}");
+    assert!(
+        !dangling.contains("href=\"/organizations/1\""),
+        "{dangling}"
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A JSON value renders a one-line preview plus an escaped details block.
+#[tokio::test]
+async fn detail_renders_json_as_a_details_block() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE documents (id bigint PRIMARY KEY, meta jsonb NOT NULL);
+         INSERT INTO documents (id, meta) VALUES (1, '{\"nested\": {\"ok\": true}}');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/documents/1", None).await?;
+    assert!(html.contains("Show JSON"), "{html}");
+    assert!(html.contains("<details>"), "{html}");
+    assert!(html.contains("nested"), "{html}");
+    assert!(
+        !html.contains("\"nested\": {"),
+        "the JSON is escaped: {html}"
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A relation without a primary key cannot be opened as a record, while its
+/// list page still works.
+#[tokio::test]
+async fn detail_rejects_a_relation_without_a_primary_key() -> Result<(), Box<dyn std::error::Error>>
+{
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE source (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO source (id, name) VALUES (1, 'visible');
+         CREATE VIEW source_view AS SELECT name FROM source;",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let detail = panel
+        .handle(request_with_query("/source_view/anything", None))
+        .await
+        .unwrap_err();
+    assert!(matches!(detail, AdminError::BadRequest { .. }));
+
+    let list = page_html(&panel, "/source_view", None).await?;
+    assert!(list.contains("visible"), "{list}");
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// The list page is a real vertical slice: HTTP -> graph -> SQL -> rows -> HTML.
 #[tokio::test]
 async fn list_page_renders_rows_over_http() -> Result<(), Box<dyn std::error::Error>> {
