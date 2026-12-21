@@ -33,6 +33,9 @@ skip = [
     { crate = "http" },
     # Proc-macro host deps: derive_more-impl on syn 2, actix codegen deps on syn 3.
     { crate = "syn" },
+    # sqlx's postgres feature pulls a second windows-link major (via windows-sys)
+    # alongside the one already in the lock.
+    { crate = "windows-link" },
 ]
 skip-tree = []
 

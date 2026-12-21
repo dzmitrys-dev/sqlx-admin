@@ -17,11 +17,27 @@ categories = ["web-programming", "database"]
 all-features = true
 
 [dependencies]
+askama.workspace = true
+chrono.workspace = true
 http.workspace = true
+mime_guess.workspace = true
 percent-encoding.workspace = true
+rust-embed.workspace = true
+rust_decimal.workspace = true
 serde_json.workspace = true
-sqlx.workspace = true
+serde_urlencoded.workspace = true
+# TLS stays off: local and ephemeral PostgreSQL need none, and the TLS
+# license entry arrives in the phase that first needs a remote database.
+sqlx = { workspace = true, features = [
+    "runtime-tokio",
+    "postgres",
+    "uuid",
+    "chrono",
+    "json",
+    "rust_decimal",
+] }
 thiserror.workspace = true
+uuid.workspace = true
 
 # The dispatcher is async (`AdminPanel::handle`), so the panel's own tests run
 # on a tokio runtime with `#[tokio::test]`.
