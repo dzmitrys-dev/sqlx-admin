@@ -44,12 +44,7 @@ impl<'a> SelectQuery<'a> {
     #[must_use]
     pub fn new(table: &'a TableInfo) -> Self {
         let mut builder = QueryBuilder::<Postgres>::new("SELECT ");
-        {
-            let mut separated = builder.separated(", ");
-            for column in table.columns() {
-                separated.push(select_expression(column));
-            }
-        }
+        push_select_list(&mut builder, table);
         builder.push(" FROM ").push(table.id().quoted());
         Self {
             table,
@@ -346,6 +341,14 @@ impl fmt::Display for SelectExpression<'_> {
 /// for every type outside the decode matrix.
 fn select_expression(column: &ColumnInfo) -> SelectExpression<'_> {
     SelectExpression { column }
+}
+
+/// Pushes the SELECT list of `table` (the read path's decodable projection).
+pub(crate) fn push_select_list(builder: &mut QueryBuilder<Postgres>, table: &TableInfo) {
+    let mut separated = builder.separated(", ");
+    for column in table.columns() {
+        separated.push(select_expression(column));
+    }
 }
 
 /// The SQL fragment and optional bind of one filter operator.

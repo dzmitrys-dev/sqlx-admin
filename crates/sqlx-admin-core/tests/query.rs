@@ -1373,6 +1373,47 @@ async fn a_failed_insert_rolls_back() -> Result<(), Box<dyn std::error::Error>> 
     Ok(())
 }
 
+/// An enum column updates and inserts through the text cast.
+#[tokio::test]
+async fn enum_columns_write() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TYPE mood AS ENUM ('happy', 'sad');
+         CREATE TABLE people (id bigint PRIMARY KEY, feeling mood NOT NULL);
+         INSERT INTO people (id, feeling) VALUES (1, 'happy');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/people/1",
+            &cookie,
+            &[("_csrf", &token), ("f_feeling", "sad")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    let feeling: String = sqlx::query_scalar("SELECT feeling::text FROM people WHERE id = 1")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(feeling, "sad");
+
+    let response = panel
+        .handle(post_form(
+            "/people/new",
+            &cookie,
+            &[("_csrf", &token), ("f_id", "2"), ("f_feeling", "happy")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// Constraint violations come back as the same form: 400, a field message and
 /// the submitted value kept.
 #[tokio::test]

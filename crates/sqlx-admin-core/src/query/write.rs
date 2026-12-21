@@ -4,7 +4,7 @@
 //! the `NULL` keyword. Each mutation records its audit row inside the same
 //! transaction, so a failure rolls data and audit back together.
 
-use sqlx::{PgPool, Postgres, QueryBuilder};
+use sqlx::{PgPool, Postgres, QueryBuilder, Row};
 
 use crate::{
     error::AdminError,
@@ -14,7 +14,6 @@ use crate::{
         PrimaryKey,
         audit::{AuditContext, AuditRecord, record_audit, row_json},
         decode_row, parse_value,
-        primary_key::row_primary_key,
     },
 };
 
@@ -162,7 +161,7 @@ pub async fn create_record(
         }
         builder.push(")");
     }
-    builder.push(" RETURNING *");
+    push_returning_key(&mut builder, table);
 
     let mut transaction = pool.begin().await?;
     let row = builder
@@ -170,12 +169,18 @@ pub async fn create_record(
         .fetch_one(&mut *transaction)
         .await
         .map_err(|error| write_error(error, table))?;
-    let cells = decode_row(&row)?;
-    let key = row_primary_key(table, &cells).ok_or_else(|| {
-        WriteError::Admin(AdminError::Internal {
-            message: "the written row carries no primary key".to_owned(),
-        })
-    })?;
+    let mut parts = Vec::with_capacity(table.primary_key().len());
+    for name in table.primary_key() {
+        parts.push(row.try_get::<String, _>(name.as_str())?);
+    }
+    let key = PrimaryKey::new(parts);
+    let cells = row_image(&mut transaction, table, &key, false)
+        .await?
+        .ok_or_else(|| {
+            WriteError::Admin(AdminError::Internal {
+                message: "the written row disappeared".to_owned(),
+            })
+        })?;
     record_audit(
         &mut transaction,
         AuditRecord {
@@ -236,38 +241,26 @@ pub async fn update_record(
         bind_value(&mut builder, column, value)?;
     }
     push_key_where(&mut builder, table, key)?;
-    builder.push(" RETURNING *");
 
     let mut transaction = pool.begin().await?;
     // The before image, locked for the rest of the transaction.
-    let mut before_builder = QueryBuilder::<Postgres>::new("SELECT * FROM ");
-    before_builder.push(table.id().quoted());
-    push_key_where(&mut before_builder, table, key)?;
-    before_builder.push(" FOR UPDATE");
-    let before_row = before_builder
-        .build()
-        .fetch_optional(&mut *transaction)
-        .await?;
-    let Some(before_row) = before_row else {
+    let Some(before_cells) = row_image(&mut transaction, table, key, true).await? else {
         return Err(AdminError::NotFound {
             path: format!("{}/{}", table.id().name(), key.encode()),
         }
         .into());
     };
-    let before_cells = decode_row(&before_row)?;
-
-    let row = builder
+    builder
         .build()
-        .fetch_optional(&mut *transaction)
+        .execute(&mut *transaction)
         .await
         .map_err(|error| write_error(error, table))?;
-    let Some(row) = row else {
-        return Err(AdminError::NotFound {
-            path: format!("{}/{}", table.id().name(), key.encode()),
+    let Some(after_cells) = row_image(&mut transaction, table, key, false).await? else {
+        return Err(AdminError::Internal {
+            message: "the updated row disappeared".to_owned(),
         }
         .into());
     };
-    let after_cells = decode_row(&row)?;
     record_audit(
         &mut transaction,
         AuditRecord {
@@ -299,16 +292,14 @@ pub async fn delete_record(
     let mut builder = QueryBuilder::<Postgres>::new("DELETE FROM ");
     builder.push(table.id().quoted());
     push_key_where(&mut builder, table, key)?;
-    builder.push(" RETURNING *");
 
     let mut transaction = pool.begin().await?;
-    let row = builder.build().fetch_optional(&mut *transaction).await?;
-    let Some(row) = row else {
+    let Some(cells) = row_image(&mut transaction, table, key, true).await? else {
         return Err(AdminError::NotFound {
             path: format!("{}/{}", table.id().name(), key.encode()),
         });
     };
-    let cells = decode_row(&row)?;
+    builder.build().execute(&mut *transaction).await?;
     record_audit(
         &mut transaction,
         AuditRecord {
@@ -325,6 +316,40 @@ pub async fn delete_record(
     Ok(())
 }
 
+/// Pushes `RETURNING "pk"::text AS "pk", ...` so the key decodes as text.
+fn push_returning_key(builder: &mut QueryBuilder<Postgres>, table: &TableInfo) {
+    builder.push(" RETURNING ");
+    for (index, key) in table.primary_key().iter().enumerate() {
+        if index > 0 {
+            builder.push(", ");
+        }
+        let quoted = crate::introspect::quote_ident(key);
+        builder.push(quoted.clone()).push("::text AS ").push(quoted);
+    }
+}
+
+/// Reads one row through the read path's decodable projection, optionally
+/// locking it for the rest of the transaction.
+async fn row_image(
+    transaction: &mut sqlx::Transaction<'_, Postgres>,
+    table: &TableInfo,
+    key: &PrimaryKey,
+    lock: bool,
+) -> Result<Option<Vec<crate::query::Cell>>, AdminError> {
+    let mut builder = QueryBuilder::<Postgres>::new("SELECT ");
+    crate::query::builder::push_select_list(&mut builder, table);
+    builder.push(" FROM ").push(table.id().quoted());
+    push_key_where(&mut builder, table, key)?;
+    if lock {
+        builder.push(" FOR UPDATE");
+    }
+    let row = builder.build().fetch_optional(&mut **transaction).await?;
+    match row {
+        Some(row) => Ok(Some(decode_row(&row)?)),
+        None => Ok(None),
+    }
+}
+
 /// Pushes `column = <value>`'s bind (or the `NULL` keyword).
 fn bind_value(
     builder: &mut QueryBuilder<Postgres>,
@@ -336,7 +361,17 @@ fn bind_value(
             builder.push("NULL");
         },
         FieldValue::Value(text) => {
-            parse_value(column, text)?.push_into(builder);
+            let bind = parse_value(column, text)?;
+            let is_text = bind.is_text_fallback();
+            bind.push_into(builder);
+            // A text-encoded parameter is typed TEXT by the driver; casting it
+            // to the column's own type keeps enums, arrays, ranges, inet and
+            // domains assignable (the type name is catalog-owned and quoted).
+            if is_text && !crate::query::is_string_type(column.udt_name()) {
+                builder
+                    .push("::text::")
+                    .push(crate::introspect::quote_ident(column.udt_name()));
+            }
         },
         FieldValue::Missing => {
             return Err(AdminError::Internal {
