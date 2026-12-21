@@ -99,14 +99,14 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [x] **SEC-03**: Table include/exclude lists are enforced at introspection time.
 - [x] **SEC-04**: Column masking is enforced at render and write; masked values never appear in
   HTML responses.
-- [ ] **SEC-05**: `AdminActor` is extracted from both frameworks' request extensions and shown in
+- [x] **SEC-05**: `AdminActor` is extracted from both frameworks' request extensions and shown in
   the audit trail.
 
 ### Audit Log (AUDIT)
 
-- [ ] **AUDIT-01**: `_admin_audit_logs` is created automatically, and each mutation writes its audit
+- [x] **AUDIT-01**: `_admin_audit_logs` is created automatically, and each mutation writes its audit
   row in the same transaction.
-- [ ] **AUDIT-02**: Audit rows store canonical before/after JSON with sensitive values redacted.
+- [x] **AUDIT-02**: Audit rows store canonical before/after JSON with sensitive values redacted.
 - [ ] **AUDIT-03**: Audit viewer lists and filters entries and shows a diff drawer in Alpine.
 
 ### Macros (MACRO)
@@ -210,9 +210,9 @@ Which phases cover which requirements. Populated during roadmap creation.
 | SEC-02 | Phase 4 | Complete |
 | SEC-03 | Phase 5 | Complete |
 | SEC-04 | Phase 5 | Complete |
-| SEC-05 | Phase 5 | Pending |
-| AUDIT-01 | Phase 5 | Pending |
-| AUDIT-02 | Phase 5 | Pending |
+| SEC-05 | Phase 5 | Complete |
+| AUDIT-01 | Phase 5 | Complete |
+| AUDIT-02 | Phase 5 | Complete |
 | AUDIT-03 | Phase 5 | Pending |
 | MACRO-01 | Phase 6 | Pending |
 | RELEASE-01 | Phase 6 | Pending |
