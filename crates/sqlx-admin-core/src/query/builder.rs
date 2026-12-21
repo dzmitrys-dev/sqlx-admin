@@ -156,50 +156,7 @@ impl<'a> SelectQuery<'a> {
 
     /// Pushes `bind` into the builder and records it.
     fn push_bind(&mut self, bind: Bind) {
-        match &bind {
-            Bind::Bool(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::I16(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::I32(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::I64(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::F32(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::F64(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::Numeric(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::Uuid(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::Text(value) => {
-                self.builder.push_bind(value.clone());
-            },
-            Bind::Date(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::Time(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::Timestamp(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::TimestampTz(value) => {
-                self.builder.push_bind(*value);
-            },
-            Bind::Json(value) => {
-                self.builder.push_bind(value.clone());
-            },
-        }
+        bind.clone().push_into(&mut self.builder);
         self.binds.push(bind);
     }
 

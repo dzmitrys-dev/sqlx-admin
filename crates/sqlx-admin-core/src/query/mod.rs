@@ -8,6 +8,7 @@ pub mod keyset;
 pub mod list;
 mod params;
 pub mod primary_key;
+pub mod write;
 
 pub use bind::{Bind, is_string_type, parse_value};
 pub use builder::SelectQuery;

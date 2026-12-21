@@ -41,6 +41,13 @@ pub enum Route {
         /// The primary-key segment, still plain percent-decoded text.
         pk: String,
     },
+    /// `/{table}/{pk}/delete` - deletes one record.
+    Delete {
+        /// The table name taken from the path.
+        table: String,
+        /// The primary-key segment, still plain percent-decoded text.
+        pk: String,
+    },
     /// `/api/fk-lookup/{table}` - the foreign-key search endpoint.
     FkLookup {
         /// The table whose display column is searched.
@@ -62,7 +69,10 @@ impl Route {
     #[must_use]
     pub fn allowed_methods(&self) -> &'static [Method] {
         match self {
-            Self::SchemaRefresh => &[Method::GET, Method::POST],
+            Self::SchemaRefresh | Self::New { .. } | Self::Row { .. } => {
+                &[Method::GET, Method::POST]
+            },
+            Self::Delete { .. } => &[Method::POST],
             _ => &[Method::GET],
         }
     }
@@ -190,6 +200,10 @@ pub fn parse_path(path: &str) -> Result<ParsedPath, ParseError> {
                     table: table.to_owned(),
                     pk: pk.clone(),
                 },
+                [pk, delete] if delete == "delete" => Route::Delete {
+                    table: table.to_owned(),
+                    pk: pk.clone(),
+                },
                 _ => return Err(ParseError::NotFound),
             },
         },
@@ -310,6 +324,36 @@ mod tests {
                 pk: "42".to_owned(),
             })
         );
+    }
+
+    #[test]
+    fn delete_route_parses() {
+        assert_eq!(
+            route("/users/42/delete"),
+            Some(Route::Delete {
+                table: "users".to_owned(),
+                pk: "42".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn write_routes_accept_post() {
+        let new = Route::New {
+            table: "users".to_owned(),
+        };
+        let row = Route::Row {
+            table: "users".to_owned(),
+            pk: "1".to_owned(),
+        };
+        let delete = Route::Delete {
+            table: "users".to_owned(),
+            pk: "1".to_owned(),
+        };
+        assert!(new.allows(&Method::POST));
+        assert!(row.allows(&Method::POST));
+        assert!(delete.allows(&Method::POST));
+        assert!(!delete.allows(&Method::GET));
     }
 
     #[test]
@@ -462,5 +506,6 @@ mod tests {
         assert!(Route::SchemaRefresh.allows(&Method::POST));
         assert!(Route::Dashboard.allows(&Method::GET));
         assert!(!Route::Dashboard.allows(&Method::POST));
+        assert!(!Route::AuditLogs.allows(&Method::POST));
     }
 }

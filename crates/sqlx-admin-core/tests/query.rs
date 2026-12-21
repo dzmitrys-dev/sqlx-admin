@@ -13,7 +13,7 @@
 
 mod support;
 
-use http::{HeaderMap, Method, StatusCode};
+use http::{HeaderMap, Method, StatusCode, header::LOCATION};
 use sqlx::PgPool;
 use sqlx_admin_core::{
     AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody,
@@ -54,6 +54,50 @@ fn request_with_query(path: &str, query: Option<&str>) -> AdminRequest {
 async fn connected_panel(db: &TestDb) -> Result<AdminPanel, Box<dyn std::error::Error>> {
     let config = AdminConfig::default().allowed_schemas(vec![db.schema().to_owned()]);
     Ok(AdminPanel::connect(config, db.pool().clone()).await?)
+}
+
+/// The CSRF cookie value and its matching meta token from a fresh page.
+async fn csrf_pair(panel: &AdminPanel) -> Result<(String, String), Box<dyn std::error::Error>> {
+    let response = panel.handle(request(Method::GET, "/")).await?;
+    let cookie = response
+        .cookies
+        .first()
+        .and_then(|cookie| cookie.split(';').next())
+        .and_then(|pair| pair.split_once('='))
+        .map(|(_, value)| value.to_owned())
+        .ok_or("no CSRF cookie")?;
+    let ResponseBody::Html(html) = &response.body else {
+        return Err("expected HTML".into());
+    };
+    let token = html
+        .split("<meta name=\"csrf-token\" content=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .ok_or("no CSRF token")?
+        .to_owned();
+    Ok((cookie, token))
+}
+
+/// Percent-encodes one form key or value.
+fn encode(value: &str) -> String {
+    percent_encoding::utf8_percent_encode(value, percent_encoding::NON_ALPHANUMERIC).to_string()
+}
+
+/// Builds a urlencoded POST carrying the cookie and the given pairs.
+fn post_form(path: &str, cookie: &str, pairs: &[(&str, &str)]) -> AdminRequest {
+    let body = pairs
+        .iter()
+        .map(|(key, value)| format!("{}={}", encode(key), encode(value)))
+        .collect::<Vec<_>>()
+        .join("&");
+    let mut request = request(Method::POST, path);
+    request.body_bytes = body.into_bytes();
+    request.headers.insert(
+        http::header::CONTENT_TYPE,
+        http::HeaderValue::from_static("application/x-www-form-urlencoded"),
+    );
+    request.cookies = vec![("sqlx_admin_csrf".to_owned(), cookie.to_owned())];
+    request
 }
 
 /// Handles one request and returns the HTML body of a 200.
@@ -668,6 +712,234 @@ async fn edit_form_is_prefilled() -> Result<(), Box<dyn std::error::Error>> {
         .await
         .unwrap_err();
     assert!(matches!(no_pk, AdminError::BadRequest { .. }));
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// One insert in one transaction, redirecting to the created record.
+#[tokio::test]
+async fn create_inserts_one_record() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE notes (
+             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+             title text NOT NULL,
+             body text
+         );",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/notes/new",
+            &cookie,
+            &[("_csrf", &token), ("f_title", "hello"), ("f_body", "world")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    let location = response
+        .headers
+        .get(LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .ok_or("no Location")?
+        .to_owned();
+    assert!(location.starts_with("/notes/"), "{location}");
+
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM notes WHERE title = 'hello'")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(count, 1);
+    let html = page_html(&panel, &location, None).await?;
+    assert!(html.contains("hello"), "{html}");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// One update in one transaction, redirecting to the record.
+#[tokio::test]
+async fn update_changes_one_record() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE notes (id bigint PRIMARY KEY, title text NOT NULL);
+         INSERT INTO notes (id, title) VALUES (1, 'before'), (2, 'other');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/notes/1",
+            &cookie,
+            &[("_csrf", &token), ("f_title", "after")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        response
+            .headers
+            .get(LOCATION)
+            .and_then(|value| value.to_str().ok()),
+        Some("/notes/1")
+    );
+
+    let titles: Vec<String> = sqlx::query_scalar("SELECT title FROM notes ORDER BY id")
+        .fetch_all(db.pool())
+        .await?;
+    assert_eq!(titles, ["after", "other"]);
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// One delete in one transaction, redirecting to the list.
+#[tokio::test]
+async fn delete_removes_one_record() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE notes (id bigint PRIMARY KEY, title text NOT NULL);
+         INSERT INTO notes (id, title) VALUES (1, 'gone'), (2, 'kept');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form("/notes/1/delete", &cookie, &[("_csrf", &token)]))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        response
+            .headers
+            .get(LOCATION)
+            .and_then(|value| value.to_str().ok()),
+        Some("/notes")
+    );
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM notes ORDER BY id")
+        .fetch_all(db.pool())
+        .await?;
+    assert_eq!(ids, [2]);
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Every write route refuses a missing or mismatched CSRF token first.
+#[tokio::test]
+async fn csrf_is_required_for_every_mutation() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE notes (id bigint PRIMARY KEY, title text NOT NULL);
+         INSERT INTO notes (id, title) VALUES (1, 'kept');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, _token) = csrf_pair(&panel).await?;
+
+    for path in ["/notes/new", "/notes/1", "/notes/1/delete"] {
+        let error = panel
+            .handle(post_form(path, &cookie, &[("f_title", "x")]))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error, AdminError::CsrfInvalid),
+            "{path}: {error:?}"
+        );
+        let error = panel
+            .handle(post_form(path, &cookie, &[("_csrf", "deadbeef")]))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error, AdminError::CsrfInvalid),
+            "{path}: {error:?}"
+        );
+    }
+    let title: String = sqlx::query_scalar("SELECT title FROM notes WHERE id = 1")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(title, "kept");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// `read_only` rejects every write route with 403 even with a valid token.
+#[tokio::test]
+async fn read_only_rejects_every_mutation() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE notes (id bigint PRIMARY KEY, title text NOT NULL);
+         INSERT INTO notes (id, title) VALUES (1, 'kept');",
+    )
+    .await?;
+    let config = AdminConfig::default()
+        .allowed_schemas(vec![db.schema().to_owned()])
+        .read_only(true);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    for path in ["/notes/new", "/notes/1", "/notes/1/delete"] {
+        let error = panel
+            .handle(post_form(
+                path,
+                &cookie,
+                &[("_csrf", &token), ("f_title", "x")],
+            ))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::ReadOnly), "{path}: {error:?}");
+    }
+    let title: String = sqlx::query_scalar("SELECT title FROM notes WHERE id = 1")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(title, "kept");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A constraint violation rolls the whole transaction back.
+#[tokio::test]
+async fn a_failed_insert_rolls_back() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE dups (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO dups (id, name) VALUES (1, 'kept');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let error = panel
+        .handle(post_form(
+            "/dups/new",
+            &cookie,
+            &[("_csrf", &token), ("f_id", "1"), ("f_name", "dup")],
+        ))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AdminError::Database(_)), "{error:?}");
+
+    let name: String = sqlx::query_scalar("SELECT name FROM dups WHERE id = 1")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(name, "kept");
 
     db.teardown().await;
     Ok(())

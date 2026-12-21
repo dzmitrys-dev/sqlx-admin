@@ -13,6 +13,7 @@ pub struct AdminConfig {
     allowed_schemas: Vec<String>,
     search_columns: Vec<String>,
     csrf_secret: Vec<u8>,
+    read_only: bool,
 }
 
 impl Default for AdminConfig {
@@ -22,6 +23,7 @@ impl Default for AdminConfig {
             allowed_schemas: vec!["public".to_owned()],
             search_columns: Vec::new(),
             csrf_secret: default_csrf_secret(),
+            read_only: false,
         }
     }
 }
@@ -87,6 +89,20 @@ impl AdminConfig {
     #[must_use]
     pub fn csrf_secret_value(&self) -> &[u8] {
         &self.csrf_secret
+    }
+
+    /// Makes the panel read-only: every mutation is rejected in core with
+    /// `403`, not merely hidden in the UI.
+    #[must_use]
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    /// Whether mutations are rejected.
+    #[must_use]
+    pub fn read_only_value(&self) -> bool {
+        self.read_only
     }
 
     /// Sets the mount base path, for example `/admin`.

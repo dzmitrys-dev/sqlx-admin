@@ -52,6 +52,54 @@ impl Bind {
     pub fn is_text_fallback(&self) -> bool {
         matches!(self, Self::Text(_))
     }
+
+    /// Pushes this value into `builder` as one bound parameter.
+    pub(crate) fn push_into(self, builder: &mut sqlx::QueryBuilder<sqlx::Postgres>) {
+        match self {
+            Self::Bool(value) => {
+                builder.push_bind(value);
+            },
+            Self::I16(value) => {
+                builder.push_bind(value);
+            },
+            Self::I32(value) => {
+                builder.push_bind(value);
+            },
+            Self::I64(value) => {
+                builder.push_bind(value);
+            },
+            Self::F32(value) => {
+                builder.push_bind(value);
+            },
+            Self::F64(value) => {
+                builder.push_bind(value);
+            },
+            Self::Numeric(value) => {
+                builder.push_bind(value);
+            },
+            Self::Uuid(value) => {
+                builder.push_bind(value);
+            },
+            Self::Text(value) => {
+                builder.push_bind(value);
+            },
+            Self::Date(value) => {
+                builder.push_bind(value);
+            },
+            Self::Time(value) => {
+                builder.push_bind(value);
+            },
+            Self::Timestamp(value) => {
+                builder.push_bind(value);
+            },
+            Self::TimestampTz(value) => {
+                builder.push_bind(value);
+            },
+            Self::Json(value) => {
+                builder.push_bind(value);
+            },
+        }
+    }
 }
 
 /// Whether the type is PostgreSQL's own string family.

@@ -137,12 +137,9 @@ impl AdminPanel {
         request: AdminRequest,
         csrf: &CsrfContext,
     ) -> Result<AdminResponse, AdminError> {
-        let AdminRequest {
-            method,
-            path,
-            query_string,
-            ..
-        } = request;
+        let method = request.method.clone();
+        let path = request.path.clone();
+        let query_string = request.query_string.clone();
         // Compute the effective method instead of mutating the request.
         let effective = if method == Method::HEAD {
             Method::GET
@@ -241,6 +238,18 @@ impl AdminPanel {
                     let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                         message: "the panel is not connected to a database".to_owned(),
                     })?;
+                    if effective == Method::POST {
+                        self.authorize_mutation(&request)?;
+                        let fields = crate::form::create_form(&graph, info);
+                        let values = crate::form::parse_form(&fields, &request.body_bytes)?;
+                        let key = crate::query::PrimaryKey::decode(pk)?;
+                        crate::query::write::update_record(pool, info, &key, &fields, &values)
+                            .await?;
+                        let location = key.href(self.config.base_path_value(), info.id().name());
+                        let mut response = AdminResponse::redirect(&location);
+                        response.status = StatusCode::SEE_OTHER;
+                        return Ok(response);
+                    }
                     return crate::query::detail::detail_page(
                         &self.config,
                         &graph,
@@ -263,6 +272,19 @@ impl AdminPanel {
                         );
                     };
                     let fields = crate::form::create_form(&graph, info);
+                    if effective == Method::POST {
+                        self.authorize_mutation(&request)?;
+                        let values = crate::form::parse_form(&fields, &request.body_bytes)?;
+                        let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+                            message: "the panel is not connected to a database".to_owned(),
+                        })?;
+                        let key = crate::query::write::create_record(pool, info, &fields, &values)
+                            .await?;
+                        let location = key.href(self.config.base_path_value(), info.id().name());
+                        let mut response = AdminResponse::redirect(&location);
+                        response.status = StatusCode::SEE_OTHER;
+                        return Ok(response);
+                    }
                     let action =
                         format!("{}/{}/new", self.config.base_path_value(), info.id().name());
                     let heading = format!("New {}", info.id().name());
@@ -312,6 +334,29 @@ impl AdminPanel {
                         },
                     );
                 }
+                if let Route::Delete { table, pk } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let Some(info) = graph.table(table) else {
+                        return crate::ui::templates::error_page(
+                            &self.config,
+                            &graph,
+                            &AdminError::NotFound { path },
+                            crate::ui::templates::ErrorContext::Record,
+                            csrf.token(),
+                        );
+                    };
+                    self.authorize_mutation(&request)?;
+                    let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+                        message: "the panel is not connected to a database".to_owned(),
+                    })?;
+                    let key = crate::query::PrimaryKey::decode(pk)?;
+                    crate::query::write::delete_record(pool, info, &key).await?;
+                    let location =
+                        format!("{}/{}", self.config.base_path_value(), info.id().name());
+                    let mut response = AdminResponse::redirect(&location);
+                    response.status = StatusCode::SEE_OTHER;
+                    return Ok(response);
+                }
                 if matches!(route, Route::SchemaRefresh) {
                     match self.refresh_schema().await {
                         Ok(tables) => {
@@ -341,6 +386,36 @@ impl AdminPanel {
             }),
         }
     }
+
+    /// The mutation gate: read-only first, then CSRF.
+    ///
+    /// The token comes from the `X-CSRF-Token` header (Alpine fetches) or the
+    /// `_csrf` form pair (plain form posts).
+    fn authorize_mutation(&self, request: &AdminRequest) -> Result<(), AdminError> {
+        if self.config.read_only_value() {
+            return Err(AdminError::ReadOnly);
+        }
+        let token = request
+            .headers
+            .get(crate::csrf::CSRF_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+            .or_else(|| form_token(&request.body_bytes));
+        crate::csrf::verify(
+            self.config.csrf_secret_value(),
+            &request.cookies,
+            token.as_deref(),
+        )
+    }
+}
+
+/// The `_csrf` form pair of a submitted body, when present.
+fn form_token(body: &[u8]) -> Option<String> {
+    let body = std::str::from_utf8(body).ok()?;
+    let pairs = serde_urlencoded::from_str::<Vec<(String, String)>>(body).ok()?;
+    pairs
+        .into_iter()
+        .find_map(|(key, value)| (key == "_csrf").then_some(value))
 }
 
 /// The `refreshed` count from a dashboard query string, when it parses.
