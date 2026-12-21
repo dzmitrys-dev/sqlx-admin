@@ -81,7 +81,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
   text, dates/timestamps, JSON/JSONB, enums, nullable variants).
 - [x] **CRUD-02**: Create, update and delete run in one transaction with `RETURNING`.
 - [x] **CRUD-03**: Form state distinguishes missing, null and value (`Field<T>` tri-state).
-- [ ] **CRUD-04**: PostgreSQL constraint errors map to field-level messages and preserve submitted
+- [x] **CRUD-04**: PostgreSQL constraint errors map to field-level messages and preserve submitted
   values.
 - [ ] **CRUD-05**: FK lookup endpoint returns id + label, and the Alpine combobox is
   keyboard-navigable.
@@ -201,7 +201,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CRUD-01 | Phase 4 | Complete |
 | CRUD-02 | Phase 4 | Complete |
 | CRUD-03 | Phase 4 | Complete |
-| CRUD-04 | Phase 4 | Pending |
+| CRUD-04 | Phase 4 | Complete |
 | CRUD-05 | Phase 4 | Pending |
 | CRUD-06 | Phase 4 | Pending |
 | CRUD-07 | Phase 4 | Pending |
