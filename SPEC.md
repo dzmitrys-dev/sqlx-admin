@@ -57,10 +57,10 @@ sqlx-admin/
   * `audit-log` (default) -> enables transactional `_admin_audit_logs`
   * `macros` (default) -> enables `#[derive(AdminResource)]`
 * **Core Engine (`sqlx-admin-core`):**
-  * `sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "rust_decimal"] }`
+  * `sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "time", "json", "rust_decimal"] }`
   * `askama = "0.16"`, `rust-embed = "8"`, `mime_guess = "2"`
   * `serde = { version = "1", features = ["derive"] }`, `serde_json = "1"`, `serde_urlencoded = "0.7"`
-  * `uuid = { version = "1", features = ["v4", "serde"] }`, `chrono = { version = "0.4", features = ["serde"] }`, `rust_decimal = "1"`
+  * `uuid = { version = "1", features = ["v4", "serde"] }`, `time = { version = "0.3", features = ["serde"] }`, `rust_decimal = "1"`
   * `thiserror = "2"`, `tracing = "0.1"`, `hmac = "0.12"`, `sha2 = "0.10"`, `hex = "0.4"`
 * **Axum Adapter (`sqlx-admin-axum`):** `axum = "0.8"`, `tower = "0.5"`
 * **Actix Adapter (`sqlx-admin-actix`):** `actix-web = "4"`
@@ -93,7 +93,7 @@ Dynamic queries across arbitrary tables use `sqlx::QueryBuilder<'_, Postgres>` p
   * `float4`, `float8`, `numeric` -> Decimal input + `f64`/`Decimal` bind
   * `bool` -> Checkbox/Select (`true`/`false`/`null`) + `bool` bind
   * `text`, `varchar`, `citext` -> Input or `<textarea>` (if length > 255 or unbounded `text`) + `String` bind
-  * `timestamp`, `timestamptz`, `date` -> `datetime-local` / `date` HTML5 input + `chrono` bind
+  * `timestamp`, `timestamptz`, `date` -> `datetime-local` / `date` HTML5 input + `time` bind
   * `json`, `jsonb` -> Formatted JSON `<textarea>` with live Alpine.js syntax validation + `serde_json::Value` bind
   * `USER-DEFINED` (Postgres Enums) -> `<select>` dropdown with dynamic cast (`$1::"enum_type_name"`)
 * **Filtering & Pagination:**
