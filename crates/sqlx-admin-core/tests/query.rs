@@ -369,10 +369,14 @@ async fn hostile_identifiers_never_reach_sql() -> Result<(), Box<dyn std::error:
     let hostile = "evil\"; DROP TABLE widgets; --";
     assert!(graph.table(hostile).is_none());
     let path = "/evil%22%3B%20DROP%20TABLE%20widgets%3B%20--";
-    let error = panel.handle(request(Method::GET, path)).await.unwrap_err();
-    assert!(
-        matches!(error, AdminError::NotFound { .. }),
-        "the hostile table must 404, got {error:?}"
+    let response = panel
+        .handle(request(Method::GET, path))
+        .await
+        .expect("the error page renders");
+    assert_eq!(
+        response.status,
+        StatusCode::NOT_FOUND,
+        "the hostile table must 404"
     );
 
     // A hostile sort or filter column is a typed 400, never SQL.

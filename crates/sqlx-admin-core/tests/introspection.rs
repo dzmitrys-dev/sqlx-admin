@@ -15,7 +15,7 @@ mod support;
 
 use http::{HeaderMap, Method, StatusCode, header::LOCATION};
 use sqlx_admin_core::{
-    AdminError, AdminRequest,
+    AdminRequest, ResponseBody,
     config::AdminConfig,
     introspect::{ColumnInfo, RelationKind, TableInfo},
     panel::AdminPanel,
@@ -270,11 +270,15 @@ async fn refresh_swaps_atomically() -> Result<(), Box<dyn std::error::Error>> {
 
     // A closed pool makes the rebuild fail: the previous graph stays active.
     panel_pool.close().await;
-    let error = panel
+    let response = panel
         .handle(request(Method::POST, "/schema/refresh"))
         .await
-        .unwrap_err();
-    assert!(matches!(error, AdminError::Database(_)));
+        .expect("the refresh error page renders");
+    assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(matches!(
+        response.body,
+        ResponseBody::Html(ref html) if html.contains("Schema refresh failed")
+    ));
     assert_eq!(panel.schema_snapshot()?, refreshed);
 
     db.teardown().await;

@@ -172,12 +172,28 @@ impl AdminPanel {
                 if let Route::List { table } = &route {
                     let graph = self.schema_snapshot()?;
                     let Some(info) = graph.table(table) else {
-                        return Err(AdminError::NotFound { path });
+                        return crate::ui::templates::error_page(
+                            &self.config,
+                            &graph,
+                            &AdminError::NotFound { path },
+                            crate::ui::templates::ErrorContext::Table,
+                        );
                     };
                     let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                         message: "the panel is not connected to a database".to_owned(),
                     })?;
-                    let params = ListParams::parse(query_string.as_deref())?;
+                    let params = match ListParams::parse(query_string.as_deref()) {
+                        Ok(params) => params,
+                        Err(error) => {
+                            return crate::query::list::list_error_page(
+                                &self.config,
+                                &graph,
+                                info,
+                                query_string.as_deref(),
+                                &error,
+                            );
+                        },
+                    };
                     return crate::query::list::list_page(
                         &self.config,
                         &graph,
@@ -191,7 +207,12 @@ impl AdminPanel {
                 if let Route::Row { table, pk } = &route {
                     let graph = self.schema_snapshot()?;
                     let Some(info) = graph.table(table) else {
-                        return Err(AdminError::NotFound { path });
+                        return crate::ui::templates::error_page(
+                            &self.config,
+                            &graph,
+                            &AdminError::NotFound { path },
+                            crate::ui::templates::ErrorContext::Record,
+                        );
                     };
                     let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                         message: "the panel is not connected to a database".to_owned(),
@@ -200,20 +221,35 @@ impl AdminPanel {
                         .await;
                 }
                 if let Route::New { table } = &route {
-                    let known = {
-                        let graph = self.schema_read()?;
-                        graph.table(table).is_some()
-                    };
-                    if !known {
-                        return Err(AdminError::NotFound { path });
+                    let graph = self.schema_snapshot()?;
+                    if graph.table(table).is_none() {
+                        return crate::ui::templates::error_page(
+                            &self.config,
+                            &graph,
+                            &AdminError::NotFound { path },
+                            crate::ui::templates::ErrorContext::Table,
+                        );
                     }
                 }
                 if matches!(route, Route::SchemaRefresh) {
-                    let tables = self.refresh_schema().await?;
-                    let location = format!("{}/?refreshed={tables}", self.config.base_path_value());
-                    let mut response = AdminResponse::redirect(&location);
-                    response.status = StatusCode::SEE_OTHER;
-                    return Ok(response);
+                    match self.refresh_schema().await {
+                        Ok(tables) => {
+                            let location =
+                                format!("{}/?refreshed={tables}", self.config.base_path_value());
+                            let mut response = AdminResponse::redirect(&location);
+                            response.status = StatusCode::SEE_OTHER;
+                            return Ok(response);
+                        },
+                        Err(error) => {
+                            let graph = self.schema_snapshot()?;
+                            return crate::ui::templates::error_page(
+                                &self.config,
+                                &graph,
+                                &error,
+                                crate::ui::templates::ErrorContext::Refresh,
+                            );
+                        },
+                    }
                 }
                 Err(AdminError::NotImplemented { route })
             },
@@ -348,13 +384,14 @@ mod tests {
     #[tokio::test]
     async fn table_routes_answer_404_when_the_graph_does_not_own_the_name() {
         for path in ["/users", "/users/new", "/users/42"] {
-            let error = panel()
+            let response = panel()
                 .handle(request(Method::GET, path))
                 .await
-                .unwrap_err();
+                .expect("the error page renders");
+            assert_eq!(response.status, StatusCode::NOT_FOUND, "{path}");
             assert!(
-                matches!(&error, AdminError::NotFound { path: requested } if requested == path),
-                "{path} must be a typed 404 before any SQL, got {error:?}"
+                matches!(response.body, ResponseBody::Html(ref html) if html.contains("not found")),
+                "{path}"
             );
         }
     }
@@ -442,15 +479,15 @@ mod tests {
     #[tokio::test]
     async fn schema_refresh_accepts_post() {
         for method in [Method::GET, Method::POST] {
-            let error = panel()
+            let response = panel()
                 .handle(request(method, "/schema/refresh"))
                 .await
-                .unwrap_err();
-            assert!(
-                matches!(&error, AdminError::Internal { .. }),
-                "a panel without a pool must answer a typed error, got {error:?}"
-            );
-            assert_eq!(error.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+                .expect("the refresh handler renders its error page");
+            assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
+            assert!(matches!(
+                response.body,
+                ResponseBody::Html(ref html) if html.contains("Schema refresh failed")
+            ));
         }
     }
 

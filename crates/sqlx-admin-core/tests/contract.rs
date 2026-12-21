@@ -91,27 +91,31 @@ async fn every_documented_route_answers_501() {
     }
 
     // Table routes resolve through the graph first: an empty graph owns no
-    // name, so they are typed 404s - never 501, never SQL.
+    // name, so they render the 404 error page - never 501, never SQL.
     for path in ["/users", "/users/new", "/users/42"] {
-        let error = panel.handle(request(Method::GET, path)).await.unwrap_err();
+        let response = panel
+            .handle(request(Method::GET, path))
+            .await
+            .expect("the error page renders");
+        assert_eq!(response.status, StatusCode::NOT_FOUND, "{path}");
         assert!(
-            matches!(&error, AdminError::NotFound { .. }),
-            "{path} must be a graph-miss 404, got {error:?}"
+            matches!(&response.body, ResponseBody::Html(html) if html.contains("not found")),
+            "{path}"
         );
     }
 
-    // /schema/refresh has a real handler: without a pool it is a typed 500,
-    // never 501.
+    // /schema/refresh has a real handler: without a pool it renders the
+    // refresh error page with a 500, never a 501.
     for method in [Method::GET, Method::POST] {
-        let error = panel
+        let response = panel
             .handle(request(method, "/schema/refresh"))
             .await
-            .unwrap_err();
-        assert!(matches!(&error, AdminError::Internal { .. }));
-        assert_eq!(
-            error.into_response().status,
-            StatusCode::INTERNAL_SERVER_ERROR
-        );
+            .expect("the refresh handler renders its error page");
+        assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(matches!(
+            &response.body,
+            ResponseBody::Html(html) if html.contains("Schema refresh failed")
+        ));
     }
 
     // The embedded asset map answers the documented stylesheet and 404s a miss.
@@ -137,9 +141,9 @@ async fn non_canonical_path_redirects_with_location() {
     assert_eq!(response.body, ResponseBody::Empty);
 
     // The redirect target re-parses to a route, never to another redirect:
-    // with an empty graph the table route is the typed 404 that proves it.
+    // with an empty graph the table route renders the 404 error page.
     let target = panel.handle(request(Method::GET, "/users")).await;
-    assert!(matches!(target, Err(AdminError::NotFound { .. })));
+    assert!(matches!(target, Ok(response) if response.status == StatusCode::NOT_FOUND));
 }
 
 #[tokio::test]

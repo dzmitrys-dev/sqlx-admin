@@ -98,7 +98,7 @@ impl AdminError {
     ///
     /// `Database` and `Internal` deliberately drop their payload: the source
     /// text is for logs only and never reaches a response (D-15).
-    fn public_message(&self) -> String {
+    pub(crate) fn public_message(&self) -> String {
         match self {
             Self::Database(_) => "database error".to_owned(),
             Self::Internal { .. } => "internal error".to_owned(),

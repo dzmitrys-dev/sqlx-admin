@@ -2,6 +2,12 @@
 {% block title %}{{ table_name }} - sqlx-admin{% endblock %}
 {% block content %}
 <div class="list-page" x-data="dataTable">
+  {% if let Some(error) = error %}
+  <div class="banner banner-error" role="alert">
+    <p>Invalid query parameter</p>
+    <p>{{ error }}. Fix the filters or clear them.</p>
+  </div>
+  {% endif %}
   <header class="page-header">
     <h1>{{ table_name }}</h1>
     <p class="count-line">{{ count_line }}</p>
@@ -9,7 +15,7 @@
   <form id="list-form" class="toolbar" method="get" action="{{ base_path }}/{{ table_name }}">
     <div class="field">
       <label for="search">Search</label>
-      <input id="search" name="q" type="search" placeholder="Search across text columns" x-model="q" value="{{ search_value }}">
+      <input id="search" name="q" type="search" placeholder="Search across text columns" x-model="q" @input.debounce.300ms="syncUrl()" value="{{ search_value }}">
     </div>
     <input type="hidden" name="sort" value="{{ sort_value }}">
     <input type="hidden" name="dir" value="{{ dir_value }}">
@@ -50,7 +56,7 @@
       </template>
     </ul>
     <div class="toolbar-actions">
-      <button type="submit" class="button button--primary">Apply filters</button>
+      <button type="submit" class="button button--primary" @click="markBusy($event)">Apply filters</button>
       {% if has_filters %}
       <a class="button" href="{{ clear_href }}">Clear filters</a>
       {% endif %}
@@ -72,7 +78,7 @@
         {% for row in rows %}
         <tr>
           {% for cell in row %}
-          <td{% if cell.is_null %} class="null" title="SQL NULL"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+          <td{% if cell.is_null %} class="null" title="SQL NULL"{% else %} title="{{ cell.text }}"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
           {% endfor %}
         </tr>
         {% endfor %}
@@ -88,13 +94,13 @@
   {% if let Some(pagination) = pagination %}
   <nav class="pagination" aria-label="Pagination">
     {% if let Some(href) = pagination.prev_href %}
-    <a class="page-link" href="{{ href }}">Previous</a>
+    <a class="page-link" href="{{ href }}" @click="markBusy($event)">Previous</a>
     {% else %}
     <span class="page-link" aria-disabled="true">Previous</span>
     {% endif %}
     <span class="page-current">{{ pagination.page_label }}</span>
     {% if let Some(href) = pagination.next_href %}
-    <a class="page-link" href="{{ href }}">Next</a>
+    <a class="page-link" href="{{ href }}" @click="markBusy($event)">Next</a>
     {% else %}
     <span class="page-link" aria-disabled="true">Next</span>
     {% endif %}

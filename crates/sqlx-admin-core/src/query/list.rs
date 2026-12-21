@@ -11,7 +11,7 @@ use crate::{
         builder::sort_column,
         decode_row,
         keyset::{self, PageMode},
-        params::{ListParams, SortDir},
+        params::{DEFAULT_PER_PAGE, ListParams, SortDir},
         primary_key::PrimaryKey,
     },
     response::AdminResponse,
@@ -128,21 +128,7 @@ pub async fn list_page(
         nav_items: nav_items(config, graph, Some(table.id().name())),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
-        headers: table
-            .columns()
-            .iter()
-            .map(|column| ColumnHeader {
-                name: column.name().to_owned(),
-                aria_sort: if column.name() == sort.name() {
-                    match params.dir() {
-                        SortDir::Asc => "ascending",
-                        SortDir::Desc => "descending",
-                    }
-                } else {
-                    "none"
-                },
-            })
-            .collect(),
+        headers: headers(table, Some(sort.name()), params.dir()),
         columns: table
             .columns()
             .iter()
@@ -160,9 +146,121 @@ pub async fn list_page(
         per_page: params.per_page().get(),
         has_filters: !params.filters().is_empty(),
         clear_href: format!("{}/{}", config.base_path_value(), table.id().name()),
+        error: None,
         pagination: paging.pagination(params.page().get(), count, mode),
         back_href: paging.back_href,
     })
+}
+
+/// Column headers with the active sort's `aria-sort` state.
+fn headers(table: &TableInfo, active: Option<&str>, dir: SortDir) -> Vec<ColumnHeader> {
+    table
+        .columns()
+        .iter()
+        .map(|column| ColumnHeader {
+            name: column.name().to_owned(),
+            aria_sort: if active == Some(column.name()) {
+                match dir {
+                    SortDir::Asc => "ascending",
+                    SortDir::Desc => "descending",
+                }
+            } else {
+                "none"
+            },
+        })
+        .collect()
+}
+
+/// Re-renders the list page for a query string that did not parse: the 400
+/// banner plus the submitted values in the toolbar.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Internal`] when the template cannot render.
+pub fn list_error_page(
+    config: &AdminConfig,
+    graph: &SchemaGraph,
+    table: &TableInfo,
+    raw_query: Option<&str>,
+    error: &AdminError,
+) -> Result<AdminResponse, AdminError> {
+    let submitted = Submitted::parse(raw_query);
+    let dir_value = match submitted.dir {
+        SortDir::Asc => "asc",
+        SortDir::Desc => "desc",
+    };
+    let mut response = render(ListPage {
+        base_path: config.base_path_value().to_owned(),
+        nav_items: nav_items(config, graph, Some(table.id().name())),
+        nav_is_empty: graph.is_empty(),
+        table_name: table.id().name().to_owned(),
+        headers: headers(
+            table,
+            (!submitted.sort.is_empty()).then_some(submitted.sort.as_str()),
+            submitted.dir,
+        ),
+        columns: table
+            .columns()
+            .iter()
+            .map(|column| column.name().to_owned())
+            .collect(),
+        rows: Vec::new(),
+        empty_body: None,
+        count_line: String::new(),
+        search_value: submitted.search,
+        sort_value: submitted.sort,
+        dir_value,
+        per_page: submitted.per_page,
+        has_filters: raw_query.unwrap_or_default().contains("filter["),
+        clear_href: format!("{}/{}", config.base_path_value(), table.id().name()),
+        error: Some(error.public_message()),
+        back_href: None,
+        pagination: None,
+    })?;
+    response.status = error.status_code();
+    Ok(response)
+}
+
+/// The values a rejected query string still echoes into the toolbar.
+struct Submitted {
+    search: String,
+    sort: String,
+    dir: SortDir,
+    per_page: u32,
+}
+
+impl Submitted {
+    fn parse(raw: Option<&str>) -> Self {
+        let mut submitted = Self {
+            search: String::new(),
+            sort: String::new(),
+            dir: SortDir::Asc,
+            per_page: DEFAULT_PER_PAGE,
+        };
+        let Ok(pairs) =
+            serde_urlencoded::from_str::<Vec<(String, String)>>(raw.unwrap_or_default())
+        else {
+            return submitted;
+        };
+        for (key, value) in pairs {
+            match key.as_str() {
+                "q" => submitted.search = value,
+                "sort" => submitted.sort = value,
+                "dir" => {
+                    if let Ok(dir) = SortDir::parse(&value) {
+                        submitted.dir = dir;
+                    }
+                },
+                "per_page" => {
+                    if let Ok(size) = value.parse() {
+                        submitted.per_page = size;
+                    }
+                },
+                _ => {},
+            }
+        }
+        submitted
+    }
 }
 
 /// Runs the plain OFFSET page query.

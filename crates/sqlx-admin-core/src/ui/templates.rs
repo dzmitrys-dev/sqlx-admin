@@ -129,6 +129,8 @@ pub(crate) struct ListPage {
     pub(crate) has_filters: bool,
     /// Link to the unfiltered list.
     pub(crate) clear_href: String,
+    /// The 400 banner message when the submitted query did not parse.
+    pub(crate) error: Option<String>,
     /// Link back to the first page when the requested page is past the end.
     pub(crate) back_href: Option<String>,
     /// The pagination widget, present only when navigation is possible.
@@ -274,6 +276,95 @@ pub(crate) fn render(template: impl Template) -> Result<AdminResponse, AdminErro
     Ok(AdminResponse::html(StatusCode::OK, html))
 }
 
+/// Which error page copy to render.
+#[derive(Clone, Copy)]
+pub(crate) enum ErrorKind {
+    /// A table path that resolved to nothing.
+    Table,
+    /// A record path that resolved to nothing.
+    Record,
+    /// A failed schema refresh.
+    Refresh,
+    /// Anything else.
+    Server,
+}
+
+/// What the failing request addressed.
+#[derive(Clone, Copy)]
+pub(crate) enum ErrorContext {
+    /// A table path.
+    Table,
+    /// A record path.
+    Record,
+    /// The schema refresh route.
+    Refresh,
+}
+
+impl ErrorKind {
+    fn for_error(error: &AdminError, context: ErrorContext) -> Self {
+        if matches!(context, ErrorContext::Refresh) {
+            return Self::Refresh;
+        }
+        if matches!(error, AdminError::NotFound { .. }) {
+            return match context {
+                ErrorContext::Table => Self::Table,
+                ErrorContext::Record => Self::Record,
+                ErrorContext::Refresh => Self::Server,
+            };
+        }
+        Self::Server
+    }
+}
+
+/// The error page: the full layout with status, copy and recovery links.
+#[derive(Template)]
+#[template(path = "error.html")]
+pub(crate) struct ErrorPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+    /// The HTTP status code.
+    pub(crate) status: u16,
+    /// Which copy block to render.
+    pub(crate) kind: ErrorKind,
+    /// The client-safe error message.
+    pub(crate) message: String,
+    /// The retry link, for refresh failures.
+    pub(crate) retry_href: Option<String>,
+    /// The link back to the dashboard.
+    pub(crate) back_href: String,
+}
+
+/// Renders the error page for `error`, with the sidebar of `graph`.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Internal`] when the template cannot render.
+pub(crate) fn error_page(
+    config: &AdminConfig,
+    graph: &SchemaGraph,
+    error: &AdminError,
+    context: ErrorContext,
+) -> Result<AdminResponse, AdminError> {
+    let kind = ErrorKind::for_error(error, context);
+    let mut response = render(ErrorPage {
+        base_path: config.base_path_value().to_owned(),
+        nav_items: nav_items(config, graph, None),
+        nav_is_empty: graph.is_empty(),
+        status: error.status_code().as_u16(),
+        kind,
+        message: error.public_message(),
+        retry_href: matches!(kind, ErrorKind::Refresh)
+            .then(|| format!("{}/schema/refresh", config.base_path_value())),
+        back_href: format!("{}/", config.base_path_value()),
+    })?;
+    response.status = error.status_code();
+    Ok(response)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{DashboardPage, LayoutPage, ListPage, NavItem, RefreshSummary, render};
@@ -322,6 +413,7 @@ mod tests {
             per_page: 25,
             has_filters: false,
             clear_href: "/users".to_owned(),
+            error: None,
             back_href: None,
             pagination: None,
         }
@@ -405,6 +497,66 @@ mod tests {
         assert!(html.contains("users"));
         assert!(html.contains("ada"));
         assert!(html.contains("aria-current=\"page\""));
+    }
+
+    #[test]
+    fn list_error_banner_renders() {
+        let page = ListPage {
+            error: Some("bad page".to_owned()),
+            ..list_page(Vec::new())
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(html.contains("Invalid query parameter"));
+        assert!(html.contains("bad page"));
+    }
+
+    #[test]
+    fn error_pages_use_the_documented_copy() {
+        use super::ErrorContext;
+        use crate::error::AdminError;
+
+        fn error_html(context: ErrorContext, error: &AdminError) -> String {
+            let response = super::error_page(
+                &crate::config::AdminConfig::default(),
+                &crate::introspect::SchemaGraph::new(),
+                error,
+                context,
+            )
+            .expect("the error page renders");
+            body_text(response.body)
+        }
+
+        let table = error_html(
+            ErrorContext::Table,
+            &AdminError::NotFound {
+                path: "/users".to_owned(),
+            },
+        );
+        assert!(table.contains("Table not found"));
+
+        let record = error_html(
+            ErrorContext::Record,
+            &AdminError::NotFound {
+                path: "/users/1".to_owned(),
+            },
+        );
+        assert!(record.contains("Record not found"));
+
+        let refresh = error_html(
+            ErrorContext::Refresh,
+            &AdminError::Internal {
+                message: "boom".to_owned(),
+            },
+        );
+        assert!(refresh.contains("Schema refresh failed"));
+        assert!(refresh.contains("Try again"));
+
+        let server = error_html(
+            ErrorContext::Refresh,
+            &AdminError::Database(sqlx::Error::RowNotFound),
+        );
+        assert!(server.contains("Schema refresh failed"));
+        assert!(!server.contains("RowNotFound"));
     }
 
     #[test]

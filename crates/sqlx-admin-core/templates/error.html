@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}{{ status }} - sqlx-admin{% endblock %}
+{% block content %}
+<section class="error-page">
+  <p class="error-status display">{{ status }}</p>
+  {% match kind %}
+  {% when ErrorKind::Table %}
+  <h1>Table not found</h1>
+  <p>The table may have been dropped, renamed, or excluded by configuration. Refresh the schema or pick another table.</p>
+  {% when ErrorKind::Record %}
+  <h1>Record not found</h1>
+  <p>It may have been deleted. Back to the table.</p>
+  {% when ErrorKind::Refresh %}
+  <h1>Schema refresh failed</h1>
+  <p>{{ message }}. The previous schema is still active.</p>
+  {% when ErrorKind::Server %}
+  <h1>Something went wrong</h1>
+  <p>This page could not be rendered. Try again; if it persists, refresh the schema and check the server logs.</p>
+  {% endmatch %}
+  <p class="error-actions">
+    <a href="{{ back_href }}">Back to the dashboard</a>
+    {% if let Some(href) = retry_href %}<a href="{{ href }}">Try again</a>{% endif %}
+  </p>
+</section>
+{% endblock %}
