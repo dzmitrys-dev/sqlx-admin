@@ -20,6 +20,7 @@ pub mod query;
 pub mod request;
 pub mod response;
 pub mod route;
+pub mod ui;
 
 pub use config::AdminConfig;
 pub use error::AdminError;

@@ -1,0 +1,212 @@
+//! Askama view models and the render-to-response bridge.
+//!
+//! Templates own all markup; the structs here only hand them precomputed,
+//! already-escaped-by-Askama values. No database value is ever marked as
+//! trusted HTML.
+
+use askama::Template;
+use http::StatusCode;
+
+use crate::{error::AdminError, response::AdminResponse};
+
+/// One sidebar navigation entry.
+pub(crate) struct NavItem {
+    /// Relation name as the catalog reports it.
+    pub(crate) name: String,
+    /// URL relative to the mount, base path included.
+    pub(crate) href: String,
+    /// Whether the relation is a view (or materialized view).
+    pub(crate) is_view: bool,
+    /// Whether this entry is the page's own relation.
+    pub(crate) is_active: bool,
+}
+
+/// One rendered table cell.
+pub(crate) struct CellView {
+    /// The cell text exactly as decoded.
+    pub(crate) text: String,
+    /// Whether the value is SQL NULL (rendered muted with a title).
+    pub(crate) is_null: bool,
+}
+
+impl From<crate::query::Cell> for CellView {
+    fn from(cell: crate::query::Cell) -> Self {
+        let is_null = matches!(cell, crate::query::Cell::Null);
+        Self {
+            text: cell.to_string(),
+            is_null,
+        }
+    }
+}
+
+/// The page shell: head, sidebar and main content block.
+#[derive(Template)]
+#[template(path = "layout.html")]
+pub(crate) struct LayoutPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+}
+
+/// The list page: one relation's rows as a grid.
+#[derive(Template)]
+#[template(path = "list.html")]
+pub(crate) struct ListPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+    /// The relation being listed.
+    pub(crate) table_name: String,
+    /// Column headers in catalog order.
+    pub(crate) columns: Vec<String>,
+    /// Decoded rows in query order.
+    pub(crate) rows: Vec<Vec<CellView>>,
+    /// Whether the page returned any row (drives the empty state).
+    pub(crate) has_rows: bool,
+    /// The empty-state sentence matching the request.
+    pub(crate) empty_body: &'static str,
+    /// The count line above the grid.
+    pub(crate) count_line: String,
+    /// The 1-based page number.
+    pub(crate) page: u64,
+    /// Link to the previous page, when one exists.
+    pub(crate) prev_href: Option<String>,
+    /// Link to the next page, when one exists.
+    pub(crate) next_href: Option<String>,
+    /// Whether the pagination widget should render at all.
+    pub(crate) has_pagination: bool,
+}
+
+/// Renders any Askama template into an HTML response.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Internal`] when the template cannot render; the
+/// diagnostic stays in the message for logging, never in the response body.
+pub(crate) fn render(template: impl Template) -> Result<AdminResponse, AdminError> {
+    let html = template.render().map_err(|error| AdminError::Internal {
+        message: format!("template rendering failed: {error}"),
+    })?;
+    Ok(AdminResponse::html(StatusCode::OK, html))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LayoutPage, ListPage, NavItem, render};
+
+    fn nav(name: &str, is_view: bool) -> NavItem {
+        NavItem {
+            name: name.to_owned(),
+            href: format!("/{name}"),
+            is_view,
+            is_active: false,
+        }
+    }
+
+    fn layout_html(items: Vec<NavItem>) -> String {
+        let page = LayoutPage {
+            base_path: String::new(),
+            nav_is_empty: items.is_empty(),
+            nav_items: items,
+        };
+        let response = render(page).expect("the layout renders");
+        body_text(response.body)
+    }
+
+    /// Extracts the HTML body of a rendered response.
+    fn body_text(body: crate::response::ResponseBody) -> String {
+        match body {
+            crate::response::ResponseBody::Html(text) => text,
+            other => format!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn sidebar_marks_relations() {
+        let table_html = layout_html(vec![nav("users", false)]);
+        assert!(table_html.contains("icon-table"));
+        assert!(!table_html.contains("icon-eye"));
+        assert!(!table_html.contains("badge"));
+
+        let view_html = layout_html(vec![nav("active_users", true)]);
+        assert!(view_html.contains("icon-eye"));
+        assert!(!view_html.contains("icon-table"));
+        assert!(view_html.contains("badge"));
+    }
+
+    #[test]
+    fn empty_sidebar_keeps_the_refresh_link() {
+        let html = layout_html(Vec::new());
+        assert!(html.contains("No tables in the allowed schemas."));
+        assert!(html.contains("Refresh schema"));
+    }
+
+    #[test]
+    fn list_page_renders_rows_and_the_active_entry() {
+        let active = NavItem {
+            name: "users".to_owned(),
+            href: "/users".to_owned(),
+            is_view: false,
+            is_active: true,
+        };
+        let page = ListPage {
+            base_path: String::new(),
+            nav_items: vec![active],
+            nav_is_empty: false,
+            table_name: "users".to_owned(),
+            columns: vec!["id".to_owned(), "name".to_owned()],
+            rows: vec![vec![
+                super::CellView {
+                    text: "1".to_owned(),
+                    is_null: false,
+                },
+                super::CellView {
+                    text: "ada".to_owned(),
+                    is_null: false,
+                },
+            ]],
+            has_rows: true,
+            empty_body: "This table is empty.",
+            count_line: "1 row".to_owned(),
+            page: 1,
+            prev_href: None,
+            next_href: None,
+            has_pagination: false,
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(html.contains("users"));
+        assert!(html.contains("ada"));
+        assert!(html.contains("aria-current=\"page\""));
+    }
+
+    #[test]
+    fn hostile_values_are_escaped() {
+        let page = ListPage {
+            base_path: String::new(),
+            nav_items: Vec::new(),
+            nav_is_empty: true,
+            table_name: "users".to_owned(),
+            columns: vec!["name".to_owned()],
+            rows: vec![vec![super::CellView {
+                text: "<script>alert(1)</script>".to_owned(),
+                is_null: false,
+            }]],
+            has_rows: true,
+            empty_body: "This table is empty.",
+            count_line: "1 row".to_owned(),
+            page: 1,
+            prev_href: None,
+            next_href: None,
+            has_pagination: false,
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(!html.contains("<script>alert(1)</script>"));
+        assert!(html.contains("&#60;script&#62;"), "{html}");
+    }
+}

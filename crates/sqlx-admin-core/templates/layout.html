@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="admin-base-path" content="{{ base_path }}">
+  <title>{% block title %}sqlx-admin{% endblock %}</title>
+  <link rel="stylesheet" href="{{ base_path }}/assets/css/admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ base_path }}/">
+        <span class="brand-dot" aria-hidden="true"></span>
+        sqlx-admin
+      </a>
+      <nav aria-label="Tables">
+        {% if nav_is_empty %}
+        <p class="nav-empty">No tables in the allowed schemas.</p>
+        {% else %}
+        <ul class="nav-list">
+          {% for item in nav_items %}
+          <li>
+            <a class="nav-item" href="{{ item.href }}"{% if item.is_active %} aria-current="page"{% endif %}>
+              {% if item.is_view %}
+              <svg class="icon icon-eye" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 4c-4 0-7 3.6-7 6s3 6 7 6 7-3.6 7-6-3-6-7-6zm0 9a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+              {% else %}
+              <svg class="icon icon-table" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 4h14v12H3zM3 8h14M8 8v8"/></svg>
+              {% endif %}
+              <span class="nav-name">{{ item.name }}</span>
+              {% if item.is_view %}<span class="badge">view</span>{% endif %}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </nav>
+      <footer class="sidebar-footer">
+        <a href="{{ base_path }}/schema/refresh">Refresh schema</a>
+      </footer>
+    </aside>
+    <main id="main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
