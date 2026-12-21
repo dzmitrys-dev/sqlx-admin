@@ -42,14 +42,14 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 
 ### Schema Introspection (SCHEMA)
 
-- [ ] **SCHEMA-01**: `SchemaGraph` discovers tables and views in allowed schemas, excluding
+- [x] **SCHEMA-01**: `SchemaGraph` discovers tables and views in allowed schemas, excluding
   `_sqlx_migrations` and internal audit tables.
-- [ ] **SCHEMA-02**: Column metadata includes data type, `udt_name`, nullability, default,
+- [x] **SCHEMA-02**: Column metadata includes data type, `udt_name`, nullability, default,
   primary-key flag and maximum length.
 - [ ] **SCHEMA-03**: Foreign keys map child columns to parent tables/columns, with an automatic
   human-readable display column.
-- [ ] **SCHEMA-04**: PostgreSQL enums are introspected with all variants for `<select>` rendering.
-- [ ] **SCHEMA-05**: `/schema/refresh` rebuilds the schema graph safely without a restart.
+- [x] **SCHEMA-04**: PostgreSQL enums are introspected with all variants for `<select>` rendering.
+- [x] **SCHEMA-05**: `/schema/refresh` rebuilds the schema graph safely without a restart.
 
 ### Dynamic Query Engine (QUERY)
 
@@ -181,11 +181,11 @@ Which phases cover which requirements. Populated during roadmap creation.
 | ADAPT-02 | Phase 2 | Complete |
 | ADAPT-03 | Phase 2 | Complete |
 | ADAPT-04 | Phase 2 | Complete |
-| SCHEMA-01 | Phase 3 | Pending |
-| SCHEMA-02 | Phase 3 | Pending |
+| SCHEMA-01 | Phase 3 | Complete |
+| SCHEMA-02 | Phase 3 | Complete |
 | SCHEMA-03 | Phase 3 | Pending |
-| SCHEMA-04 | Phase 3 | Pending |
-| SCHEMA-05 | Phase 3 | Pending |
+| SCHEMA-04 | Phase 3 | Complete |
+| SCHEMA-05 | Phase 3 | Complete |
 | QUERY-01 | Phase 3 | Pending |
 | QUERY-02 | Phase 3 | Pending |
 | QUERY-03 | Phase 3 | Pending |
