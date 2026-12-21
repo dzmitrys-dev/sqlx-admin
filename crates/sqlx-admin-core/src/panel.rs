@@ -9,6 +9,7 @@ use crate::{
     config::AdminConfig,
     error::AdminError,
     introspect::SchemaGraph,
+    query::ListParams,
     request::AdminRequest,
     response::AdminResponse,
     route::{ParseError, ParsedPath, Route, parse_path},
@@ -157,9 +158,26 @@ impl AdminPanel {
                 // The allowlist proof: a table name is resolved through the
                 // graph before any handler can see it. A name the graph does
                 // not own is a 404 here, so it can never reach SQL.
-                if let Route::List { table } | Route::New { table } | Route::Row { table, .. } =
-                    &route
-                {
+                if let Route::List { table } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let Some(info) = graph.table(table) else {
+                        return Err(AdminError::NotFound { path });
+                    };
+                    let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+                        message: "the panel is not connected to a database".to_owned(),
+                    })?;
+                    let params = ListParams::parse(query_string.as_deref())?;
+                    return crate::query::list::list_page(
+                        &self.config,
+                        &graph,
+                        pool,
+                        info,
+                        &params,
+                        query_string.as_deref(),
+                    )
+                    .await;
+                }
+                if let Route::New { table } | Route::Row { table, .. } = &route {
                     let known = {
                         let graph = self.schema_read()?;
                         graph.table(table).is_some()
@@ -289,12 +307,10 @@ mod tests {
             .handle(request(Method::GET, "/users"))
             .await
             .unwrap_err();
-        assert!(matches!(
-            error,
-            AdminError::NotImplemented {
-                route: Route::List { .. }
-            }
-        ));
+        assert!(
+            matches!(error, AdminError::Internal { .. }),
+            "a graph-owned table must reach the list handler (which needs a pool), got {error:?}"
+        );
     }
 
     #[tokio::test]

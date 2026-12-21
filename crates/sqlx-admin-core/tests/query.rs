@@ -13,10 +13,10 @@
 
 mod support;
 
-use http::{HeaderMap, Method};
+use http::{HeaderMap, Method, StatusCode};
 use sqlx::PgPool;
 use sqlx_admin_core::{
-    AdminConfig, AdminError, AdminPanel, AdminRequest,
+    AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody,
     introspect::{SchemaGraph, TableInfo},
     query::{Cell, ListParams, SelectQuery, decode_row},
 };
@@ -39,6 +39,34 @@ fn request(method: Method, path: &str) -> AdminRequest {
         cookies: Vec::new(),
         body_bytes: Vec::new(),
         actor: None,
+    }
+}
+
+/// Builds one request carrying an adapter-shaped query string.
+fn request_with_query(path: &str, query: Option<&str>) -> AdminRequest {
+    AdminRequest {
+        query_string: query.map(str::to_owned),
+        ..request(Method::GET, path)
+    }
+}
+
+/// Connects a panel to the test schema's graph.
+async fn connected_panel(db: &TestDb) -> Result<AdminPanel, Box<dyn std::error::Error>> {
+    let config = AdminConfig::default().allowed_schemas(vec![db.schema().to_owned()]);
+    Ok(AdminPanel::connect(config, db.pool().clone()).await?)
+}
+
+/// Handles one request and returns the HTML body of a 200.
+async fn page_html(
+    panel: &AdminPanel,
+    path: &str,
+    query: Option<&str>,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let response = panel.handle(request_with_query(path, query)).await?;
+    assert_eq!(response.status, StatusCode::OK, "{path} must render");
+    match response.body {
+        ResponseBody::Html(html) => Ok(html),
+        other => Err(format!("expected an HTML body, got {other:?}").into()),
     }
 }
 
@@ -380,6 +408,152 @@ async fn hostile_identifiers_never_reach_sql() -> Result<(), Box<dyn std::error:
     assert!(!sql.contains("SENTINEL_SEARCH"), "{sql}");
     assert!(!sql.contains("SENTINEL_FILTER"), "{sql}");
     assert_eq!(sql.matches('$').count(), binds.len());
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// The list page is a real vertical slice: HTTP -> graph -> SQL -> rows -> HTML.
+#[tokio::test]
+async fn list_page_renders_rows_over_http() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE gadgets (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO gadgets (id, name) VALUES (1, 'alpha'), (2, 'beta'), (3, 'gamma');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/gadgets", None).await?;
+    assert!(html.contains("3 rows"), "{html}");
+    assert!(html.contains("alpha") && html.contains("gamma"), "{html}");
+    assert!(html.contains("aria-current=\"page\""), "{html}");
+    assert!(
+        !html.contains("class=\"pagination\""),
+        "one page, no widget"
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A big planner estimate renders the approximate label instead of COUNT(*).
+#[tokio::test]
+async fn list_count_is_approximate_for_big_estimates() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE big (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO big (id, name) VALUES (1, 'only'), (2, 'two');
+         UPDATE pg_class SET reltuples = 200000 WHERE oid = 'big'::regclass;",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/big", None).await?;
+    assert!(html.contains("~200000 rows"), "{html}");
+    assert!(html.contains("only"), "the rows still render: {html}");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// An empty table and a filtered-empty page use their two documented bodies.
+#[tokio::test]
+async fn empty_states_use_the_documented_copy() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE blanks (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO blanks (id, name) VALUES (1, 'one');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let empty = page_html(&panel, "/blanks", Some("page=5")).await?;
+    assert!(empty.contains("No rows found"), "{empty}");
+    assert!(!empty.contains("This table is empty."), "{empty}");
+    assert!(empty.contains("Page 5 is past the last page"), "{empty}");
+    assert!(empty.contains("Back to page 1"), "{empty}");
+
+    let filtered = page_html(&panel, "/blanks", Some("q=zzz")).await?;
+    assert!(
+        filtered.contains("No rows match your search or filters. Clear them to see every row."),
+        "{filtered}"
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Pagination links keep the whole query string and only move the page.
+#[tokio::test]
+async fn pagination_links_follow_the_url_state() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE many (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO many (id, name) SELECT n, 'row' FROM generate_series(1, 30) AS n;",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let first = page_html(&panel, "/many", Some("per_page=10")).await?;
+    assert!(first.contains("30 rows"), "{first}");
+    assert!(first.contains("page=2"), "{first}");
+    assert!(first.contains("aria-disabled=\"true\">Previous"), "{first}");
+
+    let second = page_html(&panel, "/many", Some("per_page=10&page=2")).await?;
+    assert!(second.contains("page=3"), "{second}");
+    assert!(second.contains("page=1"), "{second}");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A view without a primary key lists fine (the sort falls back to its first
+/// column).
+#[tokio::test]
+async fn view_without_primary_key_lists() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE source (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO source (id, name) VALUES (1, 'visible');
+         CREATE VIEW source_view AS SELECT name FROM source;",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/source_view", None).await?;
+    assert!(html.contains("visible"), "{html}");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A hostile database value renders escaped inside the page.
+#[tokio::test]
+async fn hostile_db_values_render_escaped() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE payloads (id bigint PRIMARY KEY, body text NOT NULL);
+         INSERT INTO payloads (id, body) VALUES (1, '<script>alert(1)</script>');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/payloads", None).await?;
+    assert!(!html.contains("<script>alert(1)</script>"), "{html}");
+    assert!(html.contains("&#60;script&#62;"), "{html}");
 
     db.teardown().await;
     Ok(())

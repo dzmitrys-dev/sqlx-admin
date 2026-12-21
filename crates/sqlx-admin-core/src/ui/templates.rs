@@ -67,20 +67,24 @@ pub(crate) struct ListPage {
     pub(crate) columns: Vec<String>,
     /// Decoded rows in query order.
     pub(crate) rows: Vec<Vec<CellView>>,
-    /// Whether the page returned any row (drives the empty state).
-    pub(crate) has_rows: bool,
-    /// The empty-state sentence matching the request.
-    pub(crate) empty_body: &'static str,
+    /// The empty-state sentence, present only when the page returned no row.
+    pub(crate) empty_body: Option<String>,
     /// The count line above the grid.
     pub(crate) count_line: String,
-    /// The 1-based page number.
-    pub(crate) page: u64,
+    /// Link back to the first page when the requested page is past the end.
+    pub(crate) back_href: Option<String>,
+    /// The pagination widget, present only when navigation is possible.
+    pub(crate) pagination: Option<Pagination>,
+}
+
+/// The pagination widget of a list page.
+pub(crate) struct Pagination {
+    /// The `Page {n}` label, with the estimate when the count is approximate.
+    pub(crate) page_label: String,
     /// Link to the previous page, when one exists.
     pub(crate) prev_href: Option<String>,
     /// Link to the next page, when one exists.
     pub(crate) next_href: Option<String>,
-    /// Whether the pagination widget should render at all.
-    pub(crate) has_pagination: bool,
 }
 
 /// Renders any Askama template into an HTML response.
@@ -171,13 +175,10 @@ mod tests {
                     is_null: false,
                 },
             ]],
-            has_rows: true,
-            empty_body: "This table is empty.",
+            empty_body: None,
             count_line: "1 row".to_owned(),
-            page: 1,
-            prev_href: None,
-            next_href: None,
-            has_pagination: false,
+            back_href: None,
+            pagination: None,
         };
         let html = body_text(render(page).expect("the list renders").body);
         assert!(html.contains("users"));
@@ -197,13 +198,10 @@ mod tests {
                 text: "<script>alert(1)</script>".to_owned(),
                 is_null: false,
             }]],
-            has_rows: true,
-            empty_body: "This table is empty.",
+            empty_body: None,
             count_line: "1 row".to_owned(),
-            page: 1,
-            prev_href: None,
-            next_href: None,
-            has_pagination: false,
+            back_href: None,
+            pagination: None,
         };
         let html = body_text(render(page).expect("the list renders").body);
         assert!(!html.contains("<script>alert(1)</script>"));

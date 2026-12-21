@@ -8,29 +8,45 @@ use crate::{
     introspect::{RelationKind, SchemaGraph, TableInfo},
     query::{SelectQuery, decode_row, params::ListParams},
     response::AdminResponse,
-    ui::templates::{CellView, ListPage, NavItem, render},
+    ui::templates::{CellView, ListPage, NavItem, Pagination, render},
 };
 
 /// The empty-state body when filters or a search narrow the page.
 const EMPTY_FILTERED: &str = "No rows match your search or filters. Clear them to see every row.";
 /// The empty-state body for a table with no rows at all.
 const EMPTY_TABLE: &str = "This table is empty.";
+/// Above this planner estimate the exact `COUNT(*)` is skipped.
+const APPROXIMATE_COUNT_THRESHOLD: u64 = 100_000;
+
+/// How trustworthy the row total is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Count {
+    /// An exact `COUNT(*)` of the filtered set.
+    Exact(u64),
+    /// The planner estimate, rendered with `~`.
+    Approximate(u64),
+    /// No total at all (the keyset mode).
+    Unknown,
+}
 
 /// Renders one list page of `table`.
 ///
 /// Every identifier comes from the graph-owned `table`; the parameters are
 /// already typed and bounded, and all values are bound by [`SelectQuery`].
+/// `raw_query` is the request's query string, used verbatim to navigate pages
+/// (values stay percent-encoded instead of being re-serialized).
 ///
 /// # Errors
 ///
 /// Returns [`AdminError::BadRequest`] for a parameter the graph or a column
-/// type rejects, and [`AdminError::Database`] when the query fails.
+/// type rejects, and [`AdminError::Database`] when a query fails.
 pub async fn list_page(
     config: &AdminConfig,
     graph: &SchemaGraph,
     pool: &PgPool,
     table: &TableInfo,
     params: &ListParams,
+    raw_query: Option<&str>,
 ) -> Result<AdminResponse, AdminError> {
     let mut query = SelectQuery::new(table);
     query.with_search_columns(config.search_columns_value());
@@ -46,10 +62,24 @@ pub async fn list_page(
                 .collect::<Vec<_>>(),
         );
     }
-    let has_rows = !decoded.is_empty();
     let filtered =
         params.search().is_some_and(|term| !term.is_empty()) || !params.filters().is_empty();
-    let count_line = format!("{} rows", rows.len());
+    let count = row_count(table, config, pool, params).await?;
+    let paging = Paging::new(params, count, decoded.len(), config, table, raw_query);
+    let empty_body = decoded.is_empty().then(|| {
+        if paging.past_last_page {
+            format!("Page {} is past the last page.", params.page().get())
+        } else if filtered {
+            EMPTY_FILTERED.to_owned()
+        } else {
+            EMPTY_TABLE.to_owned()
+        }
+    });
+    let pagination = paging.has_pagination.then(|| Pagination {
+        page_label: page_label(params.page().get(), count, paging.total_pages),
+        prev_href: paging.prev_href,
+        next_href: paging.next_href,
+    });
 
     render(ListPage {
         base_path: config.base_path_value().to_owned(),
@@ -62,18 +92,126 @@ pub async fn list_page(
             .map(|column| column.name().to_owned())
             .collect(),
         rows: decoded,
-        has_rows,
-        empty_body: if filtered {
-            EMPTY_FILTERED
-        } else {
-            EMPTY_TABLE
-        },
-        count_line,
-        page: params.page().get(),
-        prev_href: None,
-        next_href: None,
-        has_pagination: false,
+        empty_body,
+        count_line: count_line(count),
+        back_href: paging.back_href,
+        pagination,
     })
+}
+
+/// The row total: the estimate for big relations, an exact COUNT otherwise.
+async fn row_count(
+    table: &TableInfo,
+    config: &AdminConfig,
+    pool: &PgPool,
+    params: &ListParams,
+) -> Result<Count, AdminError> {
+    match table.estimated_rows() {
+        Some(estimate) if estimate > APPROXIMATE_COUNT_THRESHOLD => {
+            Ok(Count::Approximate(estimate))
+        },
+        _ => {
+            let mut counter = SelectQuery::count(table);
+            counter.with_search_columns(config.search_columns_value());
+            counter.with_params(params)?;
+            Ok(Count::Exact(counter.fetch_count(pool).await?))
+        },
+    }
+}
+
+/// The count line above the grid.
+fn count_line(count: Count) -> String {
+    match count {
+        Count::Exact(1) => "1 row".to_owned(),
+        Count::Exact(total) => format!("{total} rows"),
+        Count::Approximate(estimate) => format!("~{estimate} rows"),
+        Count::Unknown => String::new(),
+    }
+}
+
+/// The `Page {n}` / `Page {n} of ~{m}` label.
+fn page_label(page: u64, count: Count, total_pages: u64) -> String {
+    match count {
+        Count::Approximate(_) => format!("Page {page} of ~{total_pages}"),
+        Count::Exact(_) | Count::Unknown => format!("Page {page}"),
+    }
+}
+
+/// The navigation state of one list page.
+struct Paging {
+    prev_href: Option<String>,
+    next_href: Option<String>,
+    back_href: Option<String>,
+    past_last_page: bool,
+    has_pagination: bool,
+    total_pages: u64,
+}
+
+impl Paging {
+    fn new(
+        params: &ListParams,
+        count: Count,
+        page_rows: usize,
+        config: &AdminConfig,
+        table: &TableInfo,
+        raw_query: Option<&str>,
+    ) -> Self {
+        let page = params.page().get();
+        let per_page = u64::from(params.per_page().get());
+        let offset = page.saturating_sub(1).saturating_mul(per_page);
+        let total_pages = match count {
+            Count::Exact(total) | Count::Approximate(total) => total.div_ceil(per_page),
+            Count::Unknown => page,
+        };
+        let past_last_page = match count {
+            Count::Exact(total) | Count::Approximate(total) => page > 1 && offset >= total,
+            Count::Unknown => page > 1 && page_rows == 0,
+        };
+        let page_is_full = u64::try_from(page_rows).is_ok_and(|rows| rows == per_page);
+        let has_pagination = match count {
+            Count::Unknown => !past_last_page && page_is_full,
+            Count::Exact(_) | Count::Approximate(_) => total_pages > 1,
+        };
+        let prev_href =
+            (page > 1).then(|| page_href(config, table, raw_query, page.saturating_sub(1)));
+        let next_href = match count {
+            Count::Unknown => (!past_last_page && page_is_full)
+                .then(|| page_href(config, table, raw_query, page.saturating_add(1))),
+            Count::Exact(_) | Count::Approximate(_) => (page < total_pages)
+                .then(|| page_href(config, table, raw_query, page.saturating_add(1))),
+        };
+        let back_href = past_last_page.then(|| page_href(config, table, raw_query, 1));
+        Self {
+            prev_href,
+            next_href,
+            back_href,
+            past_last_page,
+            has_pagination,
+            total_pages,
+        }
+    }
+}
+
+/// The list URL for another page, keeping every other query pair verbatim.
+fn page_href(
+    config: &AdminConfig,
+    table: &TableInfo,
+    raw_query: Option<&str>,
+    page: u64,
+) -> String {
+    let mut parts: Vec<&str> = raw_query
+        .unwrap_or_default()
+        .split('&')
+        .filter(|part| !part.is_empty() && !part.starts_with("page="))
+        .collect();
+    let page_part = format!("page={page}");
+    parts.push(&page_part);
+    format!(
+        "{}/{}?{}",
+        config.base_path_value(),
+        table.id().name(),
+        parts.join("&")
+    )
 }
 
 /// The sidebar entries for `graph`, marking `active` as the current relation.
