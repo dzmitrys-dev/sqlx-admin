@@ -14,6 +14,7 @@
 
 pub mod config;
 pub mod error;
+pub mod introspect;
 pub mod panel;
 pub mod request;
 pub mod response;
