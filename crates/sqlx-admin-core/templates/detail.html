@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+{% block title %}{{ table_name }} - sqlx-admin{% endblock %}
+{% block content %}
+<header class="page-header">
+  <h1>{{ table_name }} <span class="badge">{{ relation_kind }}</span></h1>
+  <p class="subheading"><code>{{ primary_key }}</code></p>
+</header>
+<dl class="record">
+  {% for field in fields %}
+  <dt>{{ field.name }}</dt>
+  <dd>
+    {% if field.is_null %}
+    <span class="null" title="SQL NULL">NULL</span>
+    {% else if let Some(href) = field.href %}
+    <a href="{{ href }}">{{ field.text }}</a>
+    {% else %}
+    {{ field.text }}{% if field.missing_parent %} <span class="badge badge-missing">missing</span>{% endif %}
+    {% endif %}
+    {% if let Some(json) = field.json %}
+    <details><summary>Show JSON</summary><pre>{{ json }}</pre></details>
+    {% endif %}
+  </dd>
+  {% endfor %}
+</dl>
+<p><a href="{{ back_href }}">Back to {{ table_name }}</a></p>
+{% endblock %}

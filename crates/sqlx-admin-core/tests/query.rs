@@ -413,6 +413,53 @@ async fn hostile_identifiers_never_reach_sql() -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
+/// One record opens by primary key into a definition list; missing and
+/// malformed keys stay typed errors.
+#[tokio::test]
+async fn detail_renders_one_record() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE members (id uuid PRIMARY KEY, name text NOT NULL, note text);
+         INSERT INTO members (id, name, note) VALUES
+             ('6f1c2a54-3d1e-4f8a-9b7c-2d3e4f5a6b7c', 'ada', NULL);",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(
+        &panel,
+        "/members/6f1c2a54-3d1e-4f8a-9b7c-2d3e4f5a6b7c",
+        None,
+    )
+    .await?;
+    assert!(html.contains("ada"), "{html}");
+    assert!(
+        html.contains("6f1c2a54-3d1e-4f8a-9b7c-2d3e4f5a6b7c"),
+        "{html}"
+    );
+    assert!(html.contains("title=\"SQL NULL\""), "{html}");
+
+    let missing = panel
+        .handle(request_with_query(
+            "/members/00000000-0000-0000-0000-000000000000",
+            None,
+        ))
+        .await
+        .unwrap_err();
+    assert!(matches!(missing, AdminError::NotFound { .. }));
+
+    let malformed = panel
+        .handle(request_with_query("/members/a~b", None))
+        .await
+        .unwrap_err();
+    assert!(matches!(malformed, AdminError::BadRequest { .. }));
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// The list page is a real vertical slice: HTTP -> graph -> SQL -> rows -> HTML.
 #[tokio::test]
 async fn list_page_renders_rows_over_http() -> Result<(), Box<dyn std::error::Error>> {

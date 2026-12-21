@@ -3,6 +3,7 @@
 pub mod bind;
 pub mod builder;
 pub mod decode;
+pub mod detail;
 pub mod keyset;
 pub mod list;
 mod params;

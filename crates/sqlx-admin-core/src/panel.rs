@@ -177,7 +177,18 @@ impl AdminPanel {
                     )
                     .await;
                 }
-                if let Route::New { table } | Route::Row { table, .. } = &route {
+                if let Route::Row { table, pk } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let Some(info) = graph.table(table) else {
+                        return Err(AdminError::NotFound { path });
+                    };
+                    let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+                        message: "the panel is not connected to a database".to_owned(),
+                    })?;
+                    return crate::query::detail::detail_page(&self.config, &graph, pool, info, pk)
+                        .await;
+                }
+                if let Route::New { table } = &route {
                     let known = {
                         let graph = self.schema_read()?;
                         graph.table(table).is_some()
@@ -207,8 +218,11 @@ impl AdminPanel {
 mod tests {
     use super::AdminPanel;
     use crate::{
-        config::AdminConfig, error::AdminError, request::AdminRequest, response::ResponseBody,
-        route::Route,
+        config::AdminConfig,
+        error::AdminError,
+        request::AdminRequest,
+        response::ResponseBody,
+        route::{ParsedPath, Route, parse_path},
     };
     use http::{
         HeaderMap, Method, StatusCode,
@@ -303,14 +317,17 @@ mod tests {
     #[tokio::test]
     async fn a_graph_owned_table_reaches_the_dispatcher() {
         let panel = panel_with_table();
-        let error = panel
-            .handle(request(Method::GET, "/users"))
-            .await
-            .unwrap_err();
-        assert!(
-            matches!(error, AdminError::Internal { .. }),
-            "a graph-owned table must reach the list handler (which needs a pool), got {error:?}"
-        );
+        for path in ["/users", "/users/42"] {
+            let error = panel.handle(request(Method::GET, path)).await.unwrap_err();
+            assert!(
+                matches!(error, AdminError::Internal { .. }),
+                "a graph-owned table must reach its handler (which needs a pool): {path}"
+            );
+        }
+        assert!(matches!(
+            parse_path("/users/42"),
+            Ok(ParsedPath::Route(Route::Row { .. }))
+        ));
     }
 
     #[tokio::test]

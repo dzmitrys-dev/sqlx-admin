@@ -87,6 +87,44 @@ pub(crate) struct Pagination {
     pub(crate) next_href: Option<String>,
 }
 
+/// One field of the detail definition list.
+pub(crate) struct DetailField {
+    /// The column name.
+    pub(crate) name: String,
+    /// The rendered value text.
+    pub(crate) text: String,
+    /// Whether the value is SQL NULL.
+    pub(crate) is_null: bool,
+    /// Pretty-printed JSON when the value is JSON.
+    pub(crate) json: Option<String>,
+    /// Link to the FK parent record, when it resolved.
+    pub(crate) href: Option<String>,
+    /// Whether an FK parent was expected but not found.
+    pub(crate) missing_parent: bool,
+}
+
+/// The detail page: one record as a definition list.
+#[derive(Template)]
+#[template(path = "detail.html")]
+pub(crate) struct DetailPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+    /// The relation being shown.
+    pub(crate) table_name: String,
+    /// The relation badge text.
+    pub(crate) relation_kind: &'static str,
+    /// The primary key, in its canonical text form.
+    pub(crate) primary_key: String,
+    /// The record's fields in catalog order.
+    pub(crate) fields: Vec<DetailField>,
+    /// Link back to the relation's list page.
+    pub(crate) back_href: String,
+}
+
 /// Renders any Askama template into an HTML response.
 ///
 /// # Errors
