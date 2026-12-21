@@ -27,6 +27,16 @@ pub(crate) struct CellView {
     pub(crate) text: String,
     /// Whether the value is SQL NULL (rendered muted with a title).
     pub(crate) is_null: bool,
+    /// A link attached to this cell (the primary-key cell opens the record).
+    pub(crate) link: Option<CellLink>,
+}
+
+/// A link rendered around one cell's text.
+pub(crate) struct CellLink {
+    /// The target URL, built by the primary-key codec.
+    pub(crate) href: String,
+    /// The accessible link label.
+    pub(crate) label: String,
 }
 
 impl From<crate::query::Cell> for CellView {
@@ -35,6 +45,7 @@ impl From<crate::query::Cell> for CellView {
         Self {
             text: cell.to_string(),
             is_null,
+            link: None,
         }
     }
 }
@@ -142,6 +153,14 @@ pub(crate) fn render(template: impl Template) -> Result<AdminResponse, AdminErro
 mod tests {
     use super::{LayoutPage, ListPage, NavItem, render};
 
+    fn cell(text: &str) -> super::CellView {
+        super::CellView {
+            text: text.to_owned(),
+            is_null: false,
+            link: None,
+        }
+    }
+
     fn nav(name: &str, is_view: bool) -> NavItem {
         NavItem {
             name: name.to_owned(),
@@ -203,16 +222,7 @@ mod tests {
             nav_is_empty: false,
             table_name: "users".to_owned(),
             columns: vec!["id".to_owned(), "name".to_owned()],
-            rows: vec![vec![
-                super::CellView {
-                    text: "1".to_owned(),
-                    is_null: false,
-                },
-                super::CellView {
-                    text: "ada".to_owned(),
-                    is_null: false,
-                },
-            ]],
+            rows: vec![vec![cell("1"), cell("ada")]],
             empty_body: None,
             count_line: "1 row".to_owned(),
             back_href: None,
@@ -232,10 +242,7 @@ mod tests {
             nav_is_empty: true,
             table_name: "users".to_owned(),
             columns: vec!["name".to_owned()],
-            rows: vec![vec![super::CellView {
-                text: "<script>alert(1)</script>".to_owned(),
-                is_null: false,
-            }]],
+            rows: vec![vec![cell("<script>alert(1)</script>")]],
             empty_body: None,
             count_line: "1 row".to_owned(),
             back_href: None,

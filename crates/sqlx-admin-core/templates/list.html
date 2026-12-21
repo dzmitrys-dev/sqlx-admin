@@ -19,7 +19,7 @@
       {% for row in rows %}
       <tr>
         {% for cell in row %}
-        <td{% if cell.is_null %} class="null" title="SQL NULL"{% endif %}>{{ cell.text }}</td>
+        <td{% if cell.is_null %} class="null" title="SQL NULL"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
         {% endfor %}
       </tr>
       {% endfor %}

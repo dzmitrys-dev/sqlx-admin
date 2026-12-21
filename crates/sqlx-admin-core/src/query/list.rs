@@ -12,9 +12,10 @@ use crate::{
         decode_row,
         keyset::{self, PageMode},
         params::ListParams,
+        primary_key::PrimaryKey,
     },
     response::AdminResponse,
-    ui::templates::{CellView, ListPage, NavItem, Pagination, render},
+    ui::templates::{CellLink, CellView, ListPage, NavItem, Pagination, render},
 };
 
 /// The empty-state body when filters or a search narrow the page.
@@ -84,12 +85,12 @@ pub async fn list_page(
 
     let mut decoded = Vec::with_capacity(rows.len());
     for row in &rows {
-        decoded.push(
-            decode_row(row)?
-                .into_iter()
-                .map(CellView::from)
-                .collect::<Vec<_>>(),
-        );
+        let mut cells = decode_row(row)?
+            .into_iter()
+            .map(CellView::from)
+            .collect::<Vec<_>>();
+        attach_pk_link(config, table, &mut cells);
+        decoded.push(cells);
     }
     let filtered =
         params.search().is_some_and(|term| !term.is_empty()) || !params.filters().is_empty();
@@ -359,4 +360,46 @@ fn nav_items(config: &AdminConfig, graph: &SchemaGraph, active: &str) -> Vec<Nav
             is_active: table.id().name() == active,
         })
         .collect()
+}
+
+/// Links the first primary-key cell of one row to its detail page (D-10).
+///
+/// The href comes from the codec, never from template concatenation; a row
+/// with a NULL key column stays unlinked.
+fn attach_pk_link(config: &AdminConfig, table: &TableInfo, cells: &mut [CellView]) {
+    let Some(first_key) = table.primary_key().first() else {
+        return;
+    };
+    let Some(index) = table
+        .columns()
+        .iter()
+        .position(|column| column.name() == first_key)
+    else {
+        return;
+    };
+    let mut parts = Vec::with_capacity(table.primary_key().len());
+    for key in table.primary_key() {
+        let Some(key_index) = table
+            .columns()
+            .iter()
+            .position(|column| column.name() == key)
+        else {
+            return;
+        };
+        let Some(cell) = cells.get(key_index) else {
+            return;
+        };
+        if cell.is_null {
+            return;
+        }
+        parts.push(cell.text.clone());
+    }
+    let key = PrimaryKey::new(parts);
+    let label = format!("Open {} record {}", table.id().name(), key.encode());
+    if let Some(cell) = cells.get_mut(index) {
+        cell.link = Some(CellLink {
+            href: key.href(config.base_path_value(), table.id().name()),
+            label,
+        });
+    }
 }

@@ -460,6 +460,72 @@ async fn detail_renders_one_record() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// A composite key round-trips through the URL and opens the right record:
+/// the WHERE binds one value per key column in ordinal order.
+#[tokio::test]
+async fn detail_by_composite_key() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE lines (
+             org_id bigint NOT NULL,
+             line_no bigint NOT NULL,
+             label text NOT NULL,
+             PRIMARY KEY (org_id, line_no)
+         );
+         INSERT INTO lines (org_id, line_no, label) VALUES
+             (1, 1, 'first'), (1, 2, 'second'), (2, 1, 'third');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/lines/1~2", None).await?;
+    assert!(html.contains("second"), "{html}");
+    assert!(!html.contains("first") && !html.contains("third"), "{html}");
+
+    let wrong_arity = panel
+        .handle(request_with_query("/lines/1", None))
+        .await
+        .unwrap_err();
+    assert!(matches!(wrong_arity, AdminError::BadRequest { .. }));
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// The list's primary-key cell links to the detail page through the codec.
+#[tokio::test]
+async fn list_pk_cell_links_to_detail() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE lines (
+             org_id bigint NOT NULL,
+             line_no bigint NOT NULL,
+             label text NOT NULL,
+             PRIMARY KEY (org_id, line_no)
+         );
+         INSERT INTO lines (org_id, line_no, label) VALUES (1, 2, 'second');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/lines", None).await?;
+    assert!(html.contains("href=\"/lines/1~2\""), "{html}");
+    assert!(
+        html.contains("aria-label=\"Open lines record 1~2\""),
+        "{html}"
+    );
+
+    let detail = page_html(&panel, "/lines/1~2", None).await?;
+    assert!(detail.contains("second"), "{detail}");
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// The list page is a real vertical slice: HTTP -> graph -> SQL -> rows -> HTML.
 #[tokio::test]
 async fn list_page_renders_rows_over_http() -> Result<(), Box<dyn std::error::Error>> {
@@ -633,8 +699,8 @@ async fn keyset_keeps_null_rows_across_the_boundary() -> Result<(), Box<dyn std:
     .await?;
     assert_eq!(expected.len(), 100);
     for id in expected {
-        let cell = format!("<td>{id}</td>");
-        assert_eq!(html.matches(&cell).count(), 1, "row {id} must appear once");
+        let label = format!("Open scored record {id}");
+        assert_eq!(html.matches(&label).count(), 1, "row {id} must appear once");
     }
 
     db.teardown().await;

@@ -6,7 +6,7 @@ use crate::{
     config::AdminConfig,
     error::AdminError,
     introspect::{RelationKind, SchemaGraph, TableInfo},
-    query::{SelectQuery, decode_row, parse_value},
+    query::{SelectQuery, decode_row, parse_value, primary_key::PrimaryKey},
     response::AdminResponse,
     ui::templates::{DetailField, DetailPage, NavItem, render},
 };
@@ -34,12 +34,12 @@ pub async fn detail_page(
             message: "the relation has no primary key".to_owned(),
         });
     }
-    let components: Vec<&str> = pk_segment.split('~').collect();
-    if components.len() != table.primary_key().len() {
+    let key = PrimaryKey::decode(pk_segment)?;
+    if key.len() != table.primary_key().len() {
         return Err(AdminError::BadRequest {
             message: format!(
                 "the primary key has {} components, expected {}",
-                components.len(),
+                key.len(),
                 table.primary_key().len()
             ),
         });
@@ -47,13 +47,15 @@ pub async fn detail_page(
 
     let mut query = SelectQuery::new(table);
     query.push_keyword(" WHERE ");
-    for (index, (key, raw)) in table.primary_key().iter().zip(&components).enumerate() {
+    for (index, (key_column, raw)) in table.primary_key().iter().zip(key.parts()).enumerate() {
         if index > 0 {
             query.push_keyword(" AND ");
         }
-        let column = table.column(key).ok_or_else(|| AdminError::Internal {
-            message: format!("the primary-key column {key:?} is not in the graph"),
-        })?;
+        let column = table
+            .column(key_column)
+            .ok_or_else(|| AdminError::Internal {
+                message: format!("the primary-key column {key_column:?} is not in the graph"),
+            })?;
         query.push_column(column);
         query.push_keyword(" = ");
         query.push_value(parse_value(column, raw)?);
@@ -90,7 +92,7 @@ pub async fn detail_page(
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
         relation_kind: relation_kind(table.kind()),
-        primary_key: components.join("~"),
+        primary_key: key.encode(),
         fields,
         back_href: format!("{}/{}", config.base_path_value(), table.id().name()),
     })
