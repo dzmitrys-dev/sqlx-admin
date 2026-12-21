@@ -70,7 +70,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [ ] **UI-02**: CSS, vendored Alpine.js and icons are embedded via `rust-embed` and served with
   correct MIME types.
 - [x] **UI-03**: Alpine `dataTable()` manages search, filters, sort, selection and URL state sync.
-- [ ] **UI-04**: Dark/light mode, responsive layouts at 375/768/1024/1440 px, and accessible basics
+- [x] **UI-04**: Dark/light mode, responsive layouts at 375/768/1024/1440 px, and accessible basics
   (focus states, 4.5:1 contrast, keyboard operability) are in place.
 - [ ] **UI-05**: All UI work is designed through the ui-ux-pro-max skill and recorded in
   `docs/frontend.md`.
@@ -196,7 +196,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | UI-01 | Phase 3 | Pending |
 | UI-02 | Phase 3 | Pending |
 | UI-03 | Phase 3 | Complete |
-| UI-04 | Phase 3 | Pending |
+| UI-04 | Phase 3 | Complete |
 | UI-05 | Phase 3 | Pending |
 | CRUD-01 | Phase 4 | Pending |
 | CRUD-02 | Phase 4 | Pending |
