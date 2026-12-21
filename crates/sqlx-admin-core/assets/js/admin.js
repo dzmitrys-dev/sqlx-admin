@@ -50,6 +50,20 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
+  Alpine.data("auditDrawer", () => ({
+    before: "",
+    after: "",
+    openDiff(event) {
+      const row = event.currentTarget.closest("tr");
+      this.before = row.dataset.before || "(none)";
+      this.after = row.dataset.after || "(none)";
+      this.$refs.drawer.showModal();
+    },
+    closeDiff() {
+      this.$refs.drawer.close();
+    },
+  }));
+
   Alpine.data("fkLookup", () => ({
     endpoint: "",
     options: [],

@@ -503,6 +503,11 @@ td {
   background: rgb(0 0 0 / 50%);
 }
 
+.modal pre {
+  max-height: 16rem;
+  overflow: auto;
+}
+
 .scrim {
   position: fixed;
   inset: 0;

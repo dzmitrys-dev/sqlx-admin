@@ -464,6 +464,32 @@ impl AdminPanel {
                         },
                     }
                 }
+                if let Route::AuditLogs = &route {
+                    let graph = self.schema_snapshot()?;
+                    let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+                        message: "the panel is not connected to a database".to_owned(),
+                    })?;
+                    let table_filter =
+                        query_param(query_string.as_deref(), "table").unwrap_or_default();
+                    let actor_filter =
+                        query_param(query_string.as_deref(), "actor").unwrap_or_default();
+                    let action_filter =
+                        query_param(query_string.as_deref(), "action").unwrap_or_default();
+                    let entries = crate::query::audit::audit_entries(
+                        pool,
+                        non_empty(&table_filter),
+                        non_empty(&actor_filter),
+                        non_empty(&action_filter),
+                    )
+                    .await?;
+                    return crate::ui::templates::audit_page(
+                        &self.config,
+                        &graph,
+                        entries,
+                        (table_filter, actor_filter, action_filter),
+                        csrf.token(),
+                    );
+                }
                 Err(AdminError::NotImplemented { route })
             },
             Err(ParseError::NotFound) => Err(AdminError::NotFound { path }),
@@ -561,6 +587,11 @@ fn query_param(query: Option<&str>, name: &str) -> Option<String> {
         .find_map(|(key, value)| (key == name).then_some(value))
 }
 
+/// The value when it is not empty.
+fn non_empty(value: &str) -> Option<&str> {
+    (!value.is_empty()).then_some(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::AdminPanel;
@@ -622,14 +653,15 @@ mod tests {
 
     #[tokio::test]
     async fn every_documented_route_reaches_the_dispatcher() {
-        let cases = [("/audit-logs", Route::AuditLogs)];
-        for (path, expected) in cases {
-            let result = panel().handle(request(Method::GET, path)).await;
-            assert!(
-                matches!(&result, Err(AdminError::NotImplemented { route }) if *route == expected),
-                "{path} did not reach the dispatcher: {result:?}"
-            );
-        }
+        let result = panel().handle(request(Method::GET, "/audit-logs")).await;
+        assert!(
+            matches!(&result, Err(AdminError::Internal { .. })),
+            "/audit-logs reaches its handler (which needs a pool): {result:?}"
+        );
+        assert!(matches!(
+            parse_path("/audit-logs"),
+            Ok(ParsedPath::Route(Route::AuditLogs))
+        ));
     }
 
     #[tokio::test]

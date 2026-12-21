@@ -450,6 +450,55 @@ pub(crate) fn form_page(
     })
 }
 
+use crate::query::audit::AuditEntry;
+
+/// The audit viewer page.
+#[derive(Template)]
+#[template(path = "audit.html")]
+pub(crate) struct AuditPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag.
+    pub(crate) csrf_token: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+    /// The newest entries.
+    pub(crate) entries: Vec<AuditEntry>,
+    /// The table filter value.
+    pub(crate) table_filter: String,
+    /// The actor filter value.
+    pub(crate) actor_filter: String,
+    /// The action filter value.
+    pub(crate) action_filter: String,
+}
+
+/// Renders the audit viewer.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Internal`] when the template cannot render.
+pub(crate) fn audit_page(
+    config: &AdminConfig,
+    graph: &SchemaGraph,
+    entries: Vec<AuditEntry>,
+    filters: (String, String, String),
+    csrf_token: &str,
+) -> Result<AdminResponse, AdminError> {
+    let (table_filter, actor_filter, action_filter) = filters;
+    render(AuditPage {
+        base_path: config.base_path_value().to_owned(),
+        csrf_token: csrf_token.to_owned(),
+        nav_items: nav_items(config, graph, None),
+        nav_is_empty: graph.is_empty(),
+        entries,
+        table_filter,
+        actor_filter,
+        action_filter,
+    })
+}
+
 /// Renders any Askama template into an HTML response.
 ///
 /// # Errors

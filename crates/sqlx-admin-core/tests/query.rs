@@ -896,6 +896,43 @@ async fn masked_values_are_redacted_in_the_audit_json() -> Result<(), Box<dyn st
     Ok(())
 }
 
+/// The audit viewer lists mutations and filters them by action.
+#[tokio::test]
+async fn audit_logs_list_recorded_mutations() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE items (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO items (id, name) VALUES (1, 'a'), (2, 'b');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+    panel
+        .handle(post_form(
+            "/items/1",
+            &cookie,
+            &[("_csrf", &token), ("f_name", "changed")],
+        ))
+        .await?;
+    panel
+        .handle(post_form("/items/2/delete", &cookie, &[("_csrf", &token)]))
+        .await?;
+
+    let html = page_html(&panel, "/audit-logs", None).await?;
+    assert!(html.contains(">update<"), "{html}");
+    assert!(html.contains(">delete<"), "{html}");
+    assert!(html.contains("data-before="), "{html}");
+
+    let filtered = page_html(&panel, "/audit-logs", Some("action=delete")).await?;
+    assert!(filtered.contains(">delete<"), "{filtered}");
+    assert!(!filtered.contains(">update<"), "{filtered}");
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// A composite key round-trips through the URL and opens the right record:
 /// the WHERE binds one value per key column in ordinal order.
 #[tokio::test]

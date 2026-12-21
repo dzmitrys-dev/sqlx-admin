@@ -8,7 +8,7 @@ use http::{
     Method, StatusCode,
     header::{ALLOW, LOCATION},
 };
-use sqlx_admin_core::{AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody, Route};
+use sqlx_admin_core::{AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody};
 
 /// Builds a minimal owned request for `method` + `path`.
 fn request(method: Method, path: &str) -> AdminRequest {
@@ -110,18 +110,12 @@ async fn wrong_method_maps_to_405_with_allow_header() {
 async fn every_documented_route_answers_501() {
     let panel = AdminPanel::new(AdminConfig::default());
 
-    let cases = [("/audit-logs", Route::AuditLogs)];
-
-    for (path, expected) in cases {
-        let error = panel.handle(request(Method::GET, path)).await.unwrap_err();
-        assert!(
-            matches!(&error, AdminError::NotImplemented { route } if *route == expected),
-            "{path} did not reach the dispatcher: {error:?}"
-        );
-        let response = error.into_response();
-        assert_eq!(response.status, StatusCode::NOT_IMPLEMENTED, "{path}");
-        assert_eq!(response.body, ResponseBody::Empty, "{path}");
-    }
+    // /audit-logs reaches its handler too: without a pool it is a typed 500.
+    let error = panel
+        .handle(request(Method::GET, "/audit-logs"))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AdminError::Internal { .. }));
 
     // Table routes resolve through the graph first: an empty graph owns no
     // name, so they render the 404 error page - never 501, never SQL.

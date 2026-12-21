@@ -6,7 +6,7 @@
 //! is serialized.
 
 use serde_json::Value;
-use sqlx::{PgPool, Postgres, QueryBuilder, Transaction};
+use sqlx::{PgPool, Postgres, QueryBuilder, Row, Transaction};
 
 use crate::{
     error::AdminError,
@@ -95,6 +95,74 @@ pub(crate) async fn record_audit(
     builder.push(")");
     builder.build().execute(&mut **transaction).await?;
     Ok(())
+}
+
+/// One audit row as the viewer shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuditEntry {
+    /// The row id (newest first).
+    pub id: i64,
+    /// The actor id, when the request carried one.
+    pub actor: Option<String>,
+    /// The mutated relation.
+    pub table: String,
+    /// The affected record's primary key.
+    pub record_pk: String,
+    /// `create`, `update` or `delete`.
+    pub action: String,
+    /// The before image as JSON text.
+    pub before: Option<String>,
+    /// The after image as JSON text.
+    pub after: Option<String>,
+    /// When the change was recorded.
+    pub created_at: String,
+}
+
+/// Reads the newest audit entries, optionally filtered by table, actor or
+/// action (all values bound).
+///
+/// # Errors
+///
+/// Returns [`AdminError::Database`] when the query fails (for example when the
+/// panel was never connected and the audit table does not exist).
+pub async fn audit_entries(
+    pool: &PgPool,
+    table: Option<&str>,
+    actor: Option<&str>,
+    action: Option<&str>,
+) -> Result<Vec<AuditEntry>, AdminError> {
+    let mut builder = QueryBuilder::<Postgres>::new(
+        "SELECT id, actor_id, table_name, record_pk, action, \
+         before_json::text AS before_json, after_json::text AS after_json, \
+         created_at::text AS created_at FROM _admin_audit_logs WHERE TRUE",
+    );
+    if let Some(table) = table {
+        builder
+            .push(" AND table_name = ")
+            .push_bind(table.to_owned());
+    }
+    if let Some(actor) = actor {
+        builder.push(" AND actor_id = ").push_bind(actor.to_owned());
+    }
+    if let Some(action) = action {
+        builder.push(" AND action = ").push_bind(action.to_owned());
+    }
+    builder.push(" ORDER BY id DESC LIMIT 100");
+    let rows = builder.build().fetch_all(pool).await?;
+    let mut entries = Vec::with_capacity(rows.len());
+    for row in &rows {
+        entries.push(AuditEntry {
+            id: row.try_get("id")?,
+            actor: row.try_get("actor_id")?,
+            table: row.try_get("table_name")?,
+            record_pk: row.try_get("record_pk")?,
+            action: row.try_get("action")?,
+            before: row.try_get("before_json")?,
+            after: row.try_get("after_json")?,
+            created_at: row.try_get("created_at")?,
+        });
+    }
+    Ok(entries)
 }
 
 /// Canonical JSON of one row: catalog column order, masked columns redacted.

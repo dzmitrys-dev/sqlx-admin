@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block title %}Audit logs - sqlx-admin{% endblock %}
+{% block content %}
+<div class="audit-page" x-data="auditDrawer">
+  <header class="page-header">
+    <h1>Audit logs</h1>
+  </header>
+  <form class="toolbar" method="get" action="{{ base_path }}/audit-logs">
+    <div class="field">
+      <label for="filter-table">Table</label>
+      <input id="filter-table" name="table" value="{{ table_filter }}">
+    </div>
+    <div class="field">
+      <label for="filter-actor">Actor</label>
+      <input id="filter-actor" name="actor" value="{{ actor_filter }}">
+    </div>
+    <div class="field">
+      <label for="filter-action">Action</label>
+      <input id="filter-action" name="action" value="{{ action_filter }}">
+    </div>
+    <button type="submit" class="button button--primary">Apply filters</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <caption>Audit entries</caption>
+      <thead>
+        <tr>
+          <th scope="col">Time</th>
+          <th scope="col">Actor</th>
+          <th scope="col">Table</th>
+          <th scope="col">Record</th>
+          <th scope="col">Action</th>
+          <th scope="col">Diff</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr data-before="{{ entry.before.as_deref().unwrap_or_default() }}" data-after="{{ entry.after.as_deref().unwrap_or_default() }}">
+          <td>{{ entry.created_at }}</td>
+          <td>{{ entry.actor.as_deref().unwrap_or("-") }}</td>
+          <td>{{ entry.table }}</td>
+          <td>{{ entry.record_pk }}</td>
+          <td>{{ entry.action }}</td>
+          <td><button type="button" class="button" @click="openDiff($event)">View diff</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <dialog class="modal" x-ref="drawer" aria-labelledby="diff-title">
+    <h2 id="diff-title">Record diff</h2>
+    <h3>Before</h3>
+    <pre x-text="before"></pre>
+    <h3>After</h3>
+    <pre x-text="after"></pre>
+    <button type="button" class="button" @click="closeDiff()">Close</button>
+  </dialog>
+</div>
+{% endblock %}
