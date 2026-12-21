@@ -176,7 +176,9 @@ Plans:
   3. Rustdoc passes `#![warn(missing_docs)]` and `RUSTDOCFLAGS="-D warnings"`, with runnable doctests for both frameworks.
   4. README, the documentation site and both `llms.txt` files describe the shipped API.
   5. All five crates are published at `v0.1.0` in dependency order (core → macros → adapters → umbrella) with docs.rs builds green, and a fresh project can depend on the published `sqlx-admin`.
-**Plans**: TBD
+**Plans**: 2/2 plans executed
+- [x] 06-01-PLAN.md
+- [x] 06-02-PLAN.md
 
 ## Progress
 
@@ -190,4 +192,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Schema Introspection & Read-Only Browser | 13/13 | In Progress | - |
 | 4. CRUD Write Paths | 8/8 | In Progress | - |
 | 5. Security Guardrails & Audit | 4/4 | In Progress | - |
-| 6. Umbrella, Macros, Demos & v0.1.0 Release | 0/0 | Not started | - |
+| 6. Umbrella, Macros, Demos & v0.1.0 Release | 2/2 | In Progress | - |
