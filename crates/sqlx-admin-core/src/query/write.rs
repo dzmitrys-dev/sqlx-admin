@@ -9,7 +9,7 @@ use crate::{
     error::AdminError,
     form::{FieldMessage, FieldValue, FormField},
     introspect::{ColumnInfo, TableInfo},
-    query::{Cell, PrimaryKey, decode_row, parse_value},
+    query::{PrimaryKey, decode_row, parse_value, primary_key::row_primary_key},
 };
 
 /// A write failure: a typed admin error or field-level constraint messages.
@@ -165,7 +165,7 @@ pub async fn create_record(
         .map_err(|error| write_error(error, table))?;
     transaction.commit().await?;
     let cells = decode_row(&row)?;
-    primary_key_of(table, &cells).ok_or_else(|| {
+    row_primary_key(table, &cells).ok_or_else(|| {
         WriteError::Admin(AdminError::Internal {
             message: "the written row carries no primary key".to_owned(),
         })
@@ -309,22 +309,4 @@ fn push_key_where(
         parse_value(column, raw)?.push_into(builder);
     }
     Ok(())
-}
-
-/// The primary key of one decoded row, when every key column is present and
-/// non-NULL.
-fn primary_key_of(table: &TableInfo, cells: &[Cell]) -> Option<PrimaryKey> {
-    let mut parts = Vec::with_capacity(table.primary_key().len());
-    for key in table.primary_key() {
-        let index = table
-            .columns()
-            .iter()
-            .position(|column| column.name() == key)?;
-        let cell = cells.get(index)?;
-        if matches!(cell, Cell::Null) {
-            return None;
-        }
-        parts.push(cell.to_string());
-    }
-    Some(PrimaryKey::new(parts))
 }

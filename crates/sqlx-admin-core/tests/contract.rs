@@ -110,15 +110,7 @@ async fn wrong_method_maps_to_405_with_allow_header() {
 async fn every_documented_route_answers_501() {
     let panel = AdminPanel::new(AdminConfig::default());
 
-    let cases = [
-        (
-            "/api/fk-lookup/users",
-            Route::FkLookup {
-                table: "users".to_owned(),
-            },
-        ),
-        ("/audit-logs", Route::AuditLogs),
-    ];
+    let cases = [("/audit-logs", Route::AuditLogs)];
 
     for (path, expected) in cases {
         let error = panel.handle(request(Method::GET, path)).await.unwrap_err();

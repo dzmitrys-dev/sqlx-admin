@@ -6,6 +6,7 @@ pub mod decode;
 pub mod detail;
 pub mod keyset;
 pub mod list;
+pub mod lookup;
 mod params;
 pub mod primary_key;
 pub mod write;

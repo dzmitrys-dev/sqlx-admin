@@ -22,6 +22,15 @@
       <option value="{{ variant.label }}"{% if variant.selected %} selected{% endif %}>{{ variant.label }}</option>
       {% endfor %}
     </select>
+    {% when ControlKind::ForeignKey %}
+    <div x-data="fkLookup" data-endpoint="{{ field.fk_endpoint }}">
+      <input id="f_{{ field.name }}" name="f_{{ field.name }}" list="fk_{{ field.name }}" type="text" value="{{ field.value }}" @input.debounce.300ms="search($event.target.value)">
+      <datalist id="fk_{{ field.name }}">
+        <template x-for="option in options" :key="option.id">
+          <option :value="option.id" x-text="option.label"></option>
+        </template>
+      </datalist>
+    </div>
     {% endmatch %}
     {% if field.is_nullable %}
     <label class="null-toggle"><input type="checkbox" name="n_{{ field.name }}" value="1"{% if field.is_null %} checked{% endif %}> NULL</label>

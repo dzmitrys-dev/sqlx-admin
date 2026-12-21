@@ -508,6 +508,38 @@ async fn detail_renders_one_record() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// The FK lookup returns graph-gated JSON id/label pairs.
+#[tokio::test]
+async fn fk_lookup_returns_id_and_label() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE teams (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO teams (id, name) VALUES (1, 'alpha'), (2, 'beta');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let response = panel
+        .handle(request_with_query("/api/fk-lookup/teams", Some("q=al")))
+        .await?;
+    assert_eq!(response.status, StatusCode::OK);
+    let ResponseBody::Json(value) = &response.body else {
+        return Err("expected JSON".into());
+    };
+    assert_eq!(value, &serde_json::json!([{ "id": "1", "label": "alpha" }]));
+
+    let missing = panel
+        .handle(request_with_query("/api/fk-lookup/nope", None))
+        .await
+        .unwrap_err();
+    assert!(matches!(missing, AdminError::NotFound { .. }));
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// A composite key round-trips through the URL and opens the right record:
 /// the WHERE binds one value per key column in ordinal order.
 #[tokio::test]

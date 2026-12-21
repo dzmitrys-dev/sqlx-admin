@@ -182,6 +182,15 @@ impl AdminPanel {
                 if let Route::Asset { path } = &route {
                     return crate::ui::assets::serve_asset(path);
                 }
+                if let Route::FkLookup { table } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+                        message: "the panel is not connected to a database".to_owned(),
+                    })?;
+                    let term = query_param(query_string.as_deref(), "q");
+                    return crate::query::lookup::lookup(pool, &graph, table, term.as_deref())
+                        .await;
+                }
                 if let Route::List { table } = &route {
                     let graph = self.schema_snapshot()?;
                     let Some(info) = graph.table(table) else {
@@ -490,14 +499,16 @@ fn form_token(body: &[u8]) -> Option<String> {
 ///
 /// An unparsable value renders no banner - never an error (UI-SPEC Refresh).
 fn refreshed_tables(query: Option<&str>) -> Option<u64> {
+    query_param(query, "refreshed").and_then(|value| value.parse().ok())
+}
+
+/// One decoded query parameter, when present.
+fn query_param(query: Option<&str>, name: &str) -> Option<String> {
     let pairs: Vec<(String, String)> =
         serde_urlencoded::from_str(query.unwrap_or_default()).ok()?;
-    for (key, value) in pairs {
-        if key == "refreshed" {
-            return value.parse().ok();
-        }
-    }
-    None
+    pairs
+        .into_iter()
+        .find_map(|(key, value)| (key == name).then_some(value))
 }
 
 #[cfg(test)]
@@ -561,15 +572,7 @@ mod tests {
 
     #[tokio::test]
     async fn every_documented_route_reaches_the_dispatcher() {
-        let cases = [
-            (
-                "/api/fk-lookup/users",
-                Route::FkLookup {
-                    table: "users".to_owned(),
-                },
-            ),
-            ("/audit-logs", Route::AuditLogs),
-        ];
+        let cases = [("/audit-logs", Route::AuditLogs)];
         for (path, expected) in cases {
             let result = panel().handle(request(Method::GET, path)).await;
             assert!(

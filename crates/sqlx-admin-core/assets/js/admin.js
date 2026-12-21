@@ -41,6 +41,27 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
+  Alpine.data("fkLookup", () => ({
+    endpoint: "",
+    options: [],
+    init() {
+      this.endpoint = this.$el.dataset.endpoint || "";
+      this.options = [];
+    },
+    async search(term) {
+      if (!this.endpoint) {
+        return;
+      }
+      const url = new URL(this.endpoint, location.origin);
+      url.searchParams.set("q", term);
+      const response = await fetch(url);
+      if (!response.ok) {
+        return;
+      }
+      this.options = await response.json();
+    },
+  }));
+
   Alpine.data("dataTable", () => ({
     q: "",
     sort: "",

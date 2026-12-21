@@ -5,7 +5,7 @@
 //! through the already-decoded segment. Phase 4 replaces this stopgap with the
 //! property-tested codec.
 
-use crate::error::AdminError;
+use crate::{error::AdminError, introspect::TableInfo, query::Cell};
 
 /// The path-segment character set: unreserved characters stay literal, so the
 /// codec keeps `~` as the separator while `%` is re-escaped for the URL layer.
@@ -78,6 +78,24 @@ impl PrimaryKey {
         let segment = percent_encoding::utf8_percent_encode(&encoded, PATH_SEGMENT);
         format!("{base_path}/{table}/{segment}")
     }
+}
+
+/// The primary key of one decoded row, when every key column is present and
+/// non-NULL.
+pub(crate) fn row_primary_key(table: &TableInfo, cells: &[Cell]) -> Option<PrimaryKey> {
+    let mut parts = Vec::with_capacity(table.primary_key().len());
+    for key in table.primary_key() {
+        let index = table
+            .columns()
+            .iter()
+            .position(|column| column.name() == key)?;
+        let cell = cells.get(index)?;
+        if matches!(cell, Cell::Null) {
+            return None;
+        }
+        parts.push(cell.to_string());
+    }
+    Some(PrimaryKey::new(parts))
 }
 
 /// Decodes one component in a single left-to-right pass.

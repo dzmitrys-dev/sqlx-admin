@@ -90,6 +90,7 @@ pub struct FormField {
     widget: Widget,
     variants: Vec<String>,
     value: FieldValue,
+    fk_parent: Option<String>,
 }
 
 impl FormField {
@@ -109,7 +110,21 @@ impl FormField {
             widget,
             variants,
             value,
+            fk_parent: None,
         }
+    }
+
+    /// Marks this field as the single column of a foreign key to `parent`.
+    #[must_use]
+    pub fn with_fk_parent(mut self, parent: Option<String>) -> Self {
+        self.fk_parent = parent;
+        self
+    }
+
+    /// The parent table of a single-column foreign key, when this field is one.
+    #[must_use]
+    pub fn fk_parent(&self) -> Option<&str> {
+        self.fk_parent.as_deref()
     }
 
     /// The column name.
@@ -205,11 +220,49 @@ pub fn apply_values(fields: &[FormField], values: &[FieldValue]) -> Vec<FormFiel
 /// The empty create form of one relation.
 #[must_use]
 pub fn create_form(graph: &SchemaGraph, table: &TableInfo) -> Vec<FormField> {
+    form_fields(graph, table, None)
+}
+
+/// One field per column, with the row's values when a record is shown.
+fn form_fields(graph: &SchemaGraph, table: &TableInfo, cells: Option<&[Cell]>) -> Vec<FormField> {
     table
         .columns()
         .iter()
-        .map(|column| FormField::from_column(column, graph, FieldValue::Missing))
+        .enumerate()
+        .map(|(index, column)| {
+            let value = match cells.and_then(|cells| cells.get(index)) {
+                Some(Cell::Null) => FieldValue::Null,
+                Some(other) => FieldValue::Value(other.to_string()),
+                None => FieldValue::Missing,
+            };
+            FormField::from_column(column, graph, value).with_fk_parent(fk_parent(
+                graph,
+                table,
+                column.name(),
+            ))
+        })
         .collect()
+}
+
+/// The FK parent table of one column, when it is the single column of a
+/// single-column FK whose parent columns are the parent's primary key.
+fn fk_parent(graph: &SchemaGraph, table: &TableInfo, column: &str) -> Option<String> {
+    table
+        .foreign_keys()
+        .iter()
+        .find(|foreign_key| {
+            foreign_key.columns().len() == 1
+                && foreign_key
+                    .columns()
+                    .first()
+                    .is_some_and(|name| name == column)
+                && foreign_key.parent_columns().len() == 1
+        })
+        .and_then(|foreign_key| {
+            let parent = graph.table(foreign_key.parent().name())?;
+            (parent.primary_key() == foreign_key.parent_columns())
+                .then(|| parent.id().name().to_owned())
+        })
 }
 
 /// The prefilled edit form of one record.
@@ -253,7 +306,11 @@ pub async fn edit_form(
                 Cell::Null => FieldValue::Null,
                 other => FieldValue::Value(other.to_string()),
             };
-            FormField::from_column(column, graph, value)
+            FormField::from_column(column, graph, value).with_fk_parent(fk_parent(
+                graph,
+                table,
+                column.name(),
+            ))
         })
         .collect())
 }

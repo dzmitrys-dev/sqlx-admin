@@ -285,6 +285,8 @@ pub(crate) enum ControlKind {
     Textarea,
     /// A select over enum variants.
     Select,
+    /// A text input with a foreign-key datalist.
+    ForeignKey,
 }
 
 /// One select option.
@@ -309,6 +311,10 @@ pub(crate) struct FormFieldView {
     pub(crate) input_type: &'static str,
     /// The enum variants for [`ControlKind::Select`].
     pub(crate) variants: Vec<FormVariant>,
+    /// The FK parent table, when the field is a foreign key.
+    pub(crate) fk_parent: Option<String>,
+    /// The FK lookup URL, when the field is a foreign key.
+    pub(crate) fk_endpoint: String,
     /// The current value as text.
     pub(crate) value: String,
     /// Whether the current value is NULL.
@@ -319,14 +325,17 @@ pub(crate) struct FormFieldView {
 
 impl FormFieldView {
     fn from_field(field: &FormField) -> Self {
-        let (kind, input_type) = match field.widget() {
-            Widget::Text => (ControlKind::Input, "text"),
-            Widget::Number => (ControlKind::Input, "number"),
-            Widget::Date => (ControlKind::Input, "date"),
-            Widget::DateTime => (ControlKind::Input, "datetime-local"),
-            Widget::Checkbox => (ControlKind::Checkbox, "checkbox"),
-            Widget::Textarea | Widget::Json => (ControlKind::Textarea, "text"),
-            Widget::Select => (ControlKind::Select, "text"),
+        let (kind, input_type) = match field.fk_parent() {
+            Some(_) => (ControlKind::ForeignKey, "text"),
+            None => match field.widget() {
+                Widget::Text => (ControlKind::Input, "text"),
+                Widget::Number => (ControlKind::Input, "number"),
+                Widget::Date => (ControlKind::Input, "date"),
+                Widget::DateTime => (ControlKind::Input, "datetime-local"),
+                Widget::Checkbox => (ControlKind::Checkbox, "checkbox"),
+                Widget::Textarea | Widget::Json => (ControlKind::Textarea, "text"),
+                Widget::Select => (ControlKind::Select, "text"),
+            },
         };
         let value = field.value_text().to_owned();
         let variants = field
@@ -344,6 +353,8 @@ impl FormFieldView {
             kind,
             input_type,
             variants,
+            fk_parent: field.fk_parent().map(str::to_owned),
+            fk_endpoint: String::new(),
             value,
             is_null: matches!(field.value(), FieldValue::Null),
             error: None,
@@ -399,6 +410,11 @@ pub(crate) fn form_page(
     request: FormRequest<'_>,
 ) -> Result<AdminResponse, AdminError> {
     let mut fields: Vec<FormFieldView> = fields.iter().map(FormFieldView::from_field).collect();
+    for field in &mut fields {
+        if let Some(parent) = &field.fk_parent {
+            field.fk_endpoint = format!("{}/api/fk-lookup/{parent}", config.base_path_value());
+        }
+    }
     for message in request.errors {
         if let Some(field) = fields.iter_mut().find(|field| field.name == message.column) {
             field.error = Some(message.message.clone());
@@ -718,6 +734,42 @@ mod tests {
         );
         assert!(server.contains("Schema refresh failed"));
         assert!(!server.contains("RowNotFound"));
+    }
+
+    #[test]
+    fn foreign_key_fields_render_a_datalist() {
+        let graph = crate::introspect::SchemaGraph::new();
+        let column = crate::introspect::ColumnInfo::new(
+            "team_id", "bigint", "int8", false, None, false, None,
+        );
+        let table = crate::introspect::TableInfo::new(
+            crate::introspect::TableId::new("public", "members"),
+            crate::introspect::RelationKind::Table,
+            vec![column.clone()],
+            vec!["id".to_owned()],
+            Vec::new(),
+            None,
+        );
+        let field =
+            crate::form::FormField::from_column(&column, &graph, crate::form::FieldValue::Missing)
+                .with_fk_parent(Some("teams".to_owned()));
+        let response = super::form_page(
+            &crate::config::AdminConfig::default(),
+            &graph,
+            &table,
+            &[field],
+            super::FormRequest {
+                heading: "New members",
+                action: "/members/new",
+                csrf_token: "",
+                errors: &[],
+            },
+        )
+        .expect("the form renders");
+        let html = body_text(response.body);
+        assert!(html.contains("x-data=\"fkLookup\""), "{html}");
+        assert!(html.contains("/api/fk-lookup/teams"), "{html}");
+        assert!(html.contains("<datalist"), "{html}");
     }
 
     #[test]
