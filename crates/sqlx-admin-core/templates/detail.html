@@ -5,6 +5,9 @@
   <h1>{{ table_name }} <span class="badge">{{ relation_kind }}</span></h1>
   <p class="subheading"><code>{{ primary_key }}</code></p>
 </header>
+{% if let Some(error) = error %}
+<p class="banner banner-error" role="alert">{{ error }}</p>
+{% endif %}
 <dl class="record">
   {% for field in fields %}
   <dt>{{ field.name }}</dt>

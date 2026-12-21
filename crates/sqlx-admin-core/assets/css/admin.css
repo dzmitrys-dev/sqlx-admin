@@ -566,6 +566,7 @@ input[type="checkbox"] {
 
 .filter-row {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: end;
@@ -587,6 +588,7 @@ input[type="checkbox"] {
 
 .chips {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   gap: 0.375rem;
   padding: 0;

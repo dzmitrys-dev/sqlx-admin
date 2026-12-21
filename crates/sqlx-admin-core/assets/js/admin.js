@@ -20,11 +20,7 @@ document.addEventListener("alpine:init", () => {
     markBusy(event) {
       const control = event.currentTarget;
       control.setAttribute("aria-busy", "true");
-      if ("disabled" in control) {
-        control.disabled = true;
-      } else {
-        control.setAttribute("aria-disabled", "true");
-      }
+      control.setAttribute("aria-disabled", "true");
     },
   }));
 
@@ -128,6 +124,11 @@ document.addEventListener("alpine:init", () => {
       this.filters.push({ ...this.draft });
       this.draft = { column: "", op: "eq", value: "" };
       this.syncUrl();
+    },
+    applyFilters(event) {
+      event.preventDefault();
+      this.syncUrl();
+      window.location.reload();
     },
     removeFilter(index) {
       this.filters.splice(index, 1);

@@ -260,6 +260,8 @@ pub(crate) struct DetailPage {
     pub(crate) base_path: String,
     /// The signed CSRF token for the meta tag.
     pub(crate) csrf_token: String,
+    /// A banner message (for example a failed delete).
+    pub(crate) error: Option<String>,
     /// Whether the panel accepts mutations (false under read-only).
     pub(crate) writable: bool,
     /// The edit form URL, when the record can be edited.
@@ -850,6 +852,7 @@ mod tests {
         super::DetailPage {
             base_path: String::new(),
             csrf_token: String::new(),
+            error: None,
             writable: true,
             edit_href: Some("/users/1/edit".to_owned()),
             delete_action: Some("/users/1/delete".to_owned()),

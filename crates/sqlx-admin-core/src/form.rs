@@ -335,7 +335,21 @@ pub fn parse_form(fields: &[FormField], body: &[u8]) -> Result<Vec<FieldValue>, 
     })?;
     Ok(fields
         .iter()
-        .map(|field| FieldValue::from_pairs(&field.name, &pairs))
+        .map(|field| {
+            let value = FieldValue::from_pairs(&field.name, &pairs);
+            // An empty control means "not submitted" for every type that is
+            // not text: the column default (create) or the current value
+            // (update) applies, and the NULL toggle stays the explicit way to
+            // clear it.
+            match value {
+                FieldValue::Value(text)
+                    if text.is_empty() && !crate::query::is_string_type(field.udt_name()) =>
+                {
+                    FieldValue::Missing
+                },
+                other => other,
+            }
+        })
         .collect())
 }
 
@@ -401,6 +415,18 @@ mod tests {
     fn a_checkbox_submits_on() {
         let values = parse_form(&fields(), b"f_active=on").expect("parses");
         assert_eq!(values.get(2), Some(&FieldValue::Value("on".to_owned())));
+    }
+
+    #[test]
+    fn an_empty_non_text_control_is_missing() {
+        let graph = SchemaGraph::new();
+        let fields = vec![
+            FormField::from_column(&column("id", "int8", false), &graph, FieldValue::Missing),
+            FormField::from_column(&column("name", "text", true), &graph, FieldValue::Missing),
+        ];
+        let values = parse_form(&fields, b"f_id=&f_name=").expect("parses");
+        assert_eq!(values.first(), Some(&FieldValue::Missing));
+        assert_eq!(values.get(1), Some(&FieldValue::Value(String::new())));
     }
 
     #[test]

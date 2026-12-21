@@ -302,13 +302,17 @@ impl AdminPanel {
                             },
                         }
                     }
+                    let error_note = query_param(query_string.as_deref(), "error");
                     return crate::query::detail::detail_page(
                         &self.config,
                         &graph,
                         pool,
                         info,
-                        pk,
-                        csrf.token(),
+                        crate::query::detail::DetailRequest {
+                            pk_segment: pk,
+                            csrf_token: csrf.token(),
+                            error: error_note.as_deref(),
+                        },
                     )
                     .await;
                 }
@@ -436,7 +440,26 @@ impl AdminPanel {
                         actor: request.actor.as_ref(),
                         masked: self.config.masked_columns_value(),
                     };
-                    crate::query::write::delete_record(pool, info, &key, &audit).await?;
+                    if let Err(error) =
+                        crate::query::write::delete_record(pool, info, &key, &audit).await
+                    {
+                        let AdminError::BadRequest { message } = error else {
+                            return Err(error);
+                        };
+                        let encoded = percent_encoding::utf8_percent_encode(
+                            &message,
+                            percent_encoding::NON_ALPHANUMERIC,
+                        );
+                        let location = format!(
+                            "{}/{}/{}?error={encoded}",
+                            self.config.base_path_value(),
+                            info.id().name(),
+                            pk
+                        );
+                        let mut response = AdminResponse::redirect(&location);
+                        response.status = StatusCode::SEE_OTHER;
+                        return Ok(response);
+                    }
                     let location =
                         format!("{}/{}", self.config.base_path_value(), info.id().name());
                     let mut response = AdminResponse::redirect(&location);

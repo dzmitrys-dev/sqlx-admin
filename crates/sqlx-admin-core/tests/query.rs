@@ -689,6 +689,88 @@ async fn masked_columns_reject_writes() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
+/// An empty control for a non-text column is omitted, so identity and
+/// default columns work from the browser form.
+#[tokio::test]
+async fn empty_controls_are_omitted() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE gadgets (
+             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+             name text NOT NULL,
+             qty integer
+         );",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/gadgets/new",
+            &cookie,
+            &[
+                ("_csrf", &token),
+                ("f_id", ""),
+                ("f_name", "g"),
+                ("f_qty", ""),
+            ],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    let qty: Option<i32> = sqlx::query_scalar("SELECT qty FROM gadgets")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(qty, None);
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Deleting a referenced row is a readable typed error, not an opaque 500.
+#[tokio::test]
+async fn deleting_a_referenced_record_is_a_typed_400() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE parents (id bigint PRIMARY KEY);
+         CREATE TABLE children (id bigint PRIMARY KEY, parent_id bigint REFERENCES parents (id));
+         INSERT INTO parents (id) VALUES (1);
+         INSERT INTO children (id, parent_id) VALUES (1, 1);",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/parents/1/delete",
+            &cookie,
+            &[("_csrf", &token)],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    let location = response
+        .headers
+        .get(LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .ok_or("no Location")?
+        .to_owned();
+    assert!(location.starts_with("/parents/1?error="), "{location}");
+    let (path, query) = location.split_once('?').unwrap_or((&location, ""));
+    let html = page_html(&panel, path, Some(query)).await?;
+    assert!(
+        html.contains("the record is still referenced by other rows"),
+        "{html}"
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// A masked value appears in no response body of any route.
 #[tokio::test]
 async fn masked_values_never_render() -> Result<(), Box<dyn std::error::Error>> {

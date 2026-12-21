@@ -299,7 +299,11 @@ pub async fn delete_record(
             path: format!("{}/{}", table.id().name(), key.encode()),
         });
     };
-    builder.build().execute(&mut *transaction).await?;
+    builder
+        .build()
+        .execute(&mut *transaction)
+        .await
+        .map_err(delete_error)?;
     record_audit(
         &mut transaction,
         AuditRecord {
@@ -380,6 +384,19 @@ fn bind_value(
         },
     }
     Ok(())
+}
+
+/// Maps a delete failure: a foreign-key violation is the user's to fix, so it
+/// becomes a readable 400 instead of an opaque database error.
+fn delete_error(error: sqlx::Error) -> AdminError {
+    if let sqlx::Error::Database(database) = &error
+        && database.code().as_deref() == Some("23503")
+    {
+        return AdminError::BadRequest {
+            message: "the record is still referenced by other rows".to_owned(),
+        };
+    }
+    AdminError::from(error)
 }
 
 /// Pushes `WHERE pk1 = $1 AND pk2 = $2 ...` in key order.

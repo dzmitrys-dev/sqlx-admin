@@ -56,7 +56,7 @@
       </template>
     </ul>
     <div class="toolbar-actions">
-      <button type="submit" class="button button--primary" @click="markBusy($event)">Apply filters</button>
+      <button type="submit" class="button button--primary" @click="applyFilters($event)">Apply filters</button>
       {% if has_filters %}
       <a class="button" href="{{ clear_href }}">Clear filters</a>
       {% endif %}

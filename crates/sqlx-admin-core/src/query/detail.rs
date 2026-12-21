@@ -11,6 +11,17 @@ use crate::{
     ui::templates::{DetailField, DetailPage, nav_items, render},
 };
 
+/// The request-derived inputs of one detail page.
+#[derive(Clone, Copy)]
+pub struct DetailRequest<'a> {
+    /// The PK path segment.
+    pub pk_segment: &'a str,
+    /// The signed CSRF token.
+    pub csrf_token: &'a str,
+    /// A banner message (for example a failed delete).
+    pub error: Option<&'a str>,
+}
+
 /// Renders one record of `table`, addressed by the PK path segment.
 ///
 /// The PK predicate and `LIMIT 1` are unconditional: a detail URL can never
@@ -27,9 +38,13 @@ pub async fn detail_page(
     graph: &SchemaGraph,
     pool: &PgPool,
     table: &TableInfo,
-    pk_segment: &str,
-    csrf_token: &str,
+    request: DetailRequest<'_>,
 ) -> Result<AdminResponse, AdminError> {
+    let DetailRequest {
+        pk_segment,
+        csrf_token,
+        error,
+    } = request;
     if table.primary_key().is_empty() {
         return Err(AdminError::BadRequest {
             message: "the relation has no primary key".to_owned(),
@@ -73,6 +88,7 @@ pub async fn detail_page(
     render(DetailPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
+        error: error.map(str::to_owned),
         writable: !config.read_only_value(),
         edit_href: (!config.read_only_value()).then(|| {
             format!(
