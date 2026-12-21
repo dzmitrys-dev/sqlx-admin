@@ -50,6 +50,7 @@ impl AdminPanel {
     /// panel is returned.
     pub async fn connect(config: AdminConfig, pool: PgPool) -> Result<Self, AdminError> {
         let graph = crate::introspect::catalog::introspect(&pool, &config).await?;
+        crate::query::audit::ensure_audit_table(&pool).await?;
         Ok(Self {
             config,
             pool: Some(pool),
@@ -259,8 +260,14 @@ impl AdminPanel {
                         let values = crate::form::parse_form(&fields, &request.body_bytes)?;
                         self.reject_masked(info, &fields, &values)?;
                         let key = crate::query::PrimaryKey::decode(pk)?;
-                        match crate::query::write::update_record(pool, info, &key, &fields, &values)
-                            .await
+                        let audit = crate::query::audit::AuditContext {
+                            actor: request.actor.as_ref(),
+                            masked: self.config.masked_columns_value(),
+                        };
+                        match crate::query::write::update_record(
+                            pool, info, &key, &fields, &values, &audit,
+                        )
+                        .await
                         {
                             Ok(()) => {
                                 let location =
@@ -327,29 +334,34 @@ impl AdminPanel {
                         let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                             message: "the panel is not connected to a database".to_owned(),
                         })?;
-                        let key =
-                            match crate::query::write::create_record(pool, info, &fields, &values)
-                                .await
-                            {
-                                Ok(key) => key,
-                                Err(crate::query::write::WriteError::Constraint(messages)) => {
-                                    return self.render_form_error(
-                                        &graph,
-                                        info,
-                                        &fields,
-                                        &values,
-                                        crate::ui::templates::FormRequest {
-                                            heading: &heading,
-                                            action: &action,
-                                            csrf_token: csrf.token(),
-                                            errors: &messages,
-                                        },
-                                    );
-                                },
-                                Err(crate::query::write::WriteError::Admin(error)) => {
-                                    return Err(error);
-                                },
-                            };
+                        let audit = crate::query::audit::AuditContext {
+                            actor: request.actor.as_ref(),
+                            masked: self.config.masked_columns_value(),
+                        };
+                        let key = match crate::query::write::create_record(
+                            pool, info, &fields, &values, &audit,
+                        )
+                        .await
+                        {
+                            Ok(key) => key,
+                            Err(crate::query::write::WriteError::Constraint(messages)) => {
+                                return self.render_form_error(
+                                    &graph,
+                                    info,
+                                    &fields,
+                                    &values,
+                                    crate::ui::templates::FormRequest {
+                                        heading: &heading,
+                                        action: &action,
+                                        csrf_token: csrf.token(),
+                                        errors: &messages,
+                                    },
+                                );
+                            },
+                            Err(crate::query::write::WriteError::Admin(error)) => {
+                                return Err(error);
+                            },
+                        };
                         let location = key.href(self.config.base_path_value(), info.id().name());
                         let mut response = AdminResponse::redirect(&location);
                         response.status = StatusCode::SEE_OTHER;
@@ -420,7 +432,11 @@ impl AdminPanel {
                         message: "the panel is not connected to a database".to_owned(),
                     })?;
                     let key = crate::query::PrimaryKey::decode(pk)?;
-                    crate::query::write::delete_record(pool, info, &key).await?;
+                    let audit = crate::query::audit::AuditContext {
+                        actor: request.actor.as_ref(),
+                        masked: self.config.masked_columns_value(),
+                    };
+                    crate::query::write::delete_record(pool, info, &key, &audit).await?;
                     let location =
                         format!("{}/{}", self.config.base_path_value(), info.id().name());
                     let mut response = AdminResponse::redirect(&location);

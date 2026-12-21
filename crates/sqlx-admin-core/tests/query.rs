@@ -16,7 +16,7 @@ mod support;
 use http::{HeaderMap, Method, StatusCode, header::LOCATION};
 use sqlx::PgPool;
 use sqlx_admin_core::{
-    AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody,
+    AdminActor, AdminConfig, AdminError, AdminPanel, AdminRequest, ResponseBody,
     introspect::{SchemaGraph, TableInfo},
     query::{Cell, ListParams, SelectQuery, decode_row},
 };
@@ -729,6 +729,167 @@ async fn masked_values_never_render() -> Result<(), Box<dyn std::error::Error>> 
             other => format!("{other:?}"),
         };
         assert!(!body.contains(SENTINEL), "the sentinel leaked from {raw}");
+    }
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Every successful mutation writes exactly one attributed audit row.
+#[tokio::test]
+async fn mutations_write_one_audit_row() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE items (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO items (id, name) VALUES (1, 'old');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let mut request = post_form("/items/1", &cookie, &[("_csrf", &token), ("f_name", "new")]);
+    request.actor = Some(AdminActor::new("ada"));
+    let response = panel.handle(request).await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+
+    let row: (Option<String>, String, String, Option<String>) = sqlx::query_as(
+        "SELECT actor_id, action, record_pk, after_json->>'name' FROM _admin_audit_logs",
+    )
+    .fetch_one(db.pool())
+    .await?;
+    assert_eq!(
+        row,
+        (
+            Some("ada".to_owned()),
+            "update".to_owned(),
+            "1".to_owned(),
+            Some("new".to_owned())
+        )
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// An update stores both images; a delete stores the removed row only.
+#[tokio::test]
+async fn update_and_delete_write_their_diffs() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE items (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO items (id, name) VALUES (1, 'old'), (2, 'gone');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    panel
+        .handle(post_form(
+            "/items/1",
+            &cookie,
+            &[("_csrf", &token), ("f_name", "new")],
+        ))
+        .await?;
+    panel
+        .handle(post_form("/items/2/delete", &cookie, &[("_csrf", &token)]))
+        .await?;
+
+    let updated: (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT before_json->>'name', after_json->>'name' FROM _admin_audit_logs WHERE action = 'update'",
+    )
+    .fetch_one(db.pool())
+    .await?;
+    assert_eq!(updated, (Some("old".to_owned()), Some("new".to_owned())));
+
+    let deleted: (String, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT action, before_json->>'name', after_json::text FROM _admin_audit_logs WHERE record_pk = '2'",
+    )
+    .fetch_one(db.pool())
+    .await?;
+    assert_eq!(
+        deleted,
+        ("delete".to_owned(), Some("gone".to_owned()), None)
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A rejected mutation leaves no audit row.
+#[tokio::test]
+async fn a_failed_mutation_writes_no_audit_row() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE dups (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO dups (id, name) VALUES (1, 'kept');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/dups/new",
+            &cookie,
+            &[("_csrf", &token), ("f_id", "1"), ("f_name", "dup")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::BAD_REQUEST);
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM _admin_audit_logs")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(count, 0);
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Masked values are redacted in the stored before/after JSON.
+#[tokio::test]
+async fn masked_values_are_redacted_in_the_audit_json() -> Result<(), Box<dyn std::error::Error>> {
+    const SENTINEL: &str = "SENTINEL_AUDIT_SECRET";
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(&format!(
+        "CREATE TABLE vault (id bigint PRIMARY KEY, name text NOT NULL, secret text NOT NULL);
+         INSERT INTO vault (id, name, secret) VALUES (1, 'visible', '{SENTINEL}');"
+    ))
+    .await?;
+    let config = AdminConfig::default()
+        .allowed_schemas(vec![db.schema().to_owned()])
+        .mask_columns(vec![("vault".to_owned(), "secret".to_owned())]);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    panel
+        .handle(post_form(
+            "/vault/1",
+            &cookie,
+            &[("_csrf", &token), ("f_name", "changed")],
+        ))
+        .await?;
+
+    let (before, after): (serde_json::Value, serde_json::Value) =
+        sqlx::query_as("SELECT before_json, after_json FROM _admin_audit_logs")
+            .fetch_one(db.pool())
+            .await?;
+    for image in [&before, &after] {
+        let text = image.to_string();
+        assert!(
+            !text.contains(SENTINEL),
+            "the audit JSON leaked the sentinel"
+        );
+        assert!(
+            text.contains("********"),
+            "the masked value is redacted: {text}"
+        );
     }
 
     db.teardown().await;

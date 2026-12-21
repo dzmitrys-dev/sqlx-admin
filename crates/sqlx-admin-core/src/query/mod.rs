@@ -1,5 +1,6 @@
 //! Typed list query parameters and the staged SQL builder.
 
+pub mod audit;
 pub mod bind;
 pub mod builder;
 pub mod decode;
