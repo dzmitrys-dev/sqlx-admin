@@ -83,7 +83,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [x] **CRUD-03**: Form state distinguishes missing, null and value (`Field<T>` tri-state).
 - [x] **CRUD-04**: PostgreSQL constraint errors map to field-level messages and preserve submitted
   values.
-- [ ] **CRUD-05**: FK lookup endpoint returns id + label, and the Alpine combobox is
+- [x] **CRUD-05**: FK lookup endpoint returns id + label, and the Alpine combobox is
   keyboard-navigable.
 - [ ] **CRUD-06**: Composite primary keys work across detail, edit, delete and FK lookup, with a
   property-tested tuple codec.
@@ -202,7 +202,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CRUD-02 | Phase 4 | Complete |
 | CRUD-03 | Phase 4 | Complete |
 | CRUD-04 | Phase 4 | Complete |
-| CRUD-05 | Phase 4 | Pending |
+| CRUD-05 | Phase 4 | Complete |
 | CRUD-06 | Phase 4 | Pending |
 | CRUD-07 | Phase 4 | Pending |
 | CRUD-08 | Phase 4 | Pending |
