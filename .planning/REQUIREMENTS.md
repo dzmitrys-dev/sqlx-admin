@@ -85,7 +85,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
   values.
 - [x] **CRUD-05**: FK lookup endpoint returns id + label, and the Alpine combobox is
   keyboard-navigable.
-- [ ] **CRUD-06**: Composite primary keys work across detail, edit, delete and FK lookup, with a
+- [x] **CRUD-06**: Composite primary keys work across detail, edit, delete and FK lookup, with a
   property-tested tuple codec.
 - [ ] **CRUD-07**: Delete requires an explicit confirmation modal.
 - [ ] **CRUD-08**: Writes to masked columns are rejected.
@@ -203,7 +203,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CRUD-03 | Phase 4 | Complete |
 | CRUD-04 | Phase 4 | Complete |
 | CRUD-05 | Phase 4 | Complete |
-| CRUD-06 | Phase 4 | Pending |
+| CRUD-06 | Phase 4 | Complete |
 | CRUD-07 | Phase 4 | Pending |
 | CRUD-08 | Phase 4 | Pending |
 | SEC-01 | Phase 4 | Complete |
