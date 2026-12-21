@@ -5,7 +5,7 @@
 //! `SameSite=Strict; HttpOnly` cookie, which a cross-site document cannot read
 //! or send.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use uuid::Uuid;
 
