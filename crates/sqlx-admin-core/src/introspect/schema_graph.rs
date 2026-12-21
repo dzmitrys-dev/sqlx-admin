@@ -24,8 +24,7 @@ use std::fmt;
 /// ```
 #[must_use]
 pub fn quote_ident(raw: &str) -> String {
-    // RED stub: returns the raw value so the quoting tests fail on assertions.
-    raw.to_owned()
+    format!("\"{}\"", raw.replace('"', "\"\""))
 }
 
 /// A schema-qualified relation name.
@@ -60,8 +59,7 @@ impl TableId {
     /// The quoted, dot-joined form SQL is allowed to see.
     #[must_use]
     pub fn quoted(&self) -> String {
-        // RED stub.
-        self.name.clone()
+        format!("{}.{}", quote_ident(&self.schema), quote_ident(&self.name))
     }
 }
 
@@ -155,8 +153,7 @@ impl ColumnInfo {
     /// The quoted column name.
     #[must_use]
     pub fn quoted_name(&self) -> String {
-        // RED stub.
-        self.name.clone()
+        quote_ident(&self.name)
     }
 }
 
@@ -294,9 +291,8 @@ impl TableInfo {
 
     /// Looks a column up by its exact catalog name.
     #[must_use]
-    pub fn column(&self, _name: &str) -> Option<&ColumnInfo> {
-        // RED stub: always the first column.
-        self.columns.first()
+    pub fn column(&self, name: &str) -> Option<&ColumnInfo> {
+        self.columns.iter().find(|column| column.name() == name)
     }
 
     /// The human-readable column used when this relation is referenced by a
@@ -307,8 +303,12 @@ impl TableInfo {
     /// views).
     #[must_use]
     pub fn display_column(&self) -> Option<&ColumnInfo> {
-        // RED stub.
-        self.columns.first()
+        const PREFERRED: [&str; 4] = ["name", "title", "email", "slug"];
+        PREFERRED
+            .iter()
+            .find_map(|preferred| self.column(preferred))
+            .or_else(|| self.primary_key.iter().find_map(|pk| self.column(pk)))
+            .or_else(|| self.columns.first())
     }
 }
 
@@ -334,16 +334,14 @@ impl SchemaGraph {
     /// When two schemas hold the same relation name, the first in `BTreeMap`
     /// order wins, deterministically.
     #[must_use]
-    pub fn table(&self, _name: &str) -> Option<&TableInfo> {
-        // RED stub: ignores the requested name.
-        self.tables.values().next()
+    pub fn table(&self, name: &str) -> Option<&TableInfo> {
+        self.tables.values().find(|table| table.id().name() == name)
     }
 
     /// The catalog-ordered variants of an enum type, by `udt_name`.
     #[must_use]
-    pub fn enum_variants(&self, _name: &str) -> Option<&[String]> {
-        // RED stub: ignores the requested name.
-        self.enums.values().next().map(Vec::as_slice)
+    pub fn enum_variants(&self, name: &str) -> Option<&[String]> {
+        self.enums.get(name).map(Vec::as_slice)
     }
 
     /// Every browsable relation, in deterministic order.
@@ -402,7 +400,13 @@ mod tests {
         assert_eq!(quoted, "\"users\"\"; DROP TABLE users; --\"");
         assert!(quoted.starts_with('"'));
         assert!(quoted.ends_with('"'));
-        assert!(!quoted.contains("\"\""));
+        // Unwrapping the outer quotes and undoing the doubling yields the
+        // original name: the hostile text never escaped its identifier role.
+        let round_trip = quoted
+            .strip_prefix('"')
+            .and_then(|inner| inner.strip_suffix('"'))
+            .map(|inner| inner.replace("\"\"", "\""));
+        assert_eq!(round_trip.as_deref(), Some(hostile));
     }
 
     #[test]
