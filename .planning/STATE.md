@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 3
 current_phase_name: Schema Introspection & Read-Only Browser
 status: executing
-stopped_at: Phase 3 UI-SPEC approved
-last_updated: "2026-12-21T07:20:27.449Z"
-last_activity: 2026-12-20
-last_activity_desc: Phase 2 complete, transitioned to Phase 3
-state_head: 08495d50a2d729d34968cf024fe52eefef6f0bba
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-12-21T07:32:25.507Z"
+last_activity: 2026-12-21
+last_activity_desc: Phase 3 execution started
+state_head: c61f0ebb263d08b665aa038e5e9088c6ced291b7
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 23
-  completed_plans: 10
+  completed_plans: 11
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-20)
 
 **Core value:** Mount a secure, schema-aware admin panel into an existing Rust app with one line of code - no ORM, no Node.js, no second service - and have it behave identically on Axum and Actix-web.
-**Current focus:** Phase 2 — Dual-Framework Walking Skeleton
+**Current focus:** Phase 3 — Schema Introspection & Read-Only Browser
 
 ## Current Position
 
-Phase: 3 (Schema Introspection & Read-Only Browser) — READY TO EXECUTE
-Plan: Not started
+Phase: 3 (Schema Introspection & Read-Only Browser) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-12-20 — Phase 2 complete, transitioned to Phase 3
+Last activity: 2026-12-21 — Phase 3 execution started
 
 Progress: [███░░░░░░░] 33%
 
@@ -67,6 +67,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 02 P05 | 4 min | 1 tasks | 7 files |
 | Phase 02 P03 | 6 min | 2 tasks | 6 files |
 | Phase 02 P04 | 2 min | 2 tasks | 7 files |
+| Phase 03 P01 | 7min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,8 @@ Recent decisions affecting current work:
 - [Phase 02]: Parity runners are duplicated per test file on purpose: adapters are dev-dependencies of test targets only, so they cannot live in the e2e lib
 - [Phase 02]: LOC/logic-free guards use include_str! on their own crate only, token-boundary manifest matching and lowercased source markers; both were mutation-checked
 - [Phase 02]: Docs sync: mount snippets copied from the shipped adapter sources; sqlx-admin-e2e documented as internal (unpublished); docs/llms.txt verified unchanged (no page added)
+- [Phase 03]: Async dispatch contract: AdminPanel::handle is async and awaited everywhere; unused_async allowed on the awaitless body until 03-04
+- [Phase 03]: Adapters re-mount via AdminPanel::with_base_path instead of rebuilding the panel from its config (preserves future pool/graph state)
 
 ### Pending Todos
 
@@ -121,6 +124,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T20:50:58.461Z
-Stopped at: Phase 3 UI-SPEC approved
-Resume file: .planning/phases/03-schema-introspection-read-only-browser/03-UI-SPEC.md
+Last session: 2026-12-21T07:32:25.421Z
+Stopped at: Completed 03-01-PLAN.md
+Resume file: None

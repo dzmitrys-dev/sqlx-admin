@@ -84,11 +84,11 @@ Plans:
   3. A user can open one record by primary key (composite keys included) and follow foreign-key links to the parent record's display column; enum and nullable columns render correctly.
   4. Large tables stay usable: approximate counts are shown and deep pages still work through the keyset fallback.
   5. The interface is responsive at 375/768/1024/1440 px with dark/light mode, keyboard-operable controls and 4.5:1 contrast; assets are served from the binary with correct MIME types; the design goes through ui-ux-pro-max and is recorded in `docs/frontend.md`.
-**Plans:** 13 plans
+**Plans:** 1/13 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 03-01-PLAN.md - Async dispatcher contract: one awaited dispatch path through core and both adapters
+- [x] 03-01-PLAN.md - Async dispatcher contract: one awaited dispatch path through core and both adapters
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03-02-PLAN.md - PostgreSQL dev infrastructure, Phase 3 dependencies and the DB test harness
@@ -175,7 +175,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
 | 2. Dual-Framework Walking Skeleton | 5/5 | Complete    | 2026-12-20 |
-| 3. Schema Introspection & Read-Only Browser | 0/0 | Not started | - |
+| 3. Schema Introspection & Read-Only Browser | 1/13 | In Progress | - |
 | 4. CRUD Write Paths | 0/0 | Not started | - |
 | 5. Security Guardrails & Audit | 0/0 | Not started | - |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 0/0 | Not started | - |
