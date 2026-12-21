@@ -92,6 +92,7 @@ cargo test --all-features
 cargo deny check
 cargo audit
 docker compose up -d   # ephemeral PostgreSQL for integration tests
+DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test --all-features
 cargo run --example axum-saas-demo
 cargo run --example actix-saas-demo
 ```

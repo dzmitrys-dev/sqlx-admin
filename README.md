@@ -60,7 +60,8 @@ the v0.1 API designed in [SPEC.md](SPEC.md); the crates are not published yet (s
 ## What you get
 
 - **Schema-aware UI, zero config** - tables, columns, primary keys, foreign keys and PostgreSQL
-  enums are discovered from the catalog at startup.
+  enums are discovered from the catalog at startup, and the read-only browser lists and opens
+  them with paging, sorting, search and filters.
 - **Two frameworks, one engine** - a framework-agnostic core with thin Axum and Actix-web adapters;
   no duplicated templates or SQL.
 - **Safe by default** - identifiers allowlisted against the schema graph, values bound with
@@ -137,9 +138,16 @@ cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 docker compose up -d
+DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test --all-features
 cargo run --example axum-saas-demo     # http://localhost:3000/admin
 cargo run --example actix-saas-demo    # http://localhost:3000/admin
 ```
+
+The DB-backed tests (introspection, list/detail pages, adapter parity) skip cleanly when
+`DATABASE_URL` is unset; `docker compose up -d` provides the ephemeral PostgreSQL on port 5433.
+
+The core engine depends on `sqlx`, `askama`, `rust-embed`, `mime_guess`, `serde_urlencoded`,
+`uuid`, `time` and `rust_decimal`.
 
 Run every linter (Rust, docs, YAML, TOML, CSS, JS, HTML, shell, SQL, links, secrets,
 spelling):

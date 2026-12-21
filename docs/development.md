@@ -81,6 +81,18 @@ cargo run --example actix-saas-demo       # http://localhost:3000/admin
 Integration tests that need a database use an ephemeral PostgreSQL instance. Never point them at a
 real developer or production database.
 
+The database-backed suites (introspection, list/detail pages, DB-backed adapter parity) skip
+cleanly without `DATABASE_URL`; with the compose service running:
+
+```shell
+DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test -p sqlx-admin-core
+DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test -p sqlx-admin-e2e
+```
+
+Askama templates and the embedded frontend assets live inside
+`crates/sqlx-admin-core` (`templates/`, `assets/`) so `cargo package` ships them with the crate - a
+documented deviation from the top-level `assets/` sketch in `SPEC.md`.
+
 ## Dual-framework verification
 
 A milestone is not complete until the **same** end-to-end HTTP suite passes against both the Axum

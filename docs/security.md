@@ -27,6 +27,32 @@ with a strict allowlist:
 
 Unknown identifiers are rejected with a client error, not passed through.
 
+The read-only browser (Phase 3) applies the same rule end to end:
+
+- **Graph-first resolution.** A table name from HTTP is only ever a key into
+  the `SchemaGraph`; a miss is a `404` before any SQL is built. Graph-owned
+  names are quoted by `quote_ident`, which wraps the value in double quotes and
+  doubles every internal quote - a name such as `a"; DROP TABLE users; --`
+  stays one inert identifier.
+- **Typed binds.** Every predicate value (search, filters, keyset cursors,
+  `LIMIT`/`OFFSET`) goes through `QueryBuilder::push_bind`, typed per
+  `udt_name` (integers, floats, `numeric`, `uuid`, dates, JSON, text). No
+  submitted value ever appears in the SQL text.
+- **LIKE wildcards.** Search and `contains` filters compare through `ILIKE` on
+  the `::text` form of the column, escape `%`, `_` and the backslash in the
+  bound pattern and add an explicit `ESCAPE '\'` clause, so `?q=100%` matches a
+  literal percent instead of every row.
+- **Decoding.** Enum, array, range and unknown columns are selected as
+  `"col"::text`, so a value never decodes as the wrong Rust type.
+- **Assets.** `/assets/{path}` is an exact lookup in the embedded map - the URL
+  is never a filesystem path - with a `mime_guess` content type and
+  `X-Content-Type-Options: nosniff`.
+- **XSS.** Askama auto-escapes every dynamic value; the panel templates never
+  apply `|safe` to a database value.
+- **Denial of service.** `per_page` is capped at 100, a count above the
+  planner-estimate threshold renders as approximate, and deep pages switch to
+  keyset navigation, which never runs an exact `COUNT(*)`.
+
 ### CSRF
 
 - State-changing requests require an `X-CSRF-Token` header.

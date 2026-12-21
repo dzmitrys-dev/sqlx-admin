@@ -59,11 +59,25 @@ Actix request ─> sqlx-admin-actix ──┘                          |
 bytes and an optional `AdminActor`. `AdminResponse` is the framework-neutral
 reply that each adapter converts into its native type.
 
+The dispatcher is async: `AdminPanel::handle` awaits database I/O, and every
+adapter awaits it.
+
+## Core module map (Phase 3)
+
+| Module | Role |
+| --- | --- |
+| `introspect/` | `SchemaGraph` + `quote_ident` (`schema_graph.rs`), the `pg_catalog` queries (`catalog.rs`), atomic refresh (`refresh.rs`). |
+| `query/` | Bounded list parameters (`params.rs`), the `SelectQuery` SQL builder (`builder.rs`), typed binds (`bind.rs`), row decoding (`decode.rs`), list/detail orchestration (`list.rs`, `detail.rs`), keyset pagination (`keyset.rs`), the primary-key URL codec (`primary_key.rs`). |
+| `ui/` | Askama view models (`templates.rs`) and the embedded asset map (`assets.rs`). |
+
+The read path is `request -> SchemaGraph -> QueryBuilder -> PgRow -> Askama -> AdminResponse`:
+no stage re-parses a request string as SQL or HTML.
+
 ## Schema introspection
 
-At startup (and on `/schema/refresh`) the engine queries `pg_catalog` and
-`information_schema` and stores an immutable `SchemaGraph` behind
-`Arc<RwLock<SchemaGraph>>`:
+At startup (and on `/schema/refresh`) the engine queries `pg_catalog` only -
+the information schema cannot see enum variants or partition flags - and
+stores an immutable `SchemaGraph` behind `Arc<RwLock<SchemaGraph>>`:
 
 - base tables and views in allowed schemas (`public` by default),
 - columns with type, nullability, default, primary-key flag and max length,
@@ -81,7 +95,8 @@ because table shapes are only known at runtime:
 
 - **List:** validated sort, text search and filters + `LIMIT`/`OFFSET`
   pagination. Large tables use `pg_class.reltuples` for an approximate count;
-  keyset pagination is the planned refinement.
+  pages deeper than 10 000 rows switch to keyset navigation with a NULL-safe
+  predicate (`sort ASC NULLS LAST, pk ASC`) and skip the exact `COUNT(*)`.
 - **Read:** one row by primary key (composite keys supported).
 - **Create / update / delete:** validated column set, bound values, a
   transaction, constraint-error mapping (unique, foreign-key, not-null) into
