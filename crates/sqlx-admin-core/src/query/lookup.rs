@@ -4,6 +4,7 @@ use http::StatusCode;
 use sqlx::PgPool;
 
 use crate::{
+    config::AdminConfig,
     error::AdminError,
     introspect::SchemaGraph,
     query::{ListParams, SelectQuery, decode_row, primary_key::row_primary_key},
@@ -26,6 +27,7 @@ const LOOKUP_LIMIT: u32 = 20;
 /// [`AdminError::Database`] when the query fails.
 pub async fn lookup(
     pool: &PgPool,
+    config: &AdminConfig,
     graph: &SchemaGraph,
     table_name: &str,
     term: Option<&str>,
@@ -52,7 +54,8 @@ pub async fn lookup(
 
     let mut items = Vec::with_capacity(rows.len());
     for row in &rows {
-        let cells = decode_row(row)?;
+        let mut cells = decode_row(row)?;
+        crate::mask::mask_cells(table, &mut cells, config.masked_columns_value());
         let label = table
             .columns()
             .iter()

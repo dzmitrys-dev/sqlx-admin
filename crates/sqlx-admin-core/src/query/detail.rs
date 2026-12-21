@@ -36,11 +36,12 @@ pub async fn detail_page(
         });
     }
     let key = PrimaryKey::decode(pk_segment)?;
-    let Some(cells) = fetch_record(pool, table, &key).await? else {
+    let Some(mut cells) = fetch_record(pool, table, &key).await? else {
         return Err(AdminError::NotFound {
             path: format!("{}/{}", table.id().name(), pk_segment),
         });
     };
+    crate::mask::mask_cells(table, &mut cells, config.masked_columns_value());
 
     let mut fields: Vec<DetailField> = table
         .columns()
@@ -182,7 +183,15 @@ async fn resolve_foreign_key(
     let Some(parent) = graph.table(foreign_key.parent().name()) else {
         return Ok(());
     };
-    match resolve_parent(pool, parent, foreign_key, &values).await? {
+    match resolve_parent(
+        pool,
+        parent,
+        foreign_key,
+        &values,
+        config.masked_columns_value(),
+    )
+    .await?
+    {
         Some((display, parent_key)) => {
             if let Some(field) = fields.get_mut(field_index) {
                 field.text = display;
@@ -205,6 +214,7 @@ async fn resolve_parent(
     parent: &TableInfo,
     foreign_key: &ForeignKey,
     values: &[String],
+    masked: &[(String, String)],
 ) -> Result<Option<(String, PrimaryKey)>, AdminError> {
     let mut query = SelectQuery::new(parent);
     query.push_keyword(" WHERE ");
@@ -224,7 +234,8 @@ async fn resolve_parent(
     let Some(row) = rows.first() else {
         return Ok(None);
     };
-    let cells = decode_row(row)?;
+    let mut cells = decode_row(row)?;
+    crate::mask::mask_cells(parent, &mut cells, masked);
 
     let display = parent
         .display_column()

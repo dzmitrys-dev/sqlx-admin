@@ -6,6 +6,7 @@
 use sqlx::PgPool;
 
 use crate::{
+    config::AdminConfig,
     error::AdminError,
     introspect::{ColumnInfo, SchemaGraph, TableInfo},
     query::{Cell, PrimaryKey, detail::fetch_record},
@@ -273,6 +274,7 @@ fn fk_parent(graph: &SchemaGraph, table: &TableInfo, column: &str) -> Option<Str
 /// arity, and [`AdminError::NotFound`] when the record does not exist.
 pub async fn edit_form(
     pool: &PgPool,
+    config: &AdminConfig,
     graph: &SchemaGraph,
     table: &TableInfo,
     pk_segment: &str,
@@ -292,11 +294,12 @@ pub async fn edit_form(
             ),
         });
     }
-    let Some(cells) = fetch_record(pool, table, &key).await? else {
+    let Some(mut cells) = fetch_record(pool, table, &key).await? else {
         return Err(AdminError::NotFound {
             path: format!("{}/{pk_segment}", table.id().name()),
         });
     };
+    crate::mask::mask_cells(table, &mut cells, config.masked_columns_value());
     Ok(table
         .columns()
         .iter()

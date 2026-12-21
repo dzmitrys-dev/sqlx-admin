@@ -689,6 +689,52 @@ async fn masked_columns_reject_writes() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
+/// A masked value appears in no response body of any route.
+#[tokio::test]
+async fn masked_values_never_render() -> Result<(), Box<dyn std::error::Error>> {
+    const SENTINEL: &str = "SENTINEL_SECRET_VALUE";
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(&format!(
+        "CREATE TABLE vault (
+             id bigint PRIMARY KEY,
+             name text NOT NULL,
+             secret text NOT NULL
+         );
+         INSERT INTO vault (id, name, secret) VALUES (1, 'visible-name', '{SENTINEL}');"
+    ))
+    .await?;
+    let config = AdminConfig::default()
+        .allowed_schemas(vec![db.schema().to_owned()])
+        .mask_columns(vec![("vault".to_owned(), "secret".to_owned())]);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+
+    for raw in [
+        "/vault",
+        "/vault/1",
+        "/vault/1/edit",
+        "/api/fk-lookup/vault",
+        "/vault?q=SENTINEL",
+        "/vault?filter[secret]=SENTINEL",
+        "/vault?sort=secret",
+        "/",
+    ] {
+        let (path, query) = raw.split_once('?').unwrap_or((raw, ""));
+        let request = request_with_query(path, (!query.is_empty()).then_some(query));
+        let response = panel.handle(request).await?;
+        let body = match response.body {
+            ResponseBody::Html(html) => html,
+            ResponseBody::Json(value) => value.to_string(),
+            other => format!("{other:?}"),
+        };
+        assert!(!body.contains(SENTINEL), "the sentinel leaked from {raw}");
+    }
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// A composite key round-trips through the URL and opens the right record:
 /// the WHERE binds one value per key column in ordinal order.
 #[tokio::test]

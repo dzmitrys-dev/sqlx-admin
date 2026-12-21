@@ -17,6 +17,7 @@ pub mod csrf;
 pub mod error;
 pub mod form;
 pub mod introspect;
+pub mod mask;
 pub mod panel;
 pub mod query;
 pub mod request;

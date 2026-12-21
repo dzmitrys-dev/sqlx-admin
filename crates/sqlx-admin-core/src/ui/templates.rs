@@ -313,6 +313,8 @@ pub(crate) struct FormFieldView {
     pub(crate) data_type: String,
     /// Whether the column accepts NULL (renders the NULL toggle).
     pub(crate) is_nullable: bool,
+    /// Whether the column is masked (renders a disabled control).
+    pub(crate) is_masked: bool,
     /// The control to render.
     pub(crate) kind: ControlKind,
     /// The input type for [`ControlKind::Input`].
@@ -358,6 +360,7 @@ impl FormFieldView {
             name: field.name().to_owned(),
             data_type: field.data_type().to_owned(),
             is_nullable: field.is_nullable(),
+            is_masked: false,
             kind,
             input_type,
             variants,
@@ -418,7 +421,14 @@ pub(crate) fn form_page(
     request: FormRequest<'_>,
 ) -> Result<AdminResponse, AdminError> {
     let mut fields: Vec<FormFieldView> = fields.iter().map(FormFieldView::from_field).collect();
+    let masked = config.masked_columns_value();
     for field in &mut fields {
+        field.is_masked = masked.iter().any(|(table_name, column_name)| {
+            table_name == table.id().name() && column_name == &field.name
+        });
+        if field.is_masked {
+            crate::mask::MASK.clone_into(&mut field.value);
+        }
         if let Some(parent) = &field.fk_parent {
             field.fk_endpoint = format!("{}/api/fk-lookup/{parent}", config.base_path_value());
         }

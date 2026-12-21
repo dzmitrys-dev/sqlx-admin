@@ -188,8 +188,14 @@ impl AdminPanel {
                         message: "the panel is not connected to a database".to_owned(),
                     })?;
                     let term = query_param(query_string.as_deref(), "q");
-                    return crate::query::lookup::lookup(pool, &graph, table, term.as_deref())
-                        .await;
+                    return crate::query::lookup::lookup(
+                        pool,
+                        &self.config,
+                        &graph,
+                        table,
+                        term.as_deref(),
+                    )
+                    .await;
                 }
                 if let Route::List { table } = &route {
                     let graph = self.schema_snapshot()?;
@@ -376,7 +382,8 @@ impl AdminPanel {
                     let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                         message: "the panel is not connected to a database".to_owned(),
                     })?;
-                    let fields = crate::form::edit_form(pool, &graph, info, pk).await?;
+                    let fields =
+                        crate::form::edit_form(pool, &self.config, &graph, info, pk).await?;
                     let action = format!(
                         "{}/{}/{}",
                         self.config.base_path_value(),

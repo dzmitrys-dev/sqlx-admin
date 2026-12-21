@@ -98,10 +98,9 @@ pub async fn list_page(
 
     let mut decoded = Vec::with_capacity(rows.len());
     for row in &rows {
-        let mut cells = decode_row(row)?
-            .into_iter()
-            .map(CellView::from)
-            .collect::<Vec<_>>();
+        let mut values = decode_row(row)?;
+        crate::mask::mask_cells(table, &mut values, config.masked_columns_value());
+        let mut cells = values.into_iter().map(CellView::from).collect::<Vec<_>>();
         attach_pk_link(config, table, &mut cells);
         decoded.push(cells);
     }
