@@ -55,8 +55,8 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 
 - [x] **QUERY-01**: List view paginates with a hard server-side cap on `per_page`.
 - [x] **QUERY-02**: Sorting is allowlisted against the schema graph; direction is an enum.
-- [ ] **QUERY-03**: Free-text search runs over configured or string columns with bound `ILIKE`.
-- [ ] **QUERY-04**: Column filters support the v0.1 operators (eq, contains, gt/lt, is null) with
+- [x] **QUERY-03**: Free-text search runs over configured or string columns with bound `ILIKE`.
+- [x] **QUERY-04**: Column filters support the v0.1 operators (eq, contains, gt/lt, is null) with
   allowlisted columns and operators.
 - [x] **QUERY-05**: Detail view reads one record by primary key, including composite keys.
 - [x] **QUERY-06**: Large tables use approximate counts (`pg_class.reltuples`) and a keyset
@@ -188,8 +188,8 @@ Which phases cover which requirements. Populated during roadmap creation.
 | SCHEMA-05 | Phase 3 | Complete |
 | QUERY-01 | Phase 3 | Complete |
 | QUERY-02 | Phase 3 | Complete |
-| QUERY-03 | Phase 3 | Pending |
-| QUERY-04 | Phase 3 | Pending |
+| QUERY-03 | Phase 3 | Complete |
+| QUERY-04 | Phase 3 | Complete |
 | QUERY-05 | Phase 3 | Complete |
 | QUERY-06 | Phase 3 | Complete |
 | QUERY-07 | Phase 3 | Complete |
