@@ -21,7 +21,7 @@ created: "2026-12-20"
 | **Framework** | Rust built-in harness (`cargo test`, libtest) + doctests; DB tests via `#[tokio::test]` |
 | **Config file** | none for Rust; `docker-compose.yml` (created this phase) provides PostgreSQL 17 |
 | **Quick run command** | `cargo test -p sqlx-admin-core` (no DB: unit tests) |
-| **Full suite command** | `DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres cargo test --workspace --all-features` |
+| **Full suite command** | `DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test --workspace --all-features` |
 | **Estimated runtime** | ~180 s with a warm PostgreSQL container |
 
 ---

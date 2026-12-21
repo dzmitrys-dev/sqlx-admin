@@ -937,13 +937,13 @@ All five questions are resolved (auto mode; resolutions recorded inline):
 | `psql` client | ручная проверка SQL | ✗ | — | `docker exec -i <container> psql` |
 | `sqlx-cli` | миграции/offline data | ✗ | — | не нужен: запросы runtime, без `query!` |
 | Node.js + npm | ui-ux-pro-max, линтеры | ✓ | node 24 / npm 11 | — |
-| `ui-ux-pro-max` skill | UI-05, D-16 | ✗ (не установлен) | — | `npx -y ui-ux-pro-max-cli init` (пакет 2.15.0 доступен) |
+| `ui-ux-pro-max` skill | UI-05, D-16 | ✓ (установлен в этой сессии: `.claude/skills/ui-ux-pro-max`, v2.15.0) | — | — |
 | `cargo-deny` / `cargo-audit` | локальная проверка | только `/tmp/opencode/bin` | 0.22.3 / 0.23.0 | CI ставит их через `taiki-e/install-action` |
 | Браузер | ручная a11y/responsive проверка | ✓ | Chrome/Firefox | нет автоматизации (Playwright не установлен) |
 | graphify graph | контекст кодовой базы | ✗ | — | нет графа в `.planning/graphs/` - пропущено |
 
 **Missing dependencies with no fallback:**
-- `ui-ux-pro-max` skill: обязателен по D-16/UI-05; устанавливается через npx (сеть доступна). План обязан включить установку и checkpoint.
+- нет (ui-ux-pro-max установлен в этой сессии; см. строку Environment).
 
 **Missing dependencies with fallback:**
 - 1.94 toolchain (CI), psql (docker exec), sqlx-cli (не нужен), cargo-deny/audit (CI), browser automation (ручной чек-лист).
