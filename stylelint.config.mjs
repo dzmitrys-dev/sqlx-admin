@@ -12,6 +12,9 @@ export default {
     "custom-property-pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
     "selector-class-pattern": "^[a-z][a-z0-9-]*(__[a-z0-9-]+)?(--[a-z0-9-]+)?$",
     "max-nesting-depth": 2,
+    // The UI-SPEC documents every breakpoint as a min/max-width px value, so
+    // the stylesheet uses prefix notation consistently (both forms are valid).
+    "media-feature-range-notation": "prefix",
     "declaration-property-value-no-unknown": true,
     "media-feature-name-value-no-unknown": true,
     "no-unknown-custom-properties": true,

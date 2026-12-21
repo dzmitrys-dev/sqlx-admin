@@ -3,6 +3,31 @@
 document.addEventListener("alpine:init", () => {
   const { Alpine } = window;
 
+  Alpine.data("appShell", () => ({
+    sidebarOpen: false,
+    get expandedValue() {
+      return this.sidebarOpen ? "true" : "false";
+    },
+    sidebarClass() {
+      return this.sidebarOpen ? "sidebar sidebar--open" : "sidebar";
+    },
+    toggleSidebar() {
+      this.sidebarOpen = !this.sidebarOpen;
+    },
+    closeSidebar() {
+      this.sidebarOpen = false;
+    },
+    markBusy(event) {
+      const control = event.currentTarget;
+      control.setAttribute("aria-busy", "true");
+      if ("disabled" in control) {
+        control.disabled = true;
+      } else {
+        control.setAttribute("aria-disabled", "true");
+      }
+    },
+  }));
+
   Alpine.data("themeToggle", () => ({
     toggle() {
       const root = document.documentElement;
