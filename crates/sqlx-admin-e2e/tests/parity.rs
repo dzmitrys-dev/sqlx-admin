@@ -4,10 +4,15 @@
 //! oracle; this file runs the SAME request through both adapters in one test,
 //! so a shared-but-wrong normalization in the two per-adapter files cannot
 //! hide a divergence between the frameworks.
+//!
+//! The DB-backed test is the regression net for an adapter that drops the
+//! panel's pool or schema graph: it would answer 500 while core answers 200.
 
 // axum/tower use http 1.x while actix-web/actix-http still use http 0.2; both
 // majors are inside this test's graph and are a documented skip in deny.toml.
 #![allow(clippy::multiple_crate_versions)]
+
+mod support;
 
 use std::error::Error;
 
@@ -32,7 +37,10 @@ use axum::{
 use sqlx_admin_actix::AdminPanelActixExt;
 use sqlx_admin_axum::AdminPanelAxumExt;
 use sqlx_admin_core::{AdminConfig, AdminPanel};
-use sqlx_admin_e2e::{Observed, cases, core_response, mount_prefixes};
+use sqlx_admin_e2e::{
+    Case, Observed, cases, core_response, core_response_db, db_cases, mount_prefixes,
+};
+use support::TestDb;
 use tower::ServiceExt;
 
 /// A panel with the default configuration; each adapter rewrites its base path.
@@ -56,15 +64,19 @@ fn actix_header(headers: &ActixHeaderMap, name: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Runs the whole table through the Axum router mounted at `base`.
+/// Runs `cases` through the Axum router mounted at `base`.
 ///
 /// The runner is duplicated from `tests/axum.rs` on purpose: framework
 /// runners cannot live in the shared lib because the adapters are
 /// dev-dependencies of test targets only.
-async fn axum_observations(base: &str) -> Result<Vec<Observed>, Box<dyn Error>> {
-    let router = panel().into_axum_router(base);
+async fn axum_observations(
+    panel: &AdminPanel,
+    base: &str,
+    cases: &[Case],
+) -> Result<Vec<Observed>, Box<dyn Error>> {
+    let router = panel.clone().into_axum_router(base);
     let mut observed = Vec::new();
-    for case in cases() {
+    for case in cases {
         let request = Request::builder()
             .method(case.method.clone())
             .uri(format!("{base}{}", case.path))
@@ -84,13 +96,17 @@ async fn axum_observations(base: &str) -> Result<Vec<Observed>, Box<dyn Error>> 
     Ok(observed)
 }
 
-/// Runs the whole table through the Actix service mounted at `base`.
+/// Runs `cases` through the Actix service mounted at `base`.
 ///
 /// Duplicated on purpose, mirroring [`axum_observations`].
-async fn actix_observations(base: &str) -> Result<Vec<Observed>, Box<dyn Error>> {
-    let app = test::init_service(App::new().service(panel().into_actix_scope(base))).await;
+async fn actix_observations(
+    panel: &AdminPanel,
+    base: &str,
+    cases: &[Case],
+) -> Result<Vec<Observed>, Box<dyn Error>> {
+    let app = test::init_service(App::new().service(panel.clone().into_actix_scope(base))).await;
     let mut observed = Vec::new();
-    for case in cases() {
+    for case in cases {
         let method = ActixMethod::from_bytes(case.method.as_str().as_bytes())
             .map_err(|error| error.to_string())?;
         let request = TestRequest::default()
@@ -119,9 +135,11 @@ async fn parity_axum_actix_and_core_agree_on_every_case_and_prefix() -> Result<(
     for prefix in mount_prefixes() {
         let config = AdminConfig::new().base_path(prefix);
         let base = config.base_path_value();
-        let actix = actix_observations(base).await?;
-        let axum = axum_observations(base).await?;
-        for (case, (axum, actix)) in cases().iter().zip(axum.into_iter().zip(actix)) {
+        let cases = cases();
+        let panel = panel();
+        let actix = actix_observations(&panel, base, &cases).await?;
+        let axum = axum_observations(&panel, base, &cases).await?;
+        for (case, (axum, actix)) in cases.iter().zip(axum.into_iter().zip(actix)) {
             let expected = core_response(base, case).await;
             assert_eq!(
                 axum, expected,
@@ -140,5 +158,44 @@ async fn parity_axum_actix_and_core_agree_on_every_case_and_prefix() -> Result<(
             );
         }
     }
+    Ok(())
+}
+
+/// The same equality over the DB-backed table: real rows through one connected
+/// panel mounted in both frameworks.
+#[tokio::test]
+async fn parity_on_every_db_case_and_prefix() -> Result<(), Box<dyn Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    for prefix in mount_prefixes() {
+        let config = AdminConfig::new()
+            .base_path(prefix)
+            .allowed_schemas(vec![db.schema().to_owned()]);
+        let base = config.base_path_value().to_owned();
+        let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+        let cases = db_cases();
+        let actix = actix_observations(&panel, &base, &cases).await?;
+        let axum = axum_observations(&panel, &base, &cases).await?;
+        for (case, (axum, actix)) in cases.iter().zip(axum.into_iter().zip(actix)) {
+            let expected = core_response_db(db.pool(), db.schema(), &base, case).await?;
+            assert_eq!(
+                axum, expected,
+                "axum != core for {} {base}{}",
+                case.method, case.path
+            );
+            assert_eq!(
+                actix, expected,
+                "actix != core for {} {base}{}",
+                case.method, case.path
+            );
+            assert_eq!(
+                axum, actix,
+                "axum != actix for {} {base}{}",
+                case.method, case.path
+            );
+        }
+    }
+    db.teardown().await;
     Ok(())
 }

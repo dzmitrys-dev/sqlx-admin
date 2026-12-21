@@ -4,6 +4,8 @@
 // majors are inside this test's graph and are a documented skip in deny.toml.
 #![allow(clippy::multiple_crate_versions)]
 
+mod support;
+
 use std::error::Error;
 
 use axum::{
@@ -16,7 +18,8 @@ use axum::{
 };
 use sqlx_admin_axum::AdminPanelAxumExt;
 use sqlx_admin_core::{AdminConfig, AdminPanel};
-use sqlx_admin_e2e::{Case, Observed, cases, mount_prefixes};
+use sqlx_admin_e2e::{Case, Observed, cases, core_response_db, db_cases, mount_prefixes};
+use support::TestDb;
 use tower::ServiceExt;
 
 /// A panel with the default configuration; the adapter rewrites its base path.
@@ -64,5 +67,31 @@ async fn axum_matches_core_for_every_case_and_prefix() -> Result<(), Box<dyn Err
             observed.assert_matches_core(base, &case).await?;
         }
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn axum_matches_core_for_every_db_case_and_prefix() -> Result<(), Box<dyn Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    for prefix in mount_prefixes() {
+        let config = AdminConfig::new()
+            .base_path(prefix)
+            .allowed_schemas(vec![db.schema().to_owned()]);
+        let base = config.base_path_value().to_owned();
+        let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+        let router = panel.into_axum_router(&base);
+        for case in db_cases() {
+            let observed = send(&router, &case, &base).await?;
+            let expected = core_response_db(db.pool(), db.schema(), &base, &case).await?;
+            assert_eq!(
+                observed, expected,
+                "axum != core for {} {base}{}",
+                case.method, case.path
+            );
+        }
+    }
+    db.teardown().await;
     Ok(())
 }

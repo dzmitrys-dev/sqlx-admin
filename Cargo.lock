@@ -1714,6 +1714,7 @@ dependencies = [
  "actix-web",
  "axum",
  "http 1.6.0",
+ "sqlx",
  "sqlx-admin-actix",
  "sqlx-admin-axum",
  "sqlx-admin-core",

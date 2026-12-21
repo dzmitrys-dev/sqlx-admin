@@ -16,7 +16,8 @@ use http::{
     HeaderMap, Method,
     header::{ALLOW, CONTENT_TYPE, LOCATION},
 };
-use sqlx_admin_core::{AdminConfig, AdminPanel, AdminRequest, AdminResponse};
+use sqlx::PgPool;
+use sqlx_admin_core::{AdminConfig, AdminError, AdminPanel, AdminRequest, AdminResponse};
 
 /// One request in the shared table, expressed relative to the mount point.
 #[derive(Debug, Clone)]
@@ -164,6 +165,24 @@ impl Observed {
     }
 }
 
+/// The DB-backed request table: real rows through a connected panel.
+///
+/// The fixture schema (see `tests/support`) has a table with an enum and an
+/// FK, a composite-key table and a hostile-named table, so the cases exercise
+/// the list, the detail by simple and composite key, an asset and a refresh.
+#[must_use]
+pub fn db_cases() -> Vec<Case> {
+    vec![
+        get("/users"),
+        get("/users?page=1&per_page=2&sort=name&dir=desc"),
+        get("/users?q=ada&filter[feeling][contains]=hap"),
+        get("/users/1"),
+        get("/orders/1~2"),
+        get("/assets/css/admin.css"),
+        get("/schema/refresh"),
+    ]
+}
+
 /// The oracle: dispatches `case` through [`AdminPanel::handle`] directly.
 ///
 /// The request is built exactly like an adapter builds it - the path relative
@@ -174,6 +193,33 @@ impl Observed {
 #[must_use]
 pub async fn core_response(base: &str, case: &Case) -> Observed {
     let panel = AdminPanel::new(AdminConfig::new().base_path(base));
+    response_for(&panel, case).await
+}
+
+/// The DB-backed oracle: a panel connected to `pool` (scoped to `schema`) at
+/// `base`, dispatched like [`core_response`].
+///
+/// # Errors
+///
+/// Returns the introspection error when the fixture schema cannot be read.
+pub async fn core_response_db(
+    pool: &PgPool,
+    schema: &str,
+    base: &str,
+    case: &Case,
+) -> Result<Observed, AdminError> {
+    let panel = AdminPanel::connect(
+        AdminConfig::new()
+            .base_path(base)
+            .allowed_schemas(vec![schema.to_owned()]),
+        pool.clone(),
+    )
+    .await?;
+    Ok(response_for(&panel, case).await)
+}
+
+/// Dispatches one case through `panel` and normalizes the response.
+async fn response_for(panel: &AdminPanel, case: &Case) -> Observed {
     let (path, query_string) = case
         .path
         .split_once('?')
