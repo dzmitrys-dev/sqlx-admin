@@ -77,10 +77,10 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 
 ### CRUD & Forms (CRUD)
 
-- [ ] **CRUD-01**: Dynamic form widgets cover the v0.1 type set (uuid, ints, floats, numeric, bool,
+- [x] **CRUD-01**: Dynamic form widgets cover the v0.1 type set (uuid, ints, floats, numeric, bool,
   text, dates/timestamps, JSON/JSONB, enums, nullable variants).
 - [ ] **CRUD-02**: Create, update and delete run in one transaction with `RETURNING`.
-- [ ] **CRUD-03**: Form state distinguishes missing, null and value (`Field<T>` tri-state).
+- [x] **CRUD-03**: Form state distinguishes missing, null and value (`Field<T>` tri-state).
 - [ ] **CRUD-04**: PostgreSQL constraint errors map to field-level messages and preserve submitted
   values.
 - [ ] **CRUD-05**: FK lookup endpoint returns id + label, and the Alpine combobox is
@@ -198,9 +198,9 @@ Which phases cover which requirements. Populated during roadmap creation.
 | UI-03 | Phase 3 | Complete |
 | UI-04 | Phase 3 | Complete |
 | UI-05 | Phase 3 | Complete |
-| CRUD-01 | Phase 4 | Pending |
+| CRUD-01 | Phase 4 | Complete |
 | CRUD-02 | Phase 4 | Pending |
-| CRUD-03 | Phase 4 | Pending |
+| CRUD-03 | Phase 4 | Complete |
 | CRUD-04 | Phase 4 | Pending |
 | CRUD-05 | Phase 4 | Pending |
 | CRUD-06 | Phase 4 | Pending |
