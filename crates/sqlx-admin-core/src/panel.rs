@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use http::Method;
+use http::{Method, StatusCode};
 use sqlx::PgPool;
 
 use crate::{
@@ -83,6 +83,18 @@ impl AdminPanel {
         Ok(guard.clone())
     }
 
+    /// Rebuilds the schema graph from the live catalog and swaps it atomically.
+    ///
+    /// Returns the number of browsable relations after the swap. A panel
+    /// without a database pool is a typed error, and a failed rebuild keeps the
+    /// previous graph active.
+    pub async fn refresh_schema(&self) -> Result<usize, AdminError> {
+        let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+            message: "the panel is not connected to a database".to_owned(),
+        })?;
+        crate::introspect::refresh::refresh_schema(pool, &self.config, &self.schema).await
+    }
+
     /// Returns the panel re-mounted at `base_path`, preserving every other
     /// field.
     ///
@@ -108,10 +120,6 @@ impl AdminPanel {
     /// `HEAD` is treated as `GET` for the allow-list decision: an HTTP `HEAD`
     /// is a `GET` without a body, so a route that answers `GET` must not
     /// answer `405` to it (the adapter drops the body).
-    // The async signature is the public contract every adapter awaits, but the
-    // body has no await yet: DB-backed handlers land later in this phase
-    // (03-04 wires the pool in), at which point this allow is removed.
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn handle(&self, request: AdminRequest) -> Result<AdminResponse, AdminError> {
         let AdminRequest {
             method,
@@ -159,6 +167,13 @@ impl AdminPanel {
                     if !known {
                         return Err(AdminError::NotFound { path });
                     }
+                }
+                if matches!(route, Route::SchemaRefresh) {
+                    let tables = self.refresh_schema().await?;
+                    let location = format!("{}/?refreshed={tables}", self.config.base_path_value());
+                    let mut response = AdminResponse::redirect(&location);
+                    response.status = StatusCode::SEE_OTHER;
+                    return Ok(response);
                 }
                 Err(AdminError::NotImplemented { route })
             },
@@ -243,7 +258,6 @@ mod tests {
                 },
             ),
             ("/audit-logs", Route::AuditLogs),
-            ("/schema/refresh", Route::SchemaRefresh),
         ];
         for (path, expected) in cases {
             let result = panel().handle(request(Method::GET, path)).await;
@@ -326,16 +340,17 @@ mod tests {
 
     #[tokio::test]
     async fn schema_refresh_accepts_post() {
-        let error = panel()
-            .handle(request(Method::POST, "/schema/refresh"))
-            .await
-            .unwrap_err();
-        assert!(matches!(
-            error,
-            AdminError::NotImplemented {
-                route: Route::SchemaRefresh
-            }
-        ));
+        for method in [Method::GET, Method::POST] {
+            let error = panel()
+                .handle(request(method, "/schema/refresh"))
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(&error, AdminError::Internal { .. }),
+                "a panel without a pool must answer a typed error, got {error:?}"
+            );
+            assert_eq!(error.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+        }
     }
 
     #[tokio::test]

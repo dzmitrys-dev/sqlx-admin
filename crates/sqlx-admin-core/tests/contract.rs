@@ -86,7 +86,6 @@ async fn every_documented_route_answers_501() {
             },
         ),
         ("/audit-logs", Route::AuditLogs),
-        ("/schema/refresh", Route::SchemaRefresh),
     ];
 
     for (path, expected) in cases {
@@ -107,6 +106,20 @@ async fn every_documented_route_answers_501() {
         assert!(
             matches!(&error, AdminError::NotFound { .. }),
             "{path} must be a graph-miss 404, got {error:?}"
+        );
+    }
+
+    // /schema/refresh has a real handler: without a pool it is a typed 500,
+    // never 501.
+    for method in [Method::GET, Method::POST] {
+        let error = panel
+            .handle(request(method, "/schema/refresh"))
+            .await
+            .unwrap_err();
+        assert!(matches!(&error, AdminError::Internal { .. }));
+        assert_eq!(
+            error.into_response().status,
+            StatusCode::INTERNAL_SERVER_ERROR
         );
     }
 }

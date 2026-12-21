@@ -13,12 +13,27 @@
 
 mod support;
 
+use http::{HeaderMap, Method, StatusCode, header::LOCATION};
 use sqlx_admin_core::{
+    AdminError, AdminRequest,
     config::AdminConfig,
     introspect::{ColumnInfo, RelationKind, TableInfo},
     panel::AdminPanel,
 };
 use support::TestDb;
+
+/// Builds a minimal owned request for `method` + `path`.
+fn request(method: Method, path: &str) -> AdminRequest {
+    AdminRequest {
+        method,
+        path: path.to_owned(),
+        query_string: None,
+        headers: HeaderMap::new(),
+        cookies: Vec::new(),
+        body_bytes: Vec::new(),
+        actor: None,
+    }
+}
 
 /// The harness round-trips SQL: unique schema, applied fixture, read back,
 /// teardown.
@@ -226,6 +241,41 @@ async fn enum_variants_are_ordered() -> Result<(), Box<dyn std::error::Error>> {
         graph.enum_variants("unused_status").is_none(),
         "an enum no browsable column uses stays out of the graph"
     );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A successful refresh swaps the graph; a failed rebuild keeps the old one.
+#[tokio::test]
+async fn refresh_swaps_atomically() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    let url = std::env::var("DATABASE_URL")?;
+    let panel_pool = sqlx::PgPool::connect(&url).await?;
+    let config = AdminConfig::default().allowed_schemas(vec![db.schema().to_owned()]);
+    let panel = AdminPanel::connect(config, panel_pool.clone()).await?;
+    assert!(panel.schema_snapshot()?.table("late_widgets").is_none());
+
+    db.apply("CREATE TABLE late_widgets (id bigint PRIMARY KEY);")
+        .await?;
+    let response = panel
+        .handle(request(Method::GET, "/schema/refresh"))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    assert_eq!(response.headers.get(LOCATION).unwrap(), "/?refreshed=1");
+    let refreshed = panel.schema_snapshot()?;
+    assert!(refreshed.table("late_widgets").is_some());
+
+    // A closed pool makes the rebuild fail: the previous graph stays active.
+    panel_pool.close().await;
+    let error = panel
+        .handle(request(Method::POST, "/schema/refresh"))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AdminError::Database(_)));
+    assert_eq!(panel.schema_snapshot()?, refreshed);
 
     db.teardown().await;
     Ok(())
