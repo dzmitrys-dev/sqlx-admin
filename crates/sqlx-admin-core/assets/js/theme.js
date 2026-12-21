@@ -9,3 +9,10 @@
   document.documentElement.dataset.theme =
     stored === "light" || stored === "dark" ? stored : preferred;
 })();
+
+document.addEventListener("DOMContentLoaded", () => {
+  const light = document.documentElement.dataset.theme === "light";
+  document.querySelectorAll("[data-theme-label]").forEach((label) => {
+    label.textContent = light ? "Switch to dark theme" : "Switch to light theme";
+  });
+});

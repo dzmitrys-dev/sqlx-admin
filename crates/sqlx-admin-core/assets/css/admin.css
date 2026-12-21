@@ -891,6 +891,19 @@ tbody tr:hover td {
   td {
     padding-block: 0.75rem;
   }
+
+  .record {
+    grid-template-columns: 1fr;
+  }
+
+  .record dt {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .topbar [data-theme-label] {
+    display: none;
+  }
 }
 
 @media (min-width: 1024px) {
