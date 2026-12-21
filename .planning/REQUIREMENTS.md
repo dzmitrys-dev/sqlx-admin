@@ -61,13 +61,13 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [x] **QUERY-05**: Detail view reads one record by primary key, including composite keys.
 - [x] **QUERY-06**: Large tables use approximate counts (`pg_class.reltuples`) and a keyset
   pagination fallback for deep pages.
-- [ ] **QUERY-07**: No identifier from HTTP reaches SQL without `SchemaGraph` validation, and every
+- [x] **QUERY-07**: No identifier from HTTP reaches SQL without `SchemaGraph` validation, and every
   value is bound with `QueryBuilder::push_bind()`.
 
 ### User Interface (UI)
 
-- [ ] **UI-01**: Askama layout, sidebar navigation, list, detail and form views render server-side.
-- [ ] **UI-02**: CSS, vendored Alpine.js and icons are embedded via `rust-embed` and served with
+- [x] **UI-01**: Askama layout, sidebar navigation, list, detail and form views render server-side.
+- [x] **UI-02**: CSS, vendored Alpine.js and icons are embedded via `rust-embed` and served with
   correct MIME types.
 - [x] **UI-03**: Alpine `dataTable()` manages search, filters, sort, selection and URL state sync.
 - [x] **UI-04**: Dark/light mode, responsive layouts at 375/768/1024/1440 px, and accessible basics
@@ -192,9 +192,9 @@ Which phases cover which requirements. Populated during roadmap creation.
 | QUERY-04 | Phase 3 | Pending |
 | QUERY-05 | Phase 3 | Complete |
 | QUERY-06 | Phase 3 | Complete |
-| QUERY-07 | Phase 3 | Pending |
-| UI-01 | Phase 3 | Pending |
-| UI-02 | Phase 3 | Pending |
+| QUERY-07 | Phase 3 | Complete |
+| UI-01 | Phase 3 | Complete |
+| UI-02 | Phase 3 | Complete |
 | UI-03 | Phase 3 | Complete |
 | UI-04 | Phase 3 | Complete |
 | UI-05 | Phase 3 | Pending |
