@@ -1,0 +1,27 @@
+# Ephemeral PostgreSQL 17 for the DB-backed test suites and local demos.
+#
+#   docker compose up -d
+#   DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test -p sqlx-admin-core
+#
+# The host port defaults to 5433 because developer machines commonly run
+# PostgreSQL on 5432 (override with SQLX_ADMIN_PG_PORT). Credentials are
+# local-only defaults - tests must never point at a real database.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "${SQLX_ADMIN_PG_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:
