@@ -118,7 +118,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 - [x] **RELEASE-01**: Rustdoc passes `#![warn(missing_docs)]` and `RUSTDOCFLAGS="-D warnings"`, with
   runnable doctests for both frameworks.
 - [x] **RELEASE-02**: Docs pages, README and both `llms.txt` files describe the shipped API.
-- [ ] **RELEASE-03**: `docs.rs` metadata is configured and all five crates are published at
+- [x] **RELEASE-03**: `docs.rs` metadata is configured and all five crates are published at
   `v0.1.0` in dependency order (core -> macros -> adapters -> umbrella).
 
 ## v2 Requirements
@@ -217,7 +217,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | MACRO-01 | Phase 6 | Complete |
 | RELEASE-01 | Phase 6 | Complete |
 | RELEASE-02 | Phase 6 | Complete |
-| RELEASE-03 | Phase 6 | Pending |
+| RELEASE-03 | Phase 6 | Complete |
 
 **Coverage:**
 - v1 requirements: 48 total
