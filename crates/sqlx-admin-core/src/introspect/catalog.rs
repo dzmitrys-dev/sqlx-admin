@@ -20,7 +20,8 @@ const EXCLUDED_RELATIONS: [&str; 2] = ["_sqlx_migrations", "_admin_audit_logs"];
 /// Browsable relations: tables, partitioned parents, views, materialized views
 /// and foreign tables the role can `SELECT`.
 ///
-/// `$1` is the allowed schema list (`text[]`), `$2` the excluded relation names.
+/// `$1` is the allowed schema list (`text[]`), `$2` the excluded relation names
+/// and `$3` the include list (empty = every relation).
 /// `NOT relispartition` hides partition children so their rows are not shown
 /// twice; `has_table_privilege` hides relations the role cannot read.
 const RELATIONS_SQL: &str = r"
@@ -34,6 +35,7 @@ WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
   AND NOT c.relispartition
   AND n.nspname = ANY ($1)
   AND NOT (c.relname = ANY ($2))
+  AND (cardinality($3::text[]) = 0 OR c.relname = ANY ($3))
   AND has_table_privilege(c.oid, 'SELECT')
 ORDER BY n.nspname, c.relname
 ";
@@ -250,11 +252,14 @@ impl FromRow<'_, PgRow> for EnumRow {
 /// A failed query is a typed error; no partial graph is produced.
 pub async fn introspect(pool: &PgPool, config: &AdminConfig) -> Result<SchemaGraph, AdminError> {
     let schemas = config.allowed_schemas_value().to_vec();
-    let excluded: Vec<String> = EXCLUDED_RELATIONS.map(str::to_owned).to_vec();
+    let mut excluded: Vec<String> = EXCLUDED_RELATIONS.map(str::to_owned).to_vec();
+    excluded.extend(config.excluded_tables_value().iter().cloned());
+    let included = config.included_tables_value().to_vec();
 
     let relations = sqlx::query_as::<_, RelationRow>(RELATIONS_SQL)
         .bind(schemas.clone())
         .bind(excluded.clone())
+        .bind(included)
         .fetch_all(pool)
         .await?;
     let columns = sqlx::query_as::<_, ColumnRow>(COLUMNS_SQL)

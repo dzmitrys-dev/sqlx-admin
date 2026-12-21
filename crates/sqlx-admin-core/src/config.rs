@@ -15,6 +15,8 @@ pub struct AdminConfig {
     csrf_secret: Vec<u8>,
     read_only: bool,
     masked_columns: Vec<(String, String)>,
+    include_tables: Vec<String>,
+    exclude_tables: Vec<String>,
 }
 
 impl Default for AdminConfig {
@@ -26,6 +28,8 @@ impl Default for AdminConfig {
             csrf_secret: default_csrf_secret(),
             read_only: false,
             masked_columns: Vec::new(),
+            include_tables: Vec::new(),
+            exclude_tables: Vec::new(),
         }
     }
 }
@@ -121,6 +125,39 @@ impl AdminConfig {
     #[must_use]
     pub fn masked_columns_value(&self) -> &[(String, String)] {
         &self.masked_columns
+    }
+
+    /// Restricts introspection to these relation names.
+    ///
+    /// Empty (the default) means every relation in the allowed schemas. When
+    /// set, only the listed relations enter the schema graph - and therefore
+    /// the navigation, every URL and every query.
+    #[must_use]
+    pub fn include_tables(mut self, tables: impl Into<Vec<String>>) -> Self {
+        self.include_tables = tables.into();
+        self
+    }
+
+    /// Hides these relation names from introspection.
+    ///
+    /// Applied after the include list and on top of the always-hidden
+    /// internal relations.
+    #[must_use]
+    pub fn exclude_tables(mut self, tables: impl Into<Vec<String>>) -> Self {
+        self.exclude_tables = tables.into();
+        self
+    }
+
+    /// The configured include list.
+    #[must_use]
+    pub fn included_tables_value(&self) -> &[String] {
+        &self.include_tables
+    }
+
+    /// The configured exclude list.
+    #[must_use]
+    pub fn excluded_tables_value(&self) -> &[String] {
+        &self.exclude_tables
     }
 
     /// Sets the mount base path, for example `/admin`.

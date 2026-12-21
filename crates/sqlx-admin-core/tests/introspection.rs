@@ -17,7 +17,7 @@ use http::{HeaderMap, Method, StatusCode, header::LOCATION};
 use sqlx_admin_core::{
     AdminRequest, ResponseBody,
     config::AdminConfig,
-    introspect::{ColumnInfo, RelationKind, TableInfo},
+    introspect::{ColumnInfo, RelationKind, SchemaGraph, TableInfo},
     panel::AdminPanel,
 };
 use support::TestDb;
@@ -280,6 +280,54 @@ async fn refresh_swaps_atomically() -> Result<(), Box<dyn std::error::Error>> {
         ResponseBody::Html(ref html) if html.contains("Schema refresh failed")
     ));
     assert_eq!(panel.schema_snapshot()?, refreshed);
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Connects a panel with an include/exclude configuration and snapshots it.
+async fn graph_with(
+    db: &TestDb,
+    include: Vec<String>,
+    exclude: Vec<String>,
+) -> Result<SchemaGraph, Box<dyn std::error::Error>> {
+    let config = AdminConfig::default()
+        .allowed_schemas(vec![db.schema().to_owned()])
+        .include_tables(include)
+        .exclude_tables(exclude);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+    Ok(panel.schema_snapshot()?)
+}
+
+/// Include and exclude lists scope the graph itself - and therefore every
+/// route.
+#[tokio::test]
+async fn table_lists_scope_the_graph() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE alpha (id bigint PRIMARY KEY);
+         CREATE TABLE beta (id bigint PRIMARY KEY);",
+    )
+    .await?;
+
+    let included = graph_with(&db, vec!["alpha".to_owned()], Vec::new()).await?;
+    assert!(included.table("alpha").is_some());
+    assert!(included.table("beta").is_none());
+
+    let excluded = graph_with(&db, Vec::new(), vec!["beta".to_owned()]).await?;
+    assert!(excluded.table("alpha").is_some());
+    assert!(excluded.table("beta").is_none());
+
+    let both = graph_with(
+        &db,
+        vec!["alpha".to_owned(), "beta".to_owned()],
+        vec!["beta".to_owned()],
+    )
+    .await?;
+    assert!(both.table("alpha").is_some());
+    assert!(both.table("beta").is_none());
 
     db.teardown().await;
     Ok(())
