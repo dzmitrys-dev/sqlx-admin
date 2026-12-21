@@ -61,7 +61,7 @@ async fn axum_matches_core_for_every_case_and_prefix() -> Result<(), Box<dyn Err
         let router = panel().into_axum_router(base);
         for case in cases() {
             let observed = send(&router, &case, base).await?;
-            observed.assert_matches_core(base, &case)?;
+            observed.assert_matches_core(base, &case).await?;
         }
     }
     Ok(())

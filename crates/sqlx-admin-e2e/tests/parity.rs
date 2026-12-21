@@ -122,7 +122,7 @@ async fn parity_axum_actix_and_core_agree_on_every_case_and_prefix() -> Result<(
         let actix = actix_observations(base).await?;
         let axum = axum_observations(base).await?;
         for (case, (axum, actix)) in cases().iter().zip(axum.into_iter().zip(actix)) {
-            let expected = core_response(base, case);
+            let expected = core_response(base, case).await;
             assert_eq!(
                 axum, expected,
                 "axum != core for {} {base}{}",

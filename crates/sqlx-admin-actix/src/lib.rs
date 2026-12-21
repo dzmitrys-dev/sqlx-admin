@@ -56,7 +56,10 @@ pub trait AdminPanelActixExt {
 impl AdminPanelActixExt for AdminPanel {
     fn into_actix_scope(self, base_path: &str) -> Scope {
         let base = AdminConfig::new().base_path(base_path);
-        let panel = AdminPanel::new(self.config().clone().base_path(base.base_path_value()));
+        // Re-mount via `with_base_path` instead of rebuilding from the config:
+        // a rebuild would silently discard the panel's runtime state (pool,
+        // schema graph) once it exists (RESEARCH Pattern 2).
+        let panel = self.with_base_path(base.base_path_value());
         web::scope(base.base_path_value())
             .app_data(web::Data::new(panel))
             // The same limit the Axum adapter passes to `to_bytes`.
@@ -94,7 +97,7 @@ async fn handle(req: HttpRequest, body: web::Bytes, panel: web::Data<AdminPanel>
     let actor = req.extensions().get::<AdminActor>().cloned();
     let admin_request =
         AdminRequest::new(method, path, query_string, headers, body.to_vec(), actor);
-    let response = match panel.handle(admin_request) {
+    let response = match panel.handle(admin_request).await {
         Ok(response) => response,
         Err(error) => error.into_response(),
     };

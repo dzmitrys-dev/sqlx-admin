@@ -46,7 +46,10 @@ pub trait AdminPanelAxumExt {
 impl AdminPanelAxumExt for AdminPanel {
     fn into_axum_router(self, base_path: &str) -> Router {
         let base = AdminConfig::new().base_path(base_path);
-        let panel = AdminPanel::new(self.config().clone().base_path(base.base_path_value()));
+        // Re-mount via `with_base_path` instead of rebuilding from the config:
+        // a rebuild would silently discard the panel's runtime state (pool,
+        // schema graph) once it exists (RESEARCH Pattern 2).
+        let panel = self.with_base_path(base.base_path_value());
         let mounted = base.base_path_value().to_owned();
         let router = Router::new().fallback(handle).with_state(panel);
         if mounted.is_empty() {
@@ -84,7 +87,7 @@ async fn handle(
         body_bytes,
         parts.extensions.get::<AdminActor>().cloned(),
     );
-    let response = match panel.handle(admin_request) {
+    let response = match panel.handle(admin_request).await {
         Ok(response) => response,
         Err(error) => error.into_response(),
     };

@@ -59,7 +59,7 @@ async fn actix_matches_core_for_every_case_and_prefix() -> Result<(), Box<dyn Er
                 location: header(&headers, LOCATION.as_str()),
                 body,
             };
-            observed.assert_matches_core(base, &case)?;
+            observed.assert_matches_core(base, &case).await?;
         }
     }
     Ok(())

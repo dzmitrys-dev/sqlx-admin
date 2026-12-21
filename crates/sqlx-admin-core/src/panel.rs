@@ -33,7 +33,24 @@ impl AdminPanel {
         &self.config
     }
 
+    /// Returns the panel re-mounted at `base_path`, preserving every other
+    /// field.
+    ///
+    /// Adapters call this instead of rebuilding a panel from its configuration
+    /// alone: the panel owns runtime state (the database pool and the schema
+    /// graph) that a rebuild would silently discard. The prefix is normalized
+    /// through [`AdminConfig::base_path`], which stays the single source of
+    /// truth for the mount prefix (D-03 of Phase 2).
+    #[must_use]
+    pub fn with_base_path(mut self, base_path: &str) -> Self {
+        self.config = self.config.clone().base_path(base_path);
+        self
+    }
+
     /// Dispatches one owned request to its handler.
+    ///
+    /// The dispatcher is async because handlers perform database I/O (SQLx is
+    /// asynchronous); every adapter awaits this entry point.
     ///
     /// Returns the rendered response on success, or a typed [`AdminError`]
     /// that adapters turn into a response with [`AdminError::into_response`].
@@ -41,7 +58,11 @@ impl AdminPanel {
     /// `HEAD` is treated as `GET` for the allow-list decision: an HTTP `HEAD`
     /// is a `GET` without a body, so a route that answers `GET` must not
     /// answer `405` to it (the adapter drops the body).
-    pub fn handle(&self, request: AdminRequest) -> Result<AdminResponse, AdminError> {
+    // The async signature is the public contract every adapter awaits, but the
+    // body has no await yet: DB-backed handlers land later in this phase
+    // (03-04 wires the pool in), at which point this allow is removed.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn handle(&self, request: AdminRequest) -> Result<AdminResponse, AdminError> {
         let AdminRequest {
             method,
             path,
@@ -123,8 +144,8 @@ mod tests {
         AdminPanel::new(AdminConfig::default())
     }
 
-    #[test]
-    fn every_documented_route_reaches_the_dispatcher() {
+    #[tokio::test]
+    async fn every_documented_route_reaches_the_dispatcher() {
         let cases = [
             ("/", Route::Dashboard),
             (
@@ -162,7 +183,7 @@ mod tests {
             ("/schema/refresh", Route::SchemaRefresh),
         ];
         for (path, expected) in cases {
-            let result = panel().handle(request(Method::GET, path));
+            let result = panel().handle(request(Method::GET, path)).await;
             assert!(
                 matches!(&result, Err(AdminError::NotImplemented { route }) if *route == expected),
                 "{path} did not reach the dispatcher: {result:?}"
@@ -170,9 +191,12 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_wrong_method_is_405_with_an_allow_header() {
-        let error = panel().handle(request(Method::POST, "/")).unwrap_err();
+    #[tokio::test]
+    async fn a_wrong_method_is_405_with_an_allow_header() {
+        let error = panel()
+            .handle(request(Method::POST, "/"))
+            .await
+            .unwrap_err();
         assert!(
             matches!(&error, AdminError::MethodNotAllowed { allowed } if allowed.as_slice() == [Method::GET]),
             "expected MethodNotAllowed with [GET], got {error:?}"
@@ -182,9 +206,12 @@ mod tests {
         assert_eq!(response.headers.get(ALLOW).unwrap(), "GET");
     }
 
-    #[test]
-    fn head_is_treated_like_get() {
-        let error = panel().handle(request(Method::HEAD, "/")).unwrap_err();
+    #[tokio::test]
+    async fn head_is_treated_like_get() {
+        let error = panel()
+            .handle(request(Method::HEAD, "/"))
+            .await
+            .unwrap_err();
         assert!(matches!(
             error,
             AdminError::NotImplemented {
@@ -193,19 +220,23 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn options_is_405_with_the_routes_allow_list() {
-        let error = panel().handle(request(Method::OPTIONS, "/")).unwrap_err();
+    #[tokio::test]
+    async fn options_is_405_with_the_routes_allow_list() {
+        let error = panel()
+            .handle(request(Method::OPTIONS, "/"))
+            .await
+            .unwrap_err();
         assert!(matches!(error, AdminError::MethodNotAllowed { .. }));
         let response = error.into_response();
         assert_eq!(response.status, StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(response.headers.get(ALLOW).unwrap(), "GET");
     }
 
-    #[test]
-    fn schema_refresh_accepts_post() {
+    #[tokio::test]
+    async fn schema_refresh_accepts_post() {
         let error = panel()
             .handle(request(Method::POST, "/schema/refresh"))
+            .await
             .unwrap_err();
         assert!(matches!(
             error,
@@ -215,28 +246,33 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn a_non_canonical_path_redirects() {
-        let response = panel().handle(request(Method::GET, "/users/")).unwrap();
+    #[tokio::test]
+    async fn a_non_canonical_path_redirects() {
+        let response = panel()
+            .handle(request(Method::GET, "/users/"))
+            .await
+            .unwrap();
         assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
         assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
         assert_eq!(response.body, ResponseBody::Empty);
     }
 
-    #[test]
-    fn a_redirect_preserves_the_adapter_query_string() {
+    #[tokio::test]
+    async fn a_redirect_preserves_the_adapter_query_string() {
         let response = panel()
             .handle(request_with_query(Method::GET, "/users/", Some("page=2")))
+            .await
             .unwrap();
         assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
         assert_eq!(response.headers.get(LOCATION).unwrap(), "/users?page=2");
     }
 
-    #[test]
-    fn a_redirect_renders_the_base_path_before_the_query() {
+    #[tokio::test]
+    async fn a_redirect_renders_the_base_path_before_the_query() {
         let panel = AdminPanel::new(AdminConfig::default().base_path("/admin"));
         let response = panel
             .handle(request_with_query(Method::GET, "/users/", Some("page=2")))
+            .await
             .unwrap();
         assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
         assert_eq!(
@@ -245,47 +281,52 @@ mod tests {
         );
     }
 
-    #[test]
-    fn an_inline_query_survives_a_redirect_without_a_query_string() {
+    #[tokio::test]
+    async fn an_inline_query_survives_a_redirect_without_a_query_string() {
         let response = panel()
             .handle(request_with_query(Method::GET, "/users/?page=2", None))
+            .await
             .unwrap();
         assert_eq!(response.headers.get(LOCATION).unwrap(), "/users?page=2");
     }
 
-    #[test]
-    fn an_inline_query_is_never_duplicated() {
+    #[tokio::test]
+    async fn an_inline_query_is_never_duplicated() {
         let response = panel()
             .handle(request_with_query(
                 Method::GET,
                 "/users/?page=2",
                 Some("page=3"),
             ))
+            .await
             .unwrap();
         assert_eq!(response.headers.get(LOCATION).unwrap(), "/users?page=2");
     }
 
-    #[test]
-    fn an_empty_query_string_is_ignored() {
+    #[tokio::test]
+    async fn an_empty_query_string_is_ignored() {
         let response = panel()
             .handle(request_with_query(Method::GET, "/users/", Some("")))
+            .await
             .unwrap();
         assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
     }
 
-    #[test]
-    fn a_malformed_path_is_a_typed_400() {
+    #[tokio::test]
+    async fn a_malformed_path_is_a_typed_400() {
         let error = panel()
             .handle(request(Method::GET, "/users/%ZZ"))
+            .await
             .unwrap_err();
         assert!(matches!(&error, AdminError::BadRequest { .. }));
         assert_eq!(error.status_code(), StatusCode::BAD_REQUEST);
     }
 
-    #[test]
-    fn an_unknown_path_is_a_typed_404() {
+    #[tokio::test]
+    async fn an_unknown_path_is_a_typed_404() {
         let error = panel()
             .handle(request(Method::GET, "/nope/x/y/z"))
+            .await
             .unwrap_err();
         assert!(matches!(&error, AdminError::NotFound { .. }));
         let response = error.into_response();

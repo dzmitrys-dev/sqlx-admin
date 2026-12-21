@@ -23,11 +23,11 @@ fn request(method: Method, path: &str) -> AdminRequest {
     }
 }
 
-#[test]
-fn get_root_dispatches_dashboard_and_renders_an_empty_501() {
+#[tokio::test]
+async fn get_root_dispatches_dashboard_and_renders_an_empty_501() {
     let panel = AdminPanel::new(AdminConfig::default());
 
-    let error = panel.handle(request(Method::GET, "/")).unwrap_err();
+    let error = panel.handle(request(Method::GET, "/")).await.unwrap_err();
     assert!(matches!(
         error,
         AdminError::NotImplemented {
@@ -40,12 +40,13 @@ fn get_root_dispatches_dashboard_and_renders_an_empty_501() {
     assert_eq!(response.body, ResponseBody::Empty);
 }
 
-#[test]
-fn unknown_path_maps_to_404() {
+#[tokio::test]
+async fn unknown_path_maps_to_404() {
     let panel = AdminPanel::new(AdminConfig::default());
 
     let error = panel
         .handle(request(Method::GET, "/no-such-page/1/2"))
+        .await
         .unwrap_err();
     assert!(matches!(error, AdminError::NotFound { .. }));
 
@@ -53,11 +54,11 @@ fn unknown_path_maps_to_404() {
     assert_eq!(response.status, StatusCode::NOT_FOUND);
 }
 
-#[test]
-fn wrong_method_maps_to_405_with_allow_header() {
+#[tokio::test]
+async fn wrong_method_maps_to_405_with_allow_header() {
     let panel = AdminPanel::new(AdminConfig::default());
 
-    let error = panel.handle(request(Method::POST, "/")).unwrap_err();
+    let error = panel.handle(request(Method::POST, "/")).await.unwrap_err();
     assert!(matches!(error, AdminError::MethodNotAllowed { .. }));
 
     let response = error.into_response();
@@ -66,8 +67,8 @@ fn wrong_method_maps_to_405_with_allow_header() {
     assert_eq!(allow, "GET");
 }
 
-#[test]
-fn every_documented_route_answers_501() {
+#[tokio::test]
+async fn every_documented_route_answers_501() {
     let panel = AdminPanel::new(AdminConfig::default());
 
     let cases = [
@@ -108,7 +109,7 @@ fn every_documented_route_answers_501() {
     ];
 
     for (path, expected) in cases {
-        let error = panel.handle(request(Method::GET, path)).unwrap_err();
+        let error = panel.handle(request(Method::GET, path)).await.unwrap_err();
         assert!(
             matches!(&error, AdminError::NotImplemented { route } if *route == expected),
             "{path} did not reach the dispatcher: {error:?}"
@@ -119,17 +120,17 @@ fn every_documented_route_answers_501() {
     }
 }
 
-#[test]
-fn non_canonical_path_redirects_with_location() {
+#[tokio::test]
+async fn non_canonical_path_redirects_with_location() {
     let panel = AdminPanel::new(AdminConfig::default());
 
-    let response = panel.handle(request(Method::GET, "/users/")).unwrap();
+    let response = panel.handle(request(Method::GET, "/users/")).await.unwrap();
     assert_eq!(response.status, StatusCode::MOVED_PERMANENTLY);
     assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
     assert_eq!(response.body, ResponseBody::Empty);
 
     // The redirect target re-parses to a route, never to another redirect.
-    let target = panel.handle(request(Method::GET, "/users"));
+    let target = panel.handle(request(Method::GET, "/users")).await;
     assert!(matches!(
         target,
         Err(AdminError::NotImplemented {
@@ -138,12 +139,13 @@ fn non_canonical_path_redirects_with_location() {
     ));
 }
 
-#[test]
-fn malformed_path_is_a_typed_400() {
+#[tokio::test]
+async fn malformed_path_is_a_typed_400() {
     let panel = AdminPanel::new(AdminConfig::default());
 
     let error = panel
         .handle(request(Method::GET, "/users/%ZZ"))
+        .await
         .unwrap_err();
     assert!(matches!(&error, AdminError::BadRequest { .. }));
 

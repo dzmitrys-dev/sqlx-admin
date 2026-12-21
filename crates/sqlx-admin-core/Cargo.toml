@@ -23,5 +23,10 @@ serde_json.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 
+# The dispatcher is async (`AdminPanel::handle`), so the panel's own tests run
+# on a tokio runtime with `#[tokio::test]`.
+[dev-dependencies]
+tokio.workspace = true
+
 [lints]
 workspace = true

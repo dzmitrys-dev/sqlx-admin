@@ -151,8 +151,8 @@ impl Observed {
     ///
     /// Returns a diff message instead of panicking, so the caller decides how
     /// to report it; `base` and `case` identify the request in the message.
-    pub fn assert_matches_core(&self, base: &str, case: &Case) -> Result<(), String> {
-        let expected = core_response(base, case);
+    pub async fn assert_matches_core(&self, base: &str, case: &Case) -> Result<(), String> {
+        let expected = core_response(base, case).await;
         if self == &expected {
             Ok(())
         } else {
@@ -172,7 +172,7 @@ impl Observed {
 /// [`AdminError::into_response`](sqlx_admin_core::AdminError::into_response),
 /// the same mapping the adapters use.
 #[must_use]
-pub fn core_response(base: &str, case: &Case) -> Observed {
+pub async fn core_response(base: &str, case: &Case) -> Observed {
     let panel = AdminPanel::new(AdminConfig::new().base_path(base));
     let (path, query_string) = case
         .path
@@ -188,7 +188,7 @@ pub fn core_response(base: &str, case: &Case) -> Observed {
         case.body.to_vec(),
         None,
     );
-    let response = match panel.handle(request) {
+    let response = match panel.handle(request).await {
         Ok(response) => response,
         Err(error) => error.into_response(),
     };
