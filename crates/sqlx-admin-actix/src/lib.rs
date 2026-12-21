@@ -1,12 +1,12 @@
 //! Thin Actix-web 4 adapter for `sqlx-admin`.
 //!
 //! [`AdminPanelActixExt::into_actix_scope`] consumes an
-//! [`AdminPanel`](sqlx_admin_core::AdminPanel) and returns an
+//! [`AdminPanel`] and returns an
 //! [`actix_web::Scope`] already mounted at the requested base path. The
 //! adapter only extracts Actix request parts, converts the http 0.2 types
 //! Actix speaks into the http 1.x types of the core
-//! [`AdminRequest`](sqlx_admin_core::AdminRequest), and converts the core
-//! [`AdminResponse`](sqlx_admin_core::AdminResponse) back into an
+//! [`AdminRequest`], and converts the core
+//! [`AdminResponse`] back into an
 //! [`HttpResponse`]: routing, status codes, headers and bodies all come from
 //! `sqlx-admin-core`.
 //!

@@ -1,11 +1,11 @@
 //! Thin Axum 0.8 adapter for `sqlx-admin`.
 //!
 //! [`AdminPanelAxumExt::into_axum_router`] consumes an
-//! [`AdminPanel`](sqlx_admin_core::AdminPanel) and returns an [`axum::Router`]
+//! [`AdminPanel`] and returns an [`axum::Router`]
 //! already mounted at the requested base path. The adapter only extracts Axum
 //! request parts, builds the core
-//! [`AdminRequest`](sqlx_admin_core::AdminRequest) and converts the core
-//! [`AdminResponse`](sqlx_admin_core::AdminResponse) back into an Axum
+//! [`AdminRequest`] and converts the core
+//! [`AdminResponse`] back into an Axum
 //! response: routing, status codes, headers and bodies all come from
 //! `sqlx-admin-core`.
 //!

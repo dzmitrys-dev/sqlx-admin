@@ -18,3 +18,20 @@ workspace = true
 
 [package.metadata.docs.rs]
 all-features = true
+
+[dependencies]
+sqlx-admin-actix = { path = "../sqlx-admin-actix", version = "0.0.1", optional = true }
+sqlx-admin-axum = { path = "../sqlx-admin-axum", version = "0.0.1", optional = true }
+sqlx-admin-core = { path = "../sqlx-admin-core", version = "0.0.1" }
+sqlx-admin-macros = { path = "../sqlx-admin-macros", version = "0.0.1", optional = true }
+
+[features]
+default = []
+# Mount the panel in Axum 0.8.
+axum = ["dep:sqlx-admin-axum"]
+# Mount the panel in Actix-web 4.
+actix = ["dep:sqlx-admin-actix"]
+# The `#[derive(AdminResource)]` helper.
+macros = ["dep:sqlx-admin-macros"]
+# The audit trail is always compiled in core; this keeps the documented surface.
+audit-log = []

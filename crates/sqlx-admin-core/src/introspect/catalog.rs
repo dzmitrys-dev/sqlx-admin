@@ -1,4 +1,4 @@
-//! PostgreSQL catalog queries that assemble a [`SchemaGraph`](crate::introspect::SchemaGraph).
+//! PostgreSQL catalog queries that assemble a [`SchemaGraph`].
 //!
 //! Every parameter is bound; no identifier from a request is ever part of the
 //! SQL text. The queries read `pg_catalog` only (the information schema cannot

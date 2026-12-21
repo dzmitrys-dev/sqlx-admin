@@ -4,7 +4,7 @@
 //! every mount prefix ([`mount_prefixes`]), and each adapter's normalized
 //! response ([`Observed`]) is compared with the oracle:
 //! [`AdminPanel::handle`](sqlx_admin_core::AdminPanel::handle) called directly
-//! on the equivalent [`AdminRequest`](sqlx_admin_core::AdminRequest)
+//! on the equivalent [`AdminRequest`]
 //! ([`core_response`]). No network, no live server, no PostgreSQL - parity is
 //! proven in process (D-05, D-06).
 
