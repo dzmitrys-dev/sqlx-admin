@@ -212,11 +212,28 @@ impl ListParams {
     /// out-of-range `page`/`per_page`, an unknown `dir`, or a malformed filter
     /// key or operator.
     pub fn parse(raw: Option<&str>) -> Result<Self, AdminError> {
-        let _pairs: Vec<(String, String)> = serde_urlencoded::from_str(raw.unwrap_or_default())
+        let pairs: Vec<(String, String)> = serde_urlencoded::from_str(raw.unwrap_or_default())
             .map_err(|error| AdminError::BadRequest {
                 message: format!("malformed query string: {error}"),
             })?;
-        Ok(Self::default())
+        let mut params = Self::default();
+        for (key, value) in pairs {
+            match key.as_str() {
+                "page" => params.page = Page::new(parse_u64("page", &value)?)?,
+                "per_page" => {
+                    params.per_page = PerPage::new(parse_u32("per_page", &value)?)?;
+                },
+                "sort" => params.sort = Some(value),
+                "dir" => params.dir = SortDir::parse(&value)?,
+                "q" => params.search = Some(value),
+                filter if filter.starts_with("filter[") => {
+                    params.filters.push(parse_filter(filter, value)?);
+                },
+                // Unknown bare parameters are ignored on purpose.
+                _ => {},
+            }
+        }
+        Ok(params)
     }
 
     /// The requested page.
@@ -254,6 +271,45 @@ impl ListParams {
     pub fn filters(&self) -> &[Filter] {
         &self.filters
     }
+}
+
+/// Parses an unsigned 64-bit parameter, naming it in the error.
+fn parse_u64(name: &str, value: &str) -> Result<u64, AdminError> {
+    value.parse::<u64>().map_err(|_| AdminError::BadRequest {
+        message: format!("{name} must be an unsigned integer, got {value:?}"),
+    })
+}
+
+/// Parses an unsigned 32-bit parameter, naming it in the error.
+fn parse_u32(name: &str, value: &str) -> Result<u32, AdminError> {
+    value.parse::<u32>().map_err(|_| AdminError::BadRequest {
+        message: format!("{name} must be an unsigned integer, got {value:?}"),
+    })
+}
+
+/// Parses one `filter[column]` or `filter[column][op]` pair.
+fn parse_filter(key: &str, value: String) -> Result<Filter, AdminError> {
+    let malformed = || AdminError::BadRequest {
+        message: format!("malformed filter parameter {key:?}"),
+    };
+    let inner = key
+        .strip_prefix("filter[")
+        .and_then(|inner| inner.strip_suffix(']'))
+        .ok_or_else(malformed)?;
+    let mut parts = inner.split("][");
+    let column = parts
+        .next()
+        .filter(|column| !column.is_empty())
+        .ok_or_else(malformed)?;
+    let op = match parts.next() {
+        Some(operator) => FilterOp::parse(operator)?,
+        None => FilterOp::Eq,
+    };
+    if parts.next().is_some() {
+        return Err(malformed());
+    }
+    let value = (op != FilterOp::IsNull).then_some(value);
+    Ok(Filter::new(column, op, value))
 }
 
 #[cfg(test)]
