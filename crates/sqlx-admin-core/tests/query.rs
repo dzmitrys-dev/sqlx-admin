@@ -926,20 +926,113 @@ async fn a_failed_insert_rolls_back() -> Result<(), Box<dyn std::error::Error>> 
     let panel = connected_panel(&db).await?;
     let (cookie, token) = csrf_pair(&panel).await?;
 
-    let error = panel
+    let response = panel
         .handle(post_form(
             "/dups/new",
             &cookie,
             &[("_csrf", &token), ("f_id", "1"), ("f_name", "dup")],
         ))
-        .await
-        .unwrap_err();
-    assert!(matches!(error, AdminError::Database(_)), "{error:?}");
+        .await?;
+    assert_eq!(response.status, StatusCode::BAD_REQUEST);
+    let ResponseBody::Html(html) = &response.body else {
+        return Err("expected HTML".into());
+    };
+    assert!(html.contains("This value is already taken."), "{html}");
 
     let name: String = sqlx::query_scalar("SELECT name FROM dups WHERE id = 1")
         .fetch_one(db.pool())
         .await?;
     assert_eq!(name, "kept");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Constraint violations come back as the same form: 400, a field message and
+/// the submitted value kept.
+#[tokio::test]
+async fn constraint_errors_render_on_the_field() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE accounts (
+             id bigint PRIMARY KEY,
+             email text NOT NULL UNIQUE
+         );
+         INSERT INTO accounts (id, email) VALUES (1, 'ada@example.com');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/accounts/new",
+            &cookie,
+            &[
+                ("_csrf", &token),
+                ("f_id", "2"),
+                ("f_email", "ada@example.com"),
+            ],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::BAD_REQUEST);
+    let ResponseBody::Html(html) = &response.body else {
+        return Err("expected HTML".into());
+    };
+    assert!(html.contains("This value is already taken."), "{html}");
+    assert!(
+        html.contains("ada@example.com"),
+        "the submitted value is kept: {html}"
+    );
+
+    let response = panel
+        .handle(post_form(
+            "/accounts/new",
+            &cookie,
+            &[("_csrf", &token), ("f_id", "3"), ("n_email", "1")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::BAD_REQUEST);
+    let ResponseBody::Html(html) = &response.body else {
+        return Err("expected HTML".into());
+    };
+    assert!(html.contains("This field is required."), "{html}");
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A foreign-key violation names the child FK column.
+#[tokio::test]
+async fn foreign_key_violation_names_the_child_column() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE parents (id bigint PRIMARY KEY);
+         CREATE TABLE children (
+             id bigint PRIMARY KEY,
+             parent_id bigint REFERENCES parents (id)
+         );",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/children/new",
+            &cookie,
+            &[("_csrf", &token), ("f_id", "1"), ("f_parent_id", "99")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::BAD_REQUEST);
+    let ResponseBody::Html(html) = &response.body else {
+        return Err("expected HTML".into());
+    };
+    assert!(html.contains("No matching parent record."), "{html}");
 
     db.teardown().await;
     Ok(())

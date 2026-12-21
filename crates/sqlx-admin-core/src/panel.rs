@@ -9,7 +9,7 @@ use crate::{
     config::AdminConfig,
     csrf::CsrfContext,
     error::AdminError,
-    introspect::SchemaGraph,
+    introspect::{SchemaGraph, TableInfo},
     query::ListParams,
     request::AdminRequest,
     response::AdminResponse,
@@ -243,12 +243,41 @@ impl AdminPanel {
                         let fields = crate::form::create_form(&graph, info);
                         let values = crate::form::parse_form(&fields, &request.body_bytes)?;
                         let key = crate::query::PrimaryKey::decode(pk)?;
-                        crate::query::write::update_record(pool, info, &key, &fields, &values)
-                            .await?;
-                        let location = key.href(self.config.base_path_value(), info.id().name());
-                        let mut response = AdminResponse::redirect(&location);
-                        response.status = StatusCode::SEE_OTHER;
-                        return Ok(response);
+                        match crate::query::write::update_record(pool, info, &key, &fields, &values)
+                            .await
+                        {
+                            Ok(()) => {
+                                let location =
+                                    key.href(self.config.base_path_value(), info.id().name());
+                                let mut response = AdminResponse::redirect(&location);
+                                response.status = StatusCode::SEE_OTHER;
+                                return Ok(response);
+                            },
+                            Err(crate::query::write::WriteError::Constraint(messages)) => {
+                                let heading = format!("Edit {} {}", info.id().name(), pk);
+                                let action = format!(
+                                    "{}/{}/{}",
+                                    self.config.base_path_value(),
+                                    info.id().name(),
+                                    pk
+                                );
+                                return self.render_form_error(
+                                    &graph,
+                                    info,
+                                    &fields,
+                                    &values,
+                                    crate::ui::templates::FormRequest {
+                                        heading: &heading,
+                                        action: &action,
+                                        csrf_token: csrf.token(),
+                                        errors: &messages,
+                                    },
+                                );
+                            },
+                            Err(crate::query::write::WriteError::Admin(error)) => {
+                                return Err(error);
+                            },
+                        }
                     }
                     return crate::query::detail::detail_page(
                         &self.config,
@@ -272,22 +301,43 @@ impl AdminPanel {
                         );
                     };
                     let fields = crate::form::create_form(&graph, info);
+                    let action =
+                        format!("{}/{}/new", self.config.base_path_value(), info.id().name());
+                    let heading = format!("New {}", info.id().name());
                     if effective == Method::POST {
                         self.authorize_mutation(&request)?;
                         let values = crate::form::parse_form(&fields, &request.body_bytes)?;
                         let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                             message: "the panel is not connected to a database".to_owned(),
                         })?;
-                        let key = crate::query::write::create_record(pool, info, &fields, &values)
-                            .await?;
+                        let key =
+                            match crate::query::write::create_record(pool, info, &fields, &values)
+                                .await
+                            {
+                                Ok(key) => key,
+                                Err(crate::query::write::WriteError::Constraint(messages)) => {
+                                    return self.render_form_error(
+                                        &graph,
+                                        info,
+                                        &fields,
+                                        &values,
+                                        crate::ui::templates::FormRequest {
+                                            heading: &heading,
+                                            action: &action,
+                                            csrf_token: csrf.token(),
+                                            errors: &messages,
+                                        },
+                                    );
+                                },
+                                Err(crate::query::write::WriteError::Admin(error)) => {
+                                    return Err(error);
+                                },
+                            };
                         let location = key.href(self.config.base_path_value(), info.id().name());
                         let mut response = AdminResponse::redirect(&location);
                         response.status = StatusCode::SEE_OTHER;
                         return Ok(response);
                     }
-                    let action =
-                        format!("{}/{}/new", self.config.base_path_value(), info.id().name());
-                    let heading = format!("New {}", info.id().name());
                     return crate::ui::templates::form_page(
                         &self.config,
                         &graph,
@@ -297,6 +347,7 @@ impl AdminPanel {
                             heading: &heading,
                             action: &action,
                             csrf_token: csrf.token(),
+                            errors: &[],
                         },
                     );
                 }
@@ -331,6 +382,7 @@ impl AdminPanel {
                             heading: &heading,
                             action: &action,
                             csrf_token: csrf.token(),
+                            errors: &[],
                         },
                     );
                 }
@@ -406,6 +458,22 @@ impl AdminPanel {
             &request.cookies,
             token.as_deref(),
         )
+    }
+
+    /// Re-renders a form with the submitted values and constraint messages.
+    fn render_form_error(
+        &self,
+        graph: &SchemaGraph,
+        table: &TableInfo,
+        fields: &[crate::form::FormField],
+        values: &[crate::form::FieldValue],
+        request: crate::ui::templates::FormRequest<'_>,
+    ) -> Result<AdminResponse, AdminError> {
+        let fields = crate::form::apply_values(fields, values);
+        let mut response =
+            crate::ui::templates::form_page(&self.config, graph, table, &fields, request)?;
+        response.status = StatusCode::BAD_REQUEST;
+        Ok(response)
     }
 }
 

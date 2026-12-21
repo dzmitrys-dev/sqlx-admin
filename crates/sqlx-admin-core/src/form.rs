@@ -162,6 +162,44 @@ impl FormField {
             FieldValue::Missing | FieldValue::Null => "",
         }
     }
+
+    /// A copy of this field carrying `value`.
+    #[must_use]
+    pub fn with_value(&self, value: FieldValue) -> Self {
+        let mut next = self.clone();
+        next.value = value;
+        next
+    }
+}
+
+/// One field-level message from a failed write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldMessage {
+    /// The graph-owned column name.
+    pub column: String,
+    /// The client-safe message.
+    pub message: String,
+}
+
+impl FieldMessage {
+    /// Creates a message for `column`.
+    #[must_use]
+    pub fn new(column: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            column: column.into(),
+            message: message.into(),
+        }
+    }
+}
+
+/// Applies the submitted values to the fields for re-rendering.
+#[must_use]
+pub fn apply_values(fields: &[FormField], values: &[FieldValue]) -> Vec<FormField> {
+    fields
+        .iter()
+        .zip(values)
+        .map(|(field, value)| field.with_value(value.clone()))
+        .collect()
 }
 
 /// The empty create form of one relation.

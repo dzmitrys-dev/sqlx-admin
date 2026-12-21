@@ -7,10 +7,103 @@ use sqlx::{PgPool, Postgres, QueryBuilder};
 
 use crate::{
     error::AdminError,
-    form::{FieldValue, FormField},
+    form::{FieldMessage, FieldValue, FormField},
     introspect::{ColumnInfo, TableInfo},
     query::{Cell, PrimaryKey, decode_row, parse_value},
 };
+
+/// A write failure: a typed admin error or field-level constraint messages.
+#[derive(Debug)]
+pub enum WriteError {
+    /// A typed admin error (database, not found, bad input).
+    Admin(AdminError),
+    /// Constraint violations mapped to fields.
+    Constraint(Vec<FieldMessage>),
+}
+
+impl From<AdminError> for WriteError {
+    fn from(error: AdminError) -> Self {
+        Self::Admin(error)
+    }
+}
+
+impl From<sqlx::Error> for WriteError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Admin(AdminError::from(error))
+    }
+}
+
+/// Maps a statement error to constraint messages when PostgreSQL named one.
+fn write_error(error: sqlx::Error, table: &TableInfo) -> WriteError {
+    match constraint_messages(&error, table) {
+        Some(messages) => WriteError::Constraint(messages),
+        None => WriteError::Admin(AdminError::from(error)),
+    }
+}
+
+/// The field messages of a PostgreSQL constraint error, when recognizable.
+fn constraint_messages(error: &sqlx::Error, table: &TableInfo) -> Option<Vec<FieldMessage>> {
+    let sqlx::Error::Database(database) = error else {
+        return None;
+    };
+    let code = database.code()?;
+    match code.as_ref() {
+        "23502" => {
+            let column = error_column(database.as_ref())?;
+            Some(vec![FieldMessage::new(column, "This field is required.")])
+        },
+        "23503" => {
+            let name = database.constraint()?;
+            let foreign_key = table
+                .foreign_keys()
+                .iter()
+                .find(|foreign_key| foreign_key.constraint_name() == name)?;
+            Some(
+                foreign_key
+                    .columns()
+                    .iter()
+                    .map(|column| FieldMessage::new(column.clone(), "No matching parent record."))
+                    .collect(),
+            )
+        },
+        "23505" => {
+            let name = database.constraint()?;
+            let columns = unique_columns(table, name);
+            if columns.is_empty() {
+                return None;
+            }
+            Some(
+                columns
+                    .into_iter()
+                    .map(|column| FieldMessage::new(column, "This value is already taken."))
+                    .collect(),
+            )
+        },
+        _ => None,
+    }
+}
+
+/// The column a PostgreSQL error names, when it is a Postgres error.
+fn error_column(database: &dyn sqlx::error::DatabaseError) -> Option<&str> {
+    database
+        .as_error()
+        .downcast_ref::<sqlx::postgres::PgDatabaseError>()
+        .and_then(sqlx::postgres::PgDatabaseError::column)
+}
+
+/// The columns a unique constraint covers: the PK for `_pkey`, else every
+/// column whose name the constraint contains.
+fn unique_columns(table: &TableInfo, constraint: &str) -> Vec<String> {
+    if constraint.ends_with("_pkey") {
+        return table.primary_key().to_vec();
+    }
+    table
+        .columns()
+        .iter()
+        .filter(|column| constraint.contains(column.name()))
+        .map(|column| column.name().to_owned())
+        .collect()
+}
 
 /// Inserts one record and returns its primary key.
 ///
@@ -27,7 +120,7 @@ pub async fn create_record(
     table: &TableInfo,
     fields: &[FormField],
     values: &[FieldValue],
-) -> Result<PrimaryKey, AdminError> {
+) -> Result<PrimaryKey, WriteError> {
     let mut binds = Vec::new();
     for (field, value) in fields.iter().zip(values) {
         if matches!(value, FieldValue::Missing) {
@@ -65,11 +158,17 @@ pub async fn create_record(
     builder.push(" RETURNING *");
 
     let mut transaction = pool.begin().await?;
-    let row = builder.build().fetch_one(&mut *transaction).await?;
+    let row = builder
+        .build()
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(|error| write_error(error, table))?;
     transaction.commit().await?;
     let cells = decode_row(&row)?;
-    primary_key_of(table, &cells).ok_or_else(|| AdminError::Internal {
-        message: "the written row carries no primary key".to_owned(),
+    primary_key_of(table, &cells).ok_or_else(|| {
+        WriteError::Admin(AdminError::Internal {
+            message: "the written row carries no primary key".to_owned(),
+        })
     })
 }
 
@@ -86,7 +185,7 @@ pub async fn update_record(
     key: &PrimaryKey,
     fields: &[FormField],
     values: &[FieldValue],
-) -> Result<(), AdminError> {
+) -> Result<(), WriteError> {
     let mut binds = Vec::new();
     for (field, value) in fields.iter().zip(values) {
         if matches!(value, FieldValue::Missing) {
@@ -102,7 +201,8 @@ pub async fn update_record(
     if binds.is_empty() {
         return Err(AdminError::BadRequest {
             message: "no fields to update".to_owned(),
-        });
+        }
+        .into());
     }
 
     let mut builder = QueryBuilder::<Postgres>::new("UPDATE ");
@@ -118,11 +218,16 @@ pub async fn update_record(
     builder.push(" RETURNING 1");
 
     let mut transaction = pool.begin().await?;
-    let row = builder.build().fetch_optional(&mut *transaction).await?;
+    let row = builder
+        .build()
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|error| write_error(error, table))?;
     if row.is_none() {
         return Err(AdminError::NotFound {
             path: format!("{}/{}", table.id().name(), key.encode()),
-        });
+        }
+        .into());
     }
     transaction.commit().await?;
     Ok(())

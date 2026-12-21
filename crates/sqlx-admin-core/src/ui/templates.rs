@@ -10,7 +10,7 @@ use http::StatusCode;
 use crate::{
     config::AdminConfig,
     error::AdminError,
-    form::{FieldValue, FormField, Widget},
+    form::{FieldMessage, FieldValue, FormField, Widget},
     introspect::{RelationKind, SchemaGraph, TableInfo},
     response::AdminResponse,
 };
@@ -382,6 +382,8 @@ pub(crate) struct FormRequest<'a> {
     pub(crate) action: &'a str,
     /// The signed CSRF token.
     pub(crate) csrf_token: &'a str,
+    /// Field-level messages from a failed write.
+    pub(crate) errors: &'a [FieldMessage],
 }
 
 /// Renders the create or edit form of one relation.
@@ -396,7 +398,12 @@ pub(crate) fn form_page(
     fields: &[FormField],
     request: FormRequest<'_>,
 ) -> Result<AdminResponse, AdminError> {
-    let fields = fields.iter().map(FormFieldView::from_field).collect();
+    let mut fields: Vec<FormFieldView> = fields.iter().map(FormFieldView::from_field).collect();
+    for message in request.errors {
+        if let Some(field) = fields.iter_mut().find(|field| field.name == message.column) {
+            field.error = Some(message.message.clone());
+        }
+    }
     render(FormPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: request.csrf_token.to_owned(),
