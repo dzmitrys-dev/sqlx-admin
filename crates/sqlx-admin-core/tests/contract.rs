@@ -80,25 +80,6 @@ async fn every_documented_route_answers_501() {
             },
         ),
         (
-            "/users",
-            Route::List {
-                table: "users".to_owned(),
-            },
-        ),
-        (
-            "/users/new",
-            Route::New {
-                table: "users".to_owned(),
-            },
-        ),
-        (
-            "/users/42",
-            Route::Row {
-                table: "users".to_owned(),
-                pk: "42".to_owned(),
-            },
-        ),
-        (
             "/api/fk-lookup/users",
             Route::FkLookup {
                 table: "users".to_owned(),
@@ -118,6 +99,16 @@ async fn every_documented_route_answers_501() {
         assert_eq!(response.status, StatusCode::NOT_IMPLEMENTED, "{path}");
         assert_eq!(response.body, ResponseBody::Empty, "{path}");
     }
+
+    // Table routes resolve through the graph first: an empty graph owns no
+    // name, so they are typed 404s - never 501, never SQL.
+    for path in ["/users", "/users/new", "/users/42"] {
+        let error = panel.handle(request(Method::GET, path)).await.unwrap_err();
+        assert!(
+            matches!(&error, AdminError::NotFound { .. }),
+            "{path} must be a graph-miss 404, got {error:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -129,14 +120,10 @@ async fn non_canonical_path_redirects_with_location() {
     assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
     assert_eq!(response.body, ResponseBody::Empty);
 
-    // The redirect target re-parses to a route, never to another redirect.
+    // The redirect target re-parses to a route, never to another redirect:
+    // with an empty graph the table route is the typed 404 that proves it.
     let target = panel.handle(request(Method::GET, "/users")).await;
-    assert!(matches!(
-        target,
-        Err(AdminError::NotImplemented {
-            route: Route::List { .. }
-        })
-    ));
+    assert!(matches!(target, Err(AdminError::NotFound { .. })));
 }
 
 #[tokio::test]

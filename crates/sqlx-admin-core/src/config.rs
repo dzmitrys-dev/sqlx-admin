@@ -5,9 +5,19 @@
 /// The panel is usually mounted under a base path (for example `/admin`).
 /// Adapters strip that prefix from the request path before dispatching
 /// (D-10), and core renders it back into links and redirects.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminConfig {
     base_path: String,
+    allowed_schemas: Vec<String>,
+}
+
+impl Default for AdminConfig {
+    fn default() -> Self {
+        Self {
+            base_path: String::new(),
+            allowed_schemas: vec!["public".to_owned()],
+        }
+    }
 }
 
 impl AdminConfig {
@@ -15,6 +25,22 @@ impl AdminConfig {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Restricts introspection to these PostgreSQL schemas.
+    ///
+    /// The default is `["public"]`; internal relations are excluded
+    /// independently of this list. An empty list introspects nothing.
+    #[must_use]
+    pub fn allowed_schemas(mut self, schemas: impl Into<Vec<String>>) -> Self {
+        self.allowed_schemas = schemas.into();
+        self
+    }
+
+    /// The schemas introspection is allowed to read.
+    #[must_use]
+    pub fn allowed_schemas_value(&self) -> &[String] {
+        &self.allowed_schemas
     }
 
     /// Sets the mount base path, for example `/admin`.

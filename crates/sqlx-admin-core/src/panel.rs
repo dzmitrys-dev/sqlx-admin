@@ -1,16 +1,21 @@
 //! The framework-agnostic dispatcher every adapter calls into.
 
+use std::sync::{Arc, RwLock};
+
 use http::Method;
+use sqlx::PgPool;
 
 use crate::{
     config::AdminConfig,
     error::AdminError,
+    introspect::SchemaGraph,
     request::AdminRequest,
     response::AdminResponse,
-    route::{ParseError, ParsedPath, parse_path},
+    route::{ParseError, ParsedPath, Route, parse_path},
 };
 
-/// The admin panel: configuration plus the single dispatch entry point.
+/// The admin panel: configuration, database state and the single dispatch
+/// entry point.
 ///
 /// Adapters own exactly one instance and forward every request to
 /// [`AdminPanel::handle`]; routing, rendering and error mapping all happen
@@ -18,19 +23,64 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct AdminPanel {
     config: AdminConfig,
+    pool: Option<PgPool>,
+    schema: Arc<RwLock<SchemaGraph>>,
 }
 
 impl AdminPanel {
-    /// Builds a panel from its configuration.
+    /// Builds a panel from its configuration alone: no database pool and an
+    /// empty schema graph.
+    ///
+    /// Use [`AdminPanel::connect`] when the panel should introspect a live
+    /// database.
     #[must_use]
     pub fn new(config: AdminConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            pool: None,
+            schema: Arc::new(RwLock::new(SchemaGraph::new())),
+        }
+    }
+
+    /// Builds a panel backed by `pool` and runs the initial introspection.
+    ///
+    /// Fails with a typed error when the catalog cannot be read; no partial
+    /// panel is returned.
+    pub async fn connect(config: AdminConfig, pool: PgPool) -> Result<Self, AdminError> {
+        let graph = crate::introspect::catalog::introspect(&pool, &config).await?;
+        Ok(Self {
+            config,
+            pool: Some(pool),
+            schema: Arc::new(RwLock::new(graph)),
+        })
     }
 
     /// Borrows the panel configuration.
     #[must_use]
     pub fn config(&self) -> &AdminConfig {
         &self.config
+    }
+
+    /// The database pool, when the panel was connected.
+    #[must_use]
+    pub fn pool(&self) -> Option<&PgPool> {
+        self.pool.as_ref()
+    }
+
+    /// Takes a short-lived read lock on the schema graph.
+    ///
+    /// A poisoned lock is a typed internal error, never a panic. The guard must
+    /// not be held across an `await`.
+    fn schema_read(&self) -> Result<std::sync::RwLockReadGuard<'_, SchemaGraph>, AdminError> {
+        self.schema.read().map_err(|_| AdminError::Internal {
+            message: "the schema graph lock is poisoned".to_owned(),
+        })
+    }
+
+    /// Clones the schema graph for tests and rendering.
+    pub fn schema_snapshot(&self) -> Result<SchemaGraph, AdminError> {
+        let guard = self.schema_read()?;
+        Ok(guard.clone())
     }
 
     /// Returns the panel re-mounted at `base_path`, preserving every other
@@ -96,6 +146,20 @@ impl AdminPanel {
                         allowed: route.allowed_methods().to_vec(),
                     });
                 }
+                // The allowlist proof: a table name is resolved through the
+                // graph before any handler can see it. A name the graph does
+                // not own is a 404 here, so it can never reach SQL.
+                if let Route::List { table } | Route::New { table } | Route::Row { table, .. } =
+                    &route
+                {
+                    let known = {
+                        let graph = self.schema_read()?;
+                        graph.table(table).is_some()
+                    };
+                    if !known {
+                        return Err(AdminError::NotFound { path });
+                    }
+                }
                 Err(AdminError::NotImplemented { route })
             },
             Err(ParseError::NotFound) => Err(AdminError::NotFound { path }),
@@ -144,6 +208,24 @@ mod tests {
         AdminPanel::new(AdminConfig::default())
     }
 
+    /// A panel whose graph owns one `public.users` relation.
+    fn panel_with_table() -> AdminPanel {
+        let panel = AdminPanel::new(AdminConfig::default());
+        panel
+            .schema
+            .write()
+            .unwrap()
+            .insert_table(crate::introspect::TableInfo::new(
+                crate::introspect::TableId::new("public", "users"),
+                crate::introspect::RelationKind::Table,
+                Vec::new(),
+                vec!["id".to_owned()],
+                Vec::new(),
+                None,
+            ));
+        panel
+    }
+
     #[tokio::test]
     async fn every_documented_route_reaches_the_dispatcher() {
         let cases = [
@@ -152,25 +234,6 @@ mod tests {
                 "/assets/css/app.css",
                 Route::Asset {
                     path: vec!["css".to_owned(), "app.css".to_owned()],
-                },
-            ),
-            (
-                "/users",
-                Route::List {
-                    table: "users".to_owned(),
-                },
-            ),
-            (
-                "/users/new",
-                Route::New {
-                    table: "users".to_owned(),
-                },
-            ),
-            (
-                "/users/42",
-                Route::Row {
-                    table: "users".to_owned(),
-                    pk: "42".to_owned(),
                 },
             ),
             (
@@ -189,6 +252,35 @@ mod tests {
                 "{path} did not reach the dispatcher: {result:?}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn table_routes_answer_404_when_the_graph_does_not_own_the_name() {
+        for path in ["/users", "/users/new", "/users/42"] {
+            let error = panel()
+                .handle(request(Method::GET, path))
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(&error, AdminError::NotFound { path: requested } if requested == path),
+                "{path} must be a typed 404 before any SQL, got {error:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_graph_owned_table_reaches_the_dispatcher() {
+        let panel = panel_with_table();
+        let error = panel
+            .handle(request(Method::GET, "/users"))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            AdminError::NotImplemented {
+                route: Route::List { .. }
+            }
+        ));
     }
 
     #[tokio::test]
