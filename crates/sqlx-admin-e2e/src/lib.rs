@@ -192,7 +192,13 @@ pub async fn core_response(base: &str, case: &Case) -> Observed {
         Ok(response) => response,
         Err(error) => error.into_response(),
     };
-    Observed::from_admin(response)
+    let mut observed = Observed::from_admin(response);
+    // HTTP forbids a message body on a HEAD response; the server drops it, so
+    // the oracle observes none either and status/headers stay comparable.
+    if case.method == Method::HEAD {
+        observed.body.clear();
+    }
+    observed
 }
 
 /// One header rendered as a string, when it is present and valid UTF-8.

@@ -83,6 +83,7 @@ async fn handle(req: HttpRequest, body: web::Bytes, panel: web::Data<AdminPanel>
                 message: "invalid HTTP method".to_owned(),
             }
             .into_response(),
+            false,
         );
     };
     let query = req.query_string();
@@ -95,13 +96,14 @@ async fn handle(req: HttpRequest, body: web::Bytes, panel: web::Data<AdminPanel>
     // `extensions()` comes from `HttpMessage` (RESEARCH Pitfall 10); the actor
     // defaults to `None` when the embedding app injects nothing (D-11).
     let actor = req.extensions().get::<AdminActor>().cloned();
+    let is_head = method == http::Method::HEAD;
     let admin_request =
         AdminRequest::new(method, path, query_string, headers, body.to_vec(), actor);
     let response = match panel.handle(admin_request).await {
         Ok(response) => response,
         Err(error) => error.into_response(),
     };
-    into_actix_response(response)
+    into_actix_response(response, is_head)
 }
 
 /// Converts Actix's http 0.2 headers into the core's http 1.x map (D-10).
@@ -129,8 +131,9 @@ fn convert_headers(headers: &ActixHeaderMap) -> http::HeaderMap {
 /// `500`; every core header is converted with validating constructors and
 /// appended, so `Content-Type` and `Location` are never rebuilt by the adapter
 /// (D-12, D-14). Cookies are appended as separate `Set-Cookie` headers, and an
-/// invalid value is skipped instead of injected.
-fn into_actix_response(response: AdminResponse) -> HttpResponse {
+/// invalid value is skipped instead of injected. A `HEAD` response keeps its
+/// status and headers but never carries a body (RFC 9110).
+fn into_actix_response(response: AdminResponse, is_head: bool) -> HttpResponse {
     let AdminResponse {
         status,
         headers,
@@ -154,5 +157,10 @@ fn into_actix_response(response: AdminResponse) -> HttpResponse {
             builder.append_header((SET_COOKIE, value));
         }
     }
-    builder.body(body.into_bytes())
+    let body = if is_head {
+        Vec::new()
+    } else {
+        body.into_bytes()
+    };
+    builder.body(body)
 }
