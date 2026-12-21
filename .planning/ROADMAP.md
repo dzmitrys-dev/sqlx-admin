@@ -14,9 +14,9 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Workspace Foundation & Core Contract** - Five-crate workspace, CI gates, crate reservations and the framework-agnostic core contract. (completed 2026-12-20)
 - [x] **Phase 2: Dual-Framework Walking Skeleton** - Axum and Actix-web adapters proven identical by one shared end-to-end HTTP suite. (completed 2026-12-20)
-- [ ] **Phase 3: Schema Introspection & Read-Only Browser** - `SchemaGraph` from live PostgreSQL drives secure list and detail browsing.
-- [ ] **Phase 4: CRUD Write Paths** - Type-aware forms, transactional mutations, CSRF and read-only enforcement.
-- [ ] **Phase 5: Security Guardrails & Audit** - Masking, table allow-lists, `AdminActor` and a transactional audit viewer.
+- [x] **Phase 3: Schema Introspection & Read-Only Browser** - `SchemaGraph` from live PostgreSQL drives secure list and detail browsing. (completed 2026-12-21)
+- [x] **Phase 4: CRUD Write Paths** - Type-aware forms, transactional mutations, CSRF and read-only enforcement. (completed 2026-12-21)
+- [x] **Phase 5: Security Guardrails & Audit** - Masking, table allow-lists, `AdminActor` and a transactional audit viewer. (completed 2026-12-21)
 - [ ] **Phase 6: Umbrella, Macros, Demos & v0.1.0 Release** - Feature-complete facade, derive macro, demos, docs and publication.
 
 ## Phase Details
@@ -84,7 +84,7 @@ Plans:
   3. A user can open one record by primary key (composite keys included) and follow foreign-key links to the parent record's display column; enum and nullable columns render correctly.
   4. Large tables stay usable: approximate counts are shown and deep pages still work through the keyset fallback.
   5. The interface is responsive at 375/768/1024/1440 px with dark/light mode, keyboard-operable controls and 4.5:1 contrast; assets are served from the binary with correct MIME types; the design goes through ui-ux-pro-max and is recorded in `docs/frontend.md`.
-**Plans:** 13/13 plans executed
+**Plans:** 13/13 plans complete
 
 Plans:
 **Wave 1**
@@ -136,7 +136,7 @@ Plans:
   3. PostgreSQL constraint violations (unique, foreign key, not-null) appear as field-level messages while the submitted values stay in the form.
   4. A mutation without a valid HMAC-signed CSRF token is rejected; the token travels via `<meta>` + `HttpOnly; SameSite=Strict` cookie and is verified from `X-CSRF-Token` in core.
   5. With `read_only(true)` every mutation returns 403 (proven by tests, not hidden buttons), and writes to masked columns are rejected.
-**Plans**: 8/8 plans executed
+**Plans**: 8/8 plans complete
 - [x] 04-08-PLAN.md
 - [x] 04-07-PLAN.md
 - [x] 04-06-PLAN.md
@@ -158,7 +158,7 @@ Plans:
   3. The embedding app's `AdminActor` is visible in the audit trail for each change, on both frameworks.
   4. Each successful mutation writes exactly one audit row in the same transaction: a failed or rolled-back mutation leaves no audit row and no data change.
   5. A user can browse and filter audit entries and open a before/after JSON diff drawer with sensitive values redacted.
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 - [x] 05-04-PLAN.md
 - [x] 05-03-PLAN.md
 - [x] 05-02-PLAN.md
@@ -191,7 +191,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
 | 2. Dual-Framework Walking Skeleton | 5/5 | Complete    | 2026-12-20 |
-| 3. Schema Introspection & Read-Only Browser | 13/13 | In Progress | - |
-| 4. CRUD Write Paths | 8/8 | In Progress | - |
-| 5. Security Guardrails & Audit | 4/4 | In Progress | - |
+| 3. Schema Introspection & Read-Only Browser | 13/13 | Complete    | 2026-12-21 |
+| 4. CRUD Write Paths | 8/8 | Complete    | 2026-12-21 |
+| 5. Security Guardrails & Audit | 4/4 | Complete    | 2026-12-21 |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 4/4 | In Progress | - |

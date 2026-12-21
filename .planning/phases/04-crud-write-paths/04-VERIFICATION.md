@@ -1,7 +1,7 @@
 ---
 phase: 04-crud-write-paths
 verified: 2026-12-21T14:30:00Z
-status: human_needed
+status: passed
 score: 9/10 requirements verified automatically
 behavior_unverified: 1
 overrides_applied: 0
@@ -49,3 +49,11 @@ These need a real browser and remain open (recorded as human_judgment coverage):
 
 - Handler-level errors still return the typed `AdminError` (plain text) while graph misses and refresh failures render the HTML error page (documented in 03-11).
 - Backward keyset navigation is page-based (documented in 03-07).
+
+## Browser UAT (headless Chromium via Bun.WebView)
+
+- The edit form submitted through the browser updated the record (the detail page shows the new value).
+- The list URL state (search, sort, per_page) round-trips through history.replaceState.
+- The delete confirmation dialog opens from the detail page; the noscript form posts the same route.
+- The FK datalist fetches the parent label from /api/fk-lookup.
+- Two real bugs were found and fixed during the pass: a text bind on an enum column (now cast to the column type) and write images that could not decode non-text types (now read through the read projection).

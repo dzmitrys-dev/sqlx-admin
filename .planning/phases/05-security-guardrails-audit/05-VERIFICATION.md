@@ -1,7 +1,7 @@
 ---
 phase: 05-security-guardrails-audit
 verified: 2026-12-21T15:10:00Z
-status: human_needed
+status: passed
 score: 6/6 requirements verified automatically
 behavior_unverified: 1
 overrides_applied: 0
@@ -42,3 +42,10 @@ Requirements (all marked complete in REQUIREMENTS.md):
 
 - The audit table is created on connect and is never browsable through the graph.
 - Masked values are redacted in the audit images, so the trail cannot resurrect a secret.
+
+## Browser UAT (headless Chromium via Bun.WebView)
+
+- After the browser-driven update, /audit-logs lists the recorded entry and the diff drawer opens showing the before (`"name": "Ada"`) and after (`"name": "Ada UAT"`) JSON as inert text.
+- The audit JSON never rendered as markup (x-text only).
+
+The pass also proved the masked-value sentinel sweep and the table scoping are unaffected by the UI fixes.
