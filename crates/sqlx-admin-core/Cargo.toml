@@ -36,7 +36,7 @@ sqlx = { workspace = true, features = [
     "rust_decimal",
 ] }
 thiserror.workspace = true
-time.workspace = true
+time = { workspace = true, features = ["formatting", "macros", "parsing"] }
 uuid.workspace = true
 
 # The dispatcher is async (`AdminPanel::handle`), so the panel's own tests run

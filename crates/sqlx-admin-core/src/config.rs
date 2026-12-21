@@ -9,6 +9,7 @@
 pub struct AdminConfig {
     base_path: String,
     allowed_schemas: Vec<String>,
+    search_columns: Vec<String>,
 }
 
 impl Default for AdminConfig {
@@ -16,6 +17,7 @@ impl Default for AdminConfig {
         Self {
             base_path: String::new(),
             allowed_schemas: vec!["public".to_owned()],
+            search_columns: Vec::new(),
         }
     }
 }
@@ -41,6 +43,22 @@ impl AdminConfig {
     #[must_use]
     pub fn allowed_schemas_value(&self) -> &[String] {
         &self.allowed_schemas
+    }
+
+    /// Restricts free-text search to these column names (D-08).
+    ///
+    /// The default is empty: search then spans every string-typed column of
+    /// the table. A configured name the table does not have is skipped.
+    #[must_use]
+    pub fn search_columns(mut self, columns: impl Into<Vec<String>>) -> Self {
+        self.search_columns = columns.into();
+        self
+    }
+
+    /// The configured search columns, empty when search is unrestricted.
+    #[must_use]
+    pub fn search_columns_value(&self) -> &[String] {
+        &self.search_columns
     }
 
     /// Sets the mount base path, for example `/admin`.
