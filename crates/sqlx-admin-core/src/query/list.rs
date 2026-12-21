@@ -5,7 +5,7 @@ use sqlx::{PgPool, postgres::PgRow};
 use crate::{
     config::AdminConfig,
     error::AdminError,
-    introspect::{ColumnInfo, RelationKind, SchemaGraph, TableInfo},
+    introspect::{ColumnInfo, SchemaGraph, TableInfo},
     query::{
         SelectQuery,
         builder::sort_column,
@@ -15,7 +15,7 @@ use crate::{
         primary_key::PrimaryKey,
     },
     response::AdminResponse,
-    ui::templates::{CellLink, CellView, ColumnHeader, ListPage, NavItem, Pagination, render},
+    ui::templates::{CellLink, CellView, ColumnHeader, ListPage, Pagination, nav_items, render},
 };
 
 /// The empty-state body when filters or a search narrow the page.
@@ -125,7 +125,7 @@ pub async fn list_page(
 
     render(ListPage {
         base_path: config.base_path_value().to_owned(),
-        nav_items: nav_items(config, graph, table.id().name()),
+        nav_items: nav_items(config, graph, Some(table.id().name())),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
         headers: table
@@ -368,22 +368,6 @@ fn anchor_cursor(table: &TableInfo, sort: &ColumnInfo, row: &[CellView]) -> Opti
         keys.push(value(key)??);
     }
     Some(keyset::Anchor::new(sort_value, keys).encode())
-}
-
-/// The sidebar entries for `graph`, marking `active` as the current relation.
-fn nav_items(config: &AdminConfig, graph: &SchemaGraph, active: &str) -> Vec<NavItem> {
-    graph
-        .tables()
-        .map(|table| NavItem {
-            name: table.id().name().to_owned(),
-            href: format!("{}/{}", config.base_path_value(), table.id().name()),
-            is_view: matches!(
-                table.kind(),
-                RelationKind::View | RelationKind::MaterializedView
-            ),
-            is_active: table.id().name() == active,
-        })
-        .collect()
 }
 
 /// Links the first primary-key cell of one row to its detail page (D-10).

@@ -271,6 +271,54 @@ th {
   padding-top: 1rem;
 }
 
+.page-header {
+  margin-bottom: 1rem;
+}
+
+.display {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+h1,
+h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.summary,
+.muted {
+  color: var(--muted-fg);
+}
+
+.card {
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.table-index {
+  padding-left: 1.25rem;
+}
+
+.table-index li {
+  padding: 0.25rem 0;
+}
+
+.banner {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+}
+
+.banner-error {
+  color: var(--destructive);
+  border-color: var(--destructive);
+}
+
 .page-link[aria-disabled="true"] {
   color: var(--muted-fg);
   pointer-events: none;

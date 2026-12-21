@@ -5,10 +5,10 @@ use sqlx::PgPool;
 use crate::{
     config::AdminConfig,
     error::AdminError,
-    introspect::{ForeignKey, RelationKind, SchemaGraph, TableInfo},
+    introspect::{ForeignKey, SchemaGraph, TableInfo},
     query::{Cell, SelectQuery, decode_row, parse_value, primary_key::PrimaryKey},
     response::AdminResponse,
-    ui::templates::{DetailField, DetailPage, NavItem, render},
+    ui::templates::{DetailField, DetailPage, nav_items, render},
 };
 
 /// Renders one record of `table`, addressed by the PK path segment.
@@ -98,24 +98,14 @@ pub async fn detail_page(
 
     render(DetailPage {
         base_path: config.base_path_value().to_owned(),
-        nav_items: nav_items(config, graph, table.id().name()),
+        nav_items: nav_items(config, graph, Some(table.id().name())),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
-        relation_kind: relation_kind(table.kind()),
+        relation_kind: table.kind().label(),
         primary_key: key.encode(),
         fields,
         back_href: format!("{}/{}", config.base_path_value(), table.id().name()),
     })
-}
-
-/// The badge text for a relation kind.
-fn relation_kind(kind: RelationKind) -> &'static str {
-    match kind {
-        RelationKind::Table => "table",
-        RelationKind::View => "view",
-        RelationKind::MaterializedView => "materialized view",
-        RelationKind::ForeignTable => "foreign table",
-    }
 }
 
 /// Resolves one foreign key of the shown record to a parent link or a missing
@@ -236,20 +226,4 @@ async fn resolve_parent(
         display
     };
     Ok(Some((text, PrimaryKey::new(key_parts))))
-}
-
-/// The sidebar entries for `graph`, marking `active` as the current relation.
-fn nav_items(config: &AdminConfig, graph: &SchemaGraph, active: &str) -> Vec<NavItem> {
-    graph
-        .tables()
-        .map(|table| NavItem {
-            name: table.id().name().to_owned(),
-            href: format!("{}/{}", config.base_path_value(), table.id().name()),
-            is_view: matches!(
-                table.kind(),
-                RelationKind::View | RelationKind::MaterializedView
-            ),
-            is_active: table.id().name() == active,
-        })
-        .collect()
 }

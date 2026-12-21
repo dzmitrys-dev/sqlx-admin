@@ -170,6 +170,19 @@ pub enum RelationKind {
     ForeignTable,
 }
 
+impl RelationKind {
+    /// The human-readable badge text.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Table => "table",
+            Self::View => "view",
+            Self::MaterializedView => "materialized view",
+            Self::ForeignTable => "foreign table",
+        }
+    }
+}
+
 /// A foreign-key constraint: child columns referencing a parent relation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ForeignKey {

@@ -24,20 +24,18 @@ fn request(method: Method, path: &str) -> AdminRequest {
 }
 
 #[tokio::test]
-async fn get_root_dispatches_dashboard_and_renders_an_empty_501() {
+async fn get_root_renders_the_dashboard() {
     let panel = AdminPanel::new(AdminConfig::default());
 
-    let error = panel.handle(request(Method::GET, "/")).await.unwrap_err();
+    let response = panel
+        .handle(request(Method::GET, "/"))
+        .await
+        .expect("the dashboard renders");
+    assert_eq!(response.status, StatusCode::OK);
     assert!(matches!(
-        error,
-        AdminError::NotImplemented {
-            route: Route::Dashboard
-        }
+        &response.body,
+        ResponseBody::Html(html) if html.contains("No tables in the allowed schemas.")
     ));
-
-    let response = error.into_response();
-    assert_eq!(response.status, StatusCode::NOT_IMPLEMENTED);
-    assert_eq!(response.body, ResponseBody::Empty);
 }
 
 #[tokio::test]
@@ -72,7 +70,6 @@ async fn every_documented_route_answers_501() {
     let panel = AdminPanel::new(AdminConfig::default());
 
     let cases = [
-        ("/", Route::Dashboard),
         (
             "/api/fk-lookup/users",
             Route::FkLookup {

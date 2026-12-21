@@ -7,7 +7,12 @@
 use askama::Template;
 use http::StatusCode;
 
-use crate::{error::AdminError, response::AdminResponse};
+use crate::{
+    config::AdminConfig,
+    error::AdminError,
+    introspect::{RelationKind, SchemaGraph},
+    response::AdminResponse,
+};
 
 /// One sidebar navigation entry.
 pub(crate) struct NavItem {
@@ -48,6 +53,26 @@ impl From<crate::query::Cell> for CellView {
             link: None,
         }
     }
+}
+
+/// Sidebar entries for `graph`, marking `active` as the current relation.
+pub(crate) fn nav_items(
+    config: &AdminConfig,
+    graph: &SchemaGraph,
+    active: Option<&str>,
+) -> Vec<NavItem> {
+    graph
+        .tables()
+        .map(|table| NavItem {
+            name: table.id().name().to_owned(),
+            href: format!("{}/{}", config.base_path_value(), table.id().name()),
+            is_view: matches!(
+                table.kind(),
+                RelationKind::View | RelationKind::MaterializedView
+            ),
+            is_active: active.is_some_and(|name| name == table.id().name()),
+        })
+        .collect()
 }
 
 /// The page shell: head, sidebar and main content block.
@@ -120,6 +145,84 @@ pub(crate) struct Pagination {
     pub(crate) next_href: Option<String>,
 }
 
+/// One row of the dashboard table index.
+pub(crate) struct DashboardRelation {
+    /// The relation name.
+    pub(crate) name: String,
+    /// The list URL of the relation.
+    pub(crate) href: String,
+    /// The relation badge text.
+    pub(crate) badge: &'static str,
+    /// How many columns the relation has.
+    pub(crate) column_count: usize,
+}
+
+/// The refresh success banner data.
+pub(crate) struct RefreshSummary {
+    /// The table count carried by `?refreshed=`.
+    pub(crate) tables: u64,
+    /// The view count of the current graph.
+    pub(crate) views: u64,
+}
+
+/// The dashboard: schema summary and table index.
+#[derive(Template)]
+#[template(path = "dashboard.html")]
+pub(crate) struct DashboardPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+    /// Relations that are not plain views.
+    pub(crate) table_count: usize,
+    /// Relations of kind view.
+    pub(crate) view_count: usize,
+    /// The index rows.
+    pub(crate) relations: Vec<DashboardRelation>,
+    /// The refresh banner, when the URL carried a parseable count.
+    pub(crate) refresh: Option<RefreshSummary>,
+}
+
+/// Renders the dashboard for `graph`; `refreshed` is the `?refreshed=` count.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Internal`] when the template cannot render.
+pub(crate) fn dashboard_page(
+    config: &AdminConfig,
+    graph: &SchemaGraph,
+    refreshed: Option<u64>,
+) -> Result<AdminResponse, AdminError> {
+    let view_count = graph
+        .tables()
+        .filter(|table| table.kind() == RelationKind::View)
+        .count();
+    let table_count = graph.tables().count().saturating_sub(view_count);
+    let views = u64::try_from(view_count).map_err(|_| AdminError::Internal {
+        message: "the view count does not fit in u64".to_owned(),
+    })?;
+    let relations = graph
+        .tables()
+        .map(|table| DashboardRelation {
+            name: table.id().name().to_owned(),
+            href: format!("{}/{}", config.base_path_value(), table.id().name()),
+            badge: table.kind().label(),
+            column_count: table.columns().len(),
+        })
+        .collect();
+    render(DashboardPage {
+        base_path: config.base_path_value().to_owned(),
+        nav_items: nav_items(config, graph, None),
+        nav_is_empty: graph.is_empty(),
+        table_count,
+        view_count,
+        relations,
+        refresh: refreshed.map(|tables| RefreshSummary { tables, views }),
+    })
+}
+
 /// One field of the detail definition list.
 pub(crate) struct DetailField {
     /// The column name.
@@ -173,7 +276,7 @@ pub(crate) fn render(template: impl Template) -> Result<AdminResponse, AdminErro
 
 #[cfg(test)]
 mod tests {
-    use super::{LayoutPage, ListPage, NavItem, render};
+    use super::{DashboardPage, LayoutPage, ListPage, NavItem, RefreshSummary, render};
 
     fn cell(text: &str) -> super::CellView {
         super::CellView {
@@ -250,6 +353,38 @@ mod tests {
         let html = layout_html(Vec::new());
         assert!(html.contains("No tables in the allowed schemas."));
         assert!(html.contains("Refresh schema"));
+    }
+
+    fn dashboard() -> DashboardPage {
+        DashboardPage {
+            base_path: String::new(),
+            nav_items: Vec::new(),
+            nav_is_empty: true,
+            table_count: 0,
+            view_count: 0,
+            relations: Vec::new(),
+            refresh: None,
+        }
+    }
+
+    #[test]
+    fn refresh_banner_renders_only_with_a_summary() {
+        let with = DashboardPage {
+            refresh: Some(RefreshSummary {
+                tables: 3,
+                views: 2,
+            }),
+            ..dashboard()
+        };
+        let html = body_text(render(with).expect("the dashboard renders").body);
+        assert!(html.contains("Schema refreshed: 3 tables, 2 views."));
+
+        let without = DashboardPage {
+            refresh: None,
+            ..dashboard()
+        };
+        let html = body_text(render(without).expect("the dashboard renders").body);
+        assert!(!html.contains("Schema refreshed"));
     }
 
     #[test]

@@ -158,6 +158,14 @@ impl AdminPanel {
                 // The allowlist proof: a table name is resolved through the
                 // graph before any handler can see it. A name the graph does
                 // not own is a 404 here, so it can never reach SQL.
+                if let Route::Dashboard = &route {
+                    let graph = self.schema_snapshot()?;
+                    return crate::ui::templates::dashboard_page(
+                        &self.config,
+                        &graph,
+                        refreshed_tables(query_string.as_deref()),
+                    );
+                }
                 if let Route::Asset { path } = &route {
                     return crate::ui::assets::serve_asset(path);
                 }
@@ -215,6 +223,20 @@ impl AdminPanel {
             }),
         }
     }
+}
+
+/// The `refreshed` count from a dashboard query string, when it parses.
+///
+/// An unparsable value renders no banner - never an error (UI-SPEC Refresh).
+fn refreshed_tables(query: Option<&str>) -> Option<u64> {
+    let pairs: Vec<(String, String)> =
+        serde_urlencoded::from_str(query.unwrap_or_default()).ok()?;
+    for (key, value) in pairs {
+        if key == "refreshed" {
+            return value.parse().ok();
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -279,7 +301,6 @@ mod tests {
     #[tokio::test]
     async fn every_documented_route_reaches_the_dispatcher() {
         let cases = [
-            ("/", Route::Dashboard),
             (
                 "/api/fk-lookup/users",
                 Route::FkLookup {
@@ -371,15 +392,38 @@ mod tests {
 
     #[tokio::test]
     async fn head_is_treated_like_get() {
-        let error = panel()
+        let panel = panel();
+        let get = panel
+            .handle(request(Method::GET, "/"))
+            .await
+            .expect("GET renders");
+        let head = panel
             .handle(request(Method::HEAD, "/"))
             .await
-            .unwrap_err();
+            .expect("HEAD renders");
+        assert_eq!(get.status, head.status);
+        assert_eq!(get.headers, head.headers);
+        assert_eq!(get.body, head.body);
         assert!(matches!(
-            error,
-            AdminError::NotImplemented {
-                route: Route::Dashboard
-            }
+            parse_path("/"),
+            Ok(ParsedPath::Route(Route::Dashboard))
+        ));
+    }
+
+    #[tokio::test]
+    async fn dashboard_renders_the_empty_schema() {
+        let response = panel()
+            .handle(request(Method::GET, "/"))
+            .await
+            .expect("the dashboard renders");
+        assert_eq!(response.status, StatusCode::OK);
+        assert!(matches!(
+            response.body,
+            ResponseBody::Html(ref html) if html.contains("No tables in the allowed schemas.")
+        ));
+        assert!(matches!(
+            parse_path("/"),
+            Ok(ParsedPath::Route(Route::Dashboard))
         ));
     }
 

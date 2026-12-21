@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block title %}sqlx-admin{% endblock %}
+{% block content %}
+<header class="page-header">
+  <h1 class="display">sqlx-admin Admin</h1>
+  <p class="summary">{{ table_count }} tables, {{ view_count }} views</p>
+</header>
+{% if let Some(refresh) = refresh %}
+<p class="banner" role="status">Schema refreshed: {{ refresh.tables }} tables, {{ refresh.views }} views.</p>
+{% endif %}
+{% if relations.is_empty() %}
+<section class="empty-state">
+  <h2>No tables in the allowed schemas.</h2>
+</section>
+{% else %}
+<section class="card">
+  <h2>Tables</h2>
+  <ul class="table-index">
+    {% for relation in relations %}
+    <li>
+      <a href="{{ relation.href }}">{{ relation.name }}</a>
+      <span class="badge">{{ relation.badge }}</span>
+      <span class="muted">{{ relation.column_count }} columns</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
