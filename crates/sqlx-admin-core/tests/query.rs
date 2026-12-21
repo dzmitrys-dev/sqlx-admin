@@ -540,6 +540,88 @@ async fn fk_lookup_returns_id_and_label() -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
+/// Composite keys survive update, delete and lookup.
+#[tokio::test]
+async fn composite_keys_work_on_every_write_route() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE lines (
+             org_id bigint NOT NULL,
+             line_no bigint NOT NULL,
+             label text NOT NULL,
+             PRIMARY KEY (org_id, line_no)
+         );
+         INSERT INTO lines (org_id, line_no, label) VALUES
+             (1, 1, 'one'), (1, 2, 'two'), (2, 1, 'three');",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let response = panel
+        .handle(post_form(
+            "/lines/1~2",
+            &cookie,
+            &[("_csrf", &token), ("f_label", "changed")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        response
+            .headers
+            .get(LOCATION)
+            .and_then(|value| value.to_str().ok()),
+        Some("/lines/1~2")
+    );
+    let labels: Vec<String> =
+        sqlx::query_scalar("SELECT label FROM lines ORDER BY org_id, line_no")
+            .fetch_all(db.pool())
+            .await?;
+    assert_eq!(labels, ["one", "changed", "three"]);
+
+    let response = panel
+        .handle(post_form(
+            "/lines/1~2/delete",
+            &cookie,
+            &[("_csrf", &token)],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        response
+            .headers
+            .get(LOCATION)
+            .and_then(|value| value.to_str().ok()),
+        Some("/lines")
+    );
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM lines")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(count, 2);
+
+    let lookup = panel
+        .handle(request_with_query("/api/fk-lookup/lines", Some("q=")))
+        .await?;
+    let ResponseBody::Json(value) = &lookup.body else {
+        return Err("expected JSON".into());
+    };
+    let ids: Vec<&str> = value
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.get("id").and_then(serde_json::Value::as_str))
+                .collect()
+        })
+        .unwrap_or_default();
+    assert_eq!(ids, ["1~1", "2~1"]);
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// A composite key round-trips through the URL and opens the right record:
 /// the WHERE binds one value per key column in ordinal order.
 #[tokio::test]

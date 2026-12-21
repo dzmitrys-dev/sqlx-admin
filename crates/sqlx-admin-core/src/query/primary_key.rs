@@ -196,4 +196,41 @@ mod tests {
     fn href_reencodes_the_separator_for_the_url_layer() {
         assert_eq!(key(&["a~b"]).href("", "orders"), "/orders/a%257Eb");
     }
+
+    #[test]
+    fn the_codec_round_trips_for_every_generated_value() {
+        // No proptest dependency: a deterministic LCG over the alphabet that
+        // matters (% ~ _ alphanumerics and a multi-byte char) proves the same
+        // property with zero new packages.
+        const ALPHABET: [char; 6] = ['%', '~', 'a', '7', '_', 'я'];
+        let mut seed: u64 = 0x5eed_1234;
+        let mut next = || {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            seed
+        };
+        for _ in 0..256_usize {
+            let component_count = usize::try_from(next().checked_rem(4).unwrap_or(0))
+                .unwrap_or(0)
+                .saturating_add(1);
+            let mut parts = Vec::with_capacity(component_count);
+            for _ in 0..component_count {
+                let length = usize::try_from(next().checked_rem(9).unwrap_or(0)).unwrap_or(0);
+                let mut part = String::new();
+                for _ in 0..length {
+                    let index = usize::try_from(next().checked_rem(6).unwrap_or(0)).unwrap_or(0);
+                    if let Some(character) = ALPHABET.get(index) {
+                        part.push(*character);
+                    }
+                }
+                parts.push(part);
+            }
+            let key = PrimaryKey::new(parts);
+            let encoded = key.encode();
+            let decoded = PrimaryKey::decode(&encoded).expect("the codec accepts its own output");
+            assert_eq!(decoded, key, "encoded {encoded:?}");
+            assert_eq!(decoded.len(), key.len());
+        }
+    }
 }
