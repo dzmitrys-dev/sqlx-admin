@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use sqlx::{PgPool, Postgres, QueryBuilder, postgres::PgRow};
+use sqlx::{PgPool, Postgres, QueryBuilder, Row, postgres::PgRow};
 
 use crate::{
     error::AdminError,
@@ -24,6 +24,16 @@ pub struct SelectQuery<'a> {
     builder: QueryBuilder<Postgres>,
     binds: Vec<Bind>,
     search_columns: Vec<String>,
+    mode: QueryMode,
+}
+
+/// What one assembled query returns.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum QueryMode {
+    /// The relation's decoded columns.
+    Rows,
+    /// A single `COUNT(*)`.
+    Count,
 }
 
 impl<'a> SelectQuery<'a> {
@@ -46,6 +56,21 @@ impl<'a> SelectQuery<'a> {
             builder,
             binds: Vec::new(),
             search_columns: Vec::new(),
+            mode: QueryMode::Rows,
+        }
+    }
+
+    /// Starts a `COUNT(*)` over the same relation and predicates.
+    #[must_use]
+    pub fn count(table: &'a TableInfo) -> Self {
+        let mut builder = QueryBuilder::<Postgres>::new("SELECT COUNT(*)");
+        builder.push(" FROM ").push(table.id().quoted());
+        Self {
+            table,
+            builder,
+            binds: Vec::new(),
+            search_columns: Vec::new(),
+            mode: QueryMode::Count,
         }
     }
 
@@ -64,9 +89,32 @@ impl<'a> SelectQuery<'a> {
     /// does not own, or a value that does not parse as its column's type.
     pub fn with_params(&mut self, params: &ListParams) -> Result<&mut Self, AdminError> {
         self.push_where(params)?;
-        self.push_order(params)?;
-        self.push_limit(params)?;
+        if self.mode == QueryMode::Rows {
+            self.push_order(params)?;
+            self.push_limit(params)?;
+        }
         Ok(self)
+    }
+
+    /// Pushes the WHERE clause for search and filters; returns whether one was
+    /// written (the keyset path appends its predicate to it).
+    pub(crate) fn push_predicates(&mut self, params: &ListParams) -> Result<bool, AdminError> {
+        self.push_where(params)
+    }
+
+    /// Pushes one fixed SQL fragment - a keyword sequence, never request text.
+    pub(crate) fn push_keyword(&mut self, fragment: &'static str) {
+        self.builder.push(fragment);
+    }
+
+    /// Pushes one graph-owned, quoted column identifier.
+    pub(crate) fn push_column(&mut self, column: &ColumnInfo) {
+        self.builder.push(column.quoted_name());
+    }
+
+    /// Pushes one typed bind and records it.
+    pub(crate) fn push_value(&mut self, bind: Bind) {
+        self.push_bind(bind);
     }
 
     /// The recorded binds, in placeholder order.
@@ -89,6 +137,21 @@ impl<'a> SelectQuery<'a> {
     pub async fn fetch_all(self, pool: &PgPool) -> Result<Vec<PgRow>, AdminError> {
         let mut builder = self.builder;
         Ok(builder.build().fetch_all(pool).await?)
+    }
+
+    /// Runs the COUNT query and returns the exact number of matching rows.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::Database`] when the query fails, and
+    /// [`AdminError::Internal`] if the server ever reported a negative count.
+    pub async fn fetch_count(self, pool: &PgPool) -> Result<u64, AdminError> {
+        let mut builder = self.builder;
+        let row = builder.build().fetch_one(pool).await?;
+        let count: i64 = row.try_get(0)?;
+        u64::try_from(count).map_err(|_| AdminError::Internal {
+            message: "COUNT(*) returned a negative value".to_owned(),
+        })
     }
 
     /// Pushes `bind` into the builder and records it.
@@ -167,11 +230,11 @@ impl<'a> SelectQuery<'a> {
     }
 
     /// Pushes the WHERE clause for search and filters, when any apply.
-    fn push_where(&mut self, params: &ListParams) -> Result<(), AdminError> {
+    fn push_where(&mut self, params: &ListParams) -> Result<bool, AdminError> {
         let search = params.search().filter(|term| !term.is_empty());
         let has_search = search.is_some_and(|_| !self.searchable_columns().is_empty());
         if !has_search && params.filters().is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         self.builder.push(" WHERE ");
         let mut first = true;
@@ -185,7 +248,7 @@ impl<'a> SelectQuery<'a> {
         for filter in params.filters() {
             self.push_filter(filter, &mut first)?;
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Pushes one parenthesized ILIKE disjunction; the wildcard escape is in
@@ -230,19 +293,7 @@ impl<'a> SelectQuery<'a> {
     /// primary-key columns as tiebreakers (D-07).
     fn push_order(&mut self, params: &ListParams) -> Result<(), AdminError> {
         let table = self.table;
-        let primary = match params.sort() {
-            Some(name) => table.column(name).ok_or_else(|| AdminError::BadRequest {
-                message: format!("unknown sort column {name:?}"),
-            })?,
-            None => table
-                .primary_key()
-                .iter()
-                .find_map(|key| table.column(key))
-                .or_else(|| table.columns().first())
-                .ok_or_else(|| AdminError::Internal {
-                    message: "the relation has no columns to order by".to_owned(),
-                })?,
-        };
+        let primary = sort_column(table, params)?;
         self.builder
             .push(" ORDER BY ")
             .push(primary.quoted_name())
@@ -295,6 +346,27 @@ fn escape_like(term: &str) -> String {
         escaped.push(character);
     }
     escaped
+}
+
+/// The column the page is ordered by: the requested sort, else the first
+/// primary-key column, else the first column (D-07).
+pub(crate) fn sort_column<'a>(
+    table: &'a TableInfo,
+    params: &ListParams,
+) -> Result<&'a ColumnInfo, AdminError> {
+    match params.sort() {
+        Some(name) => table.column(name).ok_or_else(|| AdminError::BadRequest {
+            message: format!("unknown sort column {name:?}"),
+        }),
+        None => table
+            .primary_key()
+            .iter()
+            .find_map(|key| table.column(key))
+            .or_else(|| table.columns().first())
+            .ok_or_else(|| AdminError::Internal {
+                message: "the relation has no columns to order by".to_owned(),
+            }),
+    }
 }
 
 /// Renders one SELECT-list expression without ever concatenating raw SQL.

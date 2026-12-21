@@ -538,6 +538,62 @@ async fn view_without_primary_key_lists() -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
+/// A deep page switches to keyset and the response states the mode.
+#[tokio::test]
+async fn deep_page_uses_keyset() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE many (id bigint PRIMARY KEY, name text NOT NULL);
+         INSERT INTO many (id, name) SELECT n, 'row' FROM generate_series(1, 10050) AS n;",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/many", Some("page=101&per_page=100")).await?;
+    assert!(html.contains("keyset mode"), "{html}");
+    assert!(
+        html.contains("after="),
+        "the next hop carries a cursor: {html}"
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// A NULL-filled sort column loses no row at the keyset boundary: the page
+/// matches PostgreSQL's own `ORDER BY ... NULLS LAST` window exactly.
+#[tokio::test]
+async fn keyset_keeps_null_rows_across_the_boundary() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE scored (id bigint PRIMARY KEY, score integer);
+         INSERT INTO scored (id, score)
+             SELECT n, CASE WHEN n % 7 = 0 THEN NULL ELSE (n % 13) END
+             FROM generate_series(1, 10150) AS n;",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let html = page_html(&panel, "/scored", Some("page=101&per_page=100&sort=score")).await?;
+    let expected: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM scored ORDER BY score ASC NULLS LAST, id ASC OFFSET 10000 LIMIT 100",
+    )
+    .fetch_all(db.pool())
+    .await?;
+    assert_eq!(expected.len(), 100);
+    for id in expected {
+        let cell = format!("<td>{id}</td>");
+        assert_eq!(html.matches(&cell).count(), 1, "row {id} must appear once");
+    }
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// A hostile database value renders escaped inside the page.
 #[tokio::test]
 async fn hostile_db_values_render_escaped() -> Result<(), Box<dyn std::error::Error>> {

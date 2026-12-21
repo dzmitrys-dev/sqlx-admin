@@ -1,12 +1,18 @@
 //! List page orchestration: parameters -> SQL -> rows -> view model.
 
-use sqlx::PgPool;
+use sqlx::{PgPool, postgres::PgRow};
 
 use crate::{
     config::AdminConfig,
     error::AdminError,
-    introspect::{RelationKind, SchemaGraph, TableInfo},
-    query::{SelectQuery, decode_row, params::ListParams},
+    introspect::{ColumnInfo, RelationKind, SchemaGraph, TableInfo},
+    query::{
+        SelectQuery,
+        builder::sort_column,
+        decode_row,
+        keyset::{self, PageMode},
+        params::ListParams,
+    },
     response::AdminResponse,
     ui::templates::{CellView, ListPage, NavItem, Pagination, render},
 };
@@ -17,6 +23,8 @@ const EMPTY_FILTERED: &str = "No rows match your search or filters. Clear them t
 const EMPTY_TABLE: &str = "This table is empty.";
 /// Above this planner estimate the exact `COUNT(*)` is skipped.
 const APPROXIMATE_COUNT_THRESHOLD: u64 = 100_000;
+/// Beyond this many rows into the result a page switches to keyset (D-11).
+pub(crate) const DEEP_PAGE_THRESHOLD: u64 = 10_000;
 
 /// How trustworthy the row total is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,10 +56,31 @@ pub async fn list_page(
     params: &ListParams,
     raw_query: Option<&str>,
 ) -> Result<AdminResponse, AdminError> {
-    let mut query = SelectQuery::new(table);
-    query.with_search_columns(config.search_columns_value());
-    query.with_params(params)?;
-    let rows = query.fetch_all(pool).await?;
+    let mode = keyset::page_mode(
+        params.page().get(),
+        params.per_page().get(),
+        params.after().is_some(),
+        !table.primary_key().is_empty(),
+    );
+    let (rows, count) = match mode {
+        PageMode::Offset => {
+            let rows = offset_rows(pool, table, params, config).await?;
+            let count = row_count(table, config, pool, params).await?;
+            (rows, count)
+        },
+        PageMode::OffsetDeep | PageMode::Keyset => {
+            let rows = match keyset::deep_page(pool, table, params, config.search_columns_value())
+                .await?
+            {
+                Some(rows) => rows,
+                None => offset_rows(pool, table, params, config).await?,
+            };
+            let count = table
+                .estimated_rows()
+                .map_or(Count::Unknown, Count::Approximate);
+            (rows, count)
+        },
+    };
 
     let mut decoded = Vec::with_capacity(rows.len());
     for row in &rows {
@@ -64,8 +93,25 @@ pub async fn list_page(
     }
     let filtered =
         params.search().is_some_and(|term| !term.is_empty()) || !params.filters().is_empty();
-    let count = row_count(table, config, pool, params).await?;
-    let paging = Paging::new(params, count, decoded.len(), config, table, raw_query);
+    let cursor = if mode == PageMode::Offset {
+        None
+    } else {
+        let sort = sort_column(table, params)?;
+        decoded
+            .last()
+            .and_then(|row| anchor_cursor(table, sort, row))
+    };
+    let paging = Paging::new(
+        PageRequest {
+            params,
+            config,
+            table,
+            raw_query,
+        },
+        count,
+        decoded.len(),
+        cursor,
+    );
     let empty_body = decoded.is_empty().then(|| {
         if paging.past_last_page {
             format!("Page {} is past the last page.", params.page().get())
@@ -74,11 +120,6 @@ pub async fn list_page(
         } else {
             EMPTY_TABLE.to_owned()
         }
-    });
-    let pagination = paging.has_pagination.then(|| Pagination {
-        page_label: page_label(params.page().get(), count, paging.total_pages),
-        prev_href: paging.prev_href,
-        next_href: paging.next_href,
     });
 
     render(ListPage {
@@ -93,10 +134,23 @@ pub async fn list_page(
             .collect(),
         rows: decoded,
         empty_body,
-        count_line: count_line(count),
+        count_line: count_line(count, mode),
+        pagination: paging.pagination(params.page().get(), count, mode),
         back_href: paging.back_href,
-        pagination,
     })
+}
+
+/// Runs the plain OFFSET page query.
+async fn offset_rows(
+    pool: &PgPool,
+    table: &TableInfo,
+    params: &ListParams,
+    config: &AdminConfig,
+) -> Result<Vec<PgRow>, AdminError> {
+    let mut query = SelectQuery::new(table);
+    query.with_search_columns(config.search_columns_value());
+    query.with_params(params)?;
+    query.fetch_all(pool).await
 }
 
 /// The row total: the estimate for big relations, an exact COUNT otherwise.
@@ -120,20 +174,30 @@ async fn row_count(
 }
 
 /// The count line above the grid.
-fn count_line(count: Count) -> String {
-    match count {
+fn count_line(count: Count, mode: PageMode) -> String {
+    let base = match count {
         Count::Exact(1) => "1 row".to_owned(),
         Count::Exact(total) => format!("{total} rows"),
         Count::Approximate(estimate) => format!("~{estimate} rows"),
         Count::Unknown => String::new(),
+    };
+    match mode {
+        PageMode::Offset => base,
+        PageMode::OffsetDeep | PageMode::Keyset => {
+            if base.is_empty() {
+                "keyset mode".to_owned()
+            } else {
+                format!("{base} · keyset mode")
+            }
+        },
     }
 }
 
 /// The `Page {n}` / `Page {n} of ~{m}` label.
-fn page_label(page: u64, count: Count, total_pages: u64) -> String {
-    match count {
-        Count::Approximate(_) => format!("Page {page} of ~{total_pages}"),
-        Count::Exact(_) | Count::Unknown => format!("Page {page}"),
+fn page_label(page: u64, count: Count, total_pages: u64, mode: PageMode) -> String {
+    match (count, mode) {
+        (Count::Approximate(_), PageMode::Offset) => format!("Page {page} of ~{total_pages}"),
+        (Count::Exact(_) | Count::Approximate(_) | Count::Unknown, _) => format!("Page {page}"),
     }
 }
 
@@ -143,22 +207,35 @@ struct Paging {
     next_href: Option<String>,
     back_href: Option<String>,
     past_last_page: bool,
-    has_pagination: bool,
     total_pages: u64,
+}
+
+/// The request state page navigation is derived from.
+#[derive(Clone, Copy)]
+struct PageRequest<'a> {
+    params: &'a ListParams,
+    config: &'a AdminConfig,
+    table: &'a TableInfo,
+    raw_query: Option<&'a str>,
 }
 
 impl Paging {
     fn new(
-        params: &ListParams,
+        request: PageRequest<'_>,
         count: Count,
         page_rows: usize,
-        config: &AdminConfig,
-        table: &TableInfo,
-        raw_query: Option<&str>,
+        cursor: Option<String>,
     ) -> Self {
+        let PageRequest {
+            params,
+            config,
+            table,
+            raw_query,
+        } = request;
         let page = params.page().get();
         let per_page = u64::from(params.per_page().get());
         let offset = page.saturating_sub(1).saturating_mul(per_page);
+        let page_is_full = u64::try_from(page_rows).is_ok_and(|rows| rows == per_page);
         let total_pages = match count {
             Count::Exact(total) | Count::Approximate(total) => total.div_ceil(per_page),
             Count::Unknown => page,
@@ -167,18 +244,16 @@ impl Paging {
             Count::Exact(total) | Count::Approximate(total) => page > 1 && offset >= total,
             Count::Unknown => page > 1 && page_rows == 0,
         };
-        let page_is_full = u64::try_from(page_rows).is_ok_and(|rows| rows == per_page);
-        let has_pagination = match count {
-            Count::Unknown => !past_last_page && page_is_full,
-            Count::Exact(_) | Count::Approximate(_) => total_pages > 1,
-        };
         let prev_href =
             (page > 1).then(|| page_href(config, table, raw_query, page.saturating_sub(1)));
-        let next_href = match count {
-            Count::Unknown => (!past_last_page && page_is_full)
-                .then(|| page_href(config, table, raw_query, page.saturating_add(1))),
-            Count::Exact(_) | Count::Approximate(_) => (page < total_pages)
-                .then(|| page_href(config, table, raw_query, page.saturating_add(1))),
+        let next_href = match cursor {
+            Some(cursor) => Some(cursor_href(config, table, raw_query, &cursor)),
+            None => match count {
+                Count::Unknown => (!past_last_page && page_is_full)
+                    .then(|| page_href(config, table, raw_query, page.saturating_add(1))),
+                Count::Exact(_) | Count::Approximate(_) => (page < total_pages)
+                    .then(|| page_href(config, table, raw_query, page.saturating_add(1))),
+            },
         };
         let back_href = past_last_page.then(|| page_href(config, table, raw_query, 1));
         Self {
@@ -186,9 +261,17 @@ impl Paging {
             next_href,
             back_href,
             past_last_page,
-            has_pagination,
             total_pages,
         }
+    }
+
+    fn pagination(&self, page: u64, count: Count, mode: PageMode) -> Option<Pagination> {
+        let has_pagination = self.prev_href.is_some() || self.next_href.is_some();
+        has_pagination.then(|| Pagination {
+            page_label: page_label(page, count, self.total_pages, mode),
+            prev_href: self.prev_href.clone(),
+            next_href: self.next_href.clone(),
+        })
     }
 }
 
@@ -199,19 +282,67 @@ fn page_href(
     raw_query: Option<&str>,
     page: u64,
 ) -> String {
-    let mut parts: Vec<&str> = raw_query
+    let mut parts: Vec<String> = raw_query
         .unwrap_or_default()
         .split('&')
-        .filter(|part| !part.is_empty() && !part.starts_with("page="))
+        .filter(|part| {
+            !part.is_empty() && !part.starts_with("page=") && !part.starts_with("after=")
+        })
+        .map(str::to_owned)
         .collect();
-    let page_part = format!("page={page}");
-    parts.push(&page_part);
+    parts.push(format!("page={page}"));
     format!(
         "{}/{}?{}",
         config.base_path_value(),
         table.id().name(),
         parts.join("&")
     )
+}
+
+/// The list URL continuing from `cursor`.
+fn cursor_href(
+    config: &AdminConfig,
+    table: &TableInfo,
+    raw_query: Option<&str>,
+    cursor: &str,
+) -> String {
+    let mut parts: Vec<String> = raw_query
+        .unwrap_or_default()
+        .split('&')
+        .filter(|part| {
+            !part.is_empty() && !part.starts_with("page=") && !part.starts_with("after=")
+        })
+        .map(str::to_owned)
+        .collect();
+    parts.push(format!("after={cursor}"));
+    format!(
+        "{}/{}?{}",
+        config.base_path_value(),
+        table.id().name(),
+        parts.join("&")
+    )
+}
+
+/// The encoded cursor of one decoded row, when every key value is present.
+fn anchor_cursor(table: &TableInfo, sort: &ColumnInfo, row: &[CellView]) -> Option<String> {
+    let value = |name: &str| -> Option<Option<String>> {
+        let index = table
+            .columns()
+            .iter()
+            .position(|column| column.name() == name)?;
+        let cell = row.get(index)?;
+        Some(if cell.is_null {
+            None
+        } else {
+            Some(cell.text.clone())
+        })
+    };
+    let sort_value = value(sort.name())?;
+    let mut keys = Vec::with_capacity(table.primary_key().len());
+    for key in table.primary_key() {
+        keys.push(value(key)??);
+    }
+    Some(keyset::Anchor::new(sort_value, keys).encode())
 }
 
 /// The sidebar entries for `graph`, marking `active` as the current relation.

@@ -184,6 +184,7 @@ pub struct ListParams {
     dir: SortDir,
     search: Option<String>,
     filters: Vec<Filter>,
+    after: Option<String>,
 }
 
 impl Default for ListParams {
@@ -195,6 +196,7 @@ impl Default for ListParams {
             dir: SortDir::Asc,
             search: None,
             filters: Vec::new(),
+            after: None,
         }
     }
 }
@@ -226,6 +228,7 @@ impl ListParams {
                 "sort" => params.sort = Some(value),
                 "dir" => params.dir = SortDir::parse(&value)?,
                 "q" => params.search = Some(value),
+                "after" => params.after = Some(value),
                 filter if filter.starts_with("filter[") => {
                     params.filters.push(parse_filter(filter, value)?);
                 },
@@ -270,6 +273,12 @@ impl ListParams {
     #[must_use]
     pub fn filters(&self) -> &[Filter] {
         &self.filters
+    }
+
+    /// The opaque keyset cursor, when the URL carries one.
+    #[must_use]
+    pub fn after(&self) -> Option<&str> {
+        self.after.as_deref()
     }
 }
 
