@@ -160,8 +160,15 @@ pub fn parse_value(column: &ColumnInfo, raw: &str) -> Result<Bind, AdminError> {
         .map(Bind::Timestamp)
         .map_err(|_| invalid("an ISO timestamp (YYYY-MM-DDTHH:MM:SS)")),
         "timestamptz" => OffsetDateTime::parse(raw, &Rfc3339)
+            .or_else(|_| {
+                PrimitiveDateTime::parse(
+                    raw,
+                    format_description!("[year]-[month]-[day]T[hour]:[minute]:[second]"),
+                )
+                .map(PrimitiveDateTime::assume_utc)
+            })
             .map(Bind::TimestampTz)
-            .map_err(|_| invalid("an RFC 3339 timestamp")),
+            .map_err(|_| invalid("an RFC 3339 timestamp or YYYY-MM-DDTHH:MM:SS (UTC)")),
         "json" | "jsonb" => serde_json::from_str(raw)
             .map(Bind::Json)
             .map_err(|_| invalid("valid JSON")),

@@ -84,7 +84,7 @@ mod tests {
     #[test]
     fn woff2_is_a_font() {
         assert_eq!(
-            content_type("fonts/fira-sans-latin-400-normal.woff2"),
+            content_type("fonts/geist-sans-latin-400-normal.woff2"),
             "font/woff2"
         );
     }

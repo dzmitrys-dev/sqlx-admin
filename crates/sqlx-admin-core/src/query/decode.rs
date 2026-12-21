@@ -9,6 +9,7 @@ use std::fmt;
 use sqlx::{Column, Row, TypeInfo, ValueRef, postgres::PgRow};
 
 use crate::error::AdminError;
+use time::macros::format_description;
 
 /// One decoded cell, ready for rendering.
 #[derive(Debug, Clone, PartialEq)]
@@ -94,12 +95,27 @@ pub fn decode_row(row: &PgRow) -> Result<Vec<Cell>, AdminError> {
             "FLOAT8" => Cell::Float(row.try_get(index)?),
             "NUMERIC" => Cell::Numeric(row.try_get::<rust_decimal::Decimal, _>(index)?.to_string()),
             "UUID" => Cell::Uuid(row.try_get::<uuid::Uuid, _>(index)?.to_string()),
-            "TIMESTAMP" => Cell::Timestamp(
-                row.try_get::<time::PrimitiveDateTime, _>(index)?
-                    .to_string(),
-            ),
+            "TIMESTAMP" => {
+                let value = row.try_get::<time::PrimitiveDateTime, _>(index)?;
+                Cell::Timestamp(
+                    value
+                        .format(format_description!(
+                            "[year]-[month]-[day]T[hour]:[minute]:[second]"
+                        ))
+                        .map_err(|_| AdminError::Internal {
+                            message: "a timestamp could not be formatted".to_owned(),
+                        })?,
+                )
+            },
             "TIMESTAMPTZ" => {
-                Cell::Timestamp(row.try_get::<time::OffsetDateTime, _>(index)?.to_string())
+                let value = row.try_get::<time::OffsetDateTime, _>(index)?;
+                Cell::Timestamp(
+                    value
+                        .format(&time::format_description::well_known::Rfc3339)
+                        .map_err(|_| AdminError::Internal {
+                            message: "a timestamptz could not be formatted".to_owned(),
+                        })?,
+                )
             },
             "JSON" | "JSONB" => Cell::Json(row.try_get::<serde_json::Value, _>(index)?.to_string()),
             _ => Cell::Text(row.try_get(index)?),

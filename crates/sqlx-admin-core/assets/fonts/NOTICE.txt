@@ -1,3 +1,1 @@
-Phosphor Icons - source: https://github.com/phosphor-icons/core (regular weight, MIT)
-
-Fira Sans/Fira Code - source: https://github.com/google/fonts (woff2 via @fontsource 5.x)
+Geist/Geist Mono - source: https://github.com/vercel/geist-font (woff2 via @fontsource 5.x)

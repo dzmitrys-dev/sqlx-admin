@@ -348,6 +348,12 @@ impl FormFieldView {
             },
         };
         let value = field.value_text().to_owned();
+        let value = match field.widget() {
+            // datetime-local rejects an offset; keep the first 19 characters
+            // (YYYY-MM-DDTHH:MM:SS), which both timestamp forms start with.
+            Widget::DateTime => value.get(..19).unwrap_or(value.as_str()).to_owned(),
+            _ => value,
+        };
         let variants = field
             .variants()
             .iter()
