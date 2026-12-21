@@ -7,6 +7,14 @@
 
 use crate::error::AdminError;
 
+/// The path-segment character set: unreserved characters stay literal, so the
+/// codec keeps `~` as the separator while `%` is re-escaped for the URL layer.
+const PATH_SEGMENT: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
+
 /// A primary key as its ordered component values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrimaryKey(Vec<String>);
@@ -39,24 +47,60 @@ impl PrimaryKey {
     /// Encodes the key for one URL path segment.
     #[must_use]
     pub fn encode(&self) -> String {
-        self.0.join("~")
+        self.0
+            .iter()
+            .map(|part| part.replace('%', "%25").replace('~', "%7E"))
+            .collect::<Vec<_>>()
+            .join("~")
     }
 
     /// Decodes a path segment produced by [`PrimaryKey::encode`].
     ///
     /// # Errors
     ///
-    /// Returns [`AdminError::BadRequest`] when a component is not valid
-    /// UTF-8 after unescaping.
+    /// Returns [`AdminError::BadRequest`] when a component carries an escape
+    /// the codec never produces.
     pub fn decode(raw: &str) -> Result<Self, AdminError> {
-        Ok(Self(raw.split('~').map(str::to_owned).collect()))
+        Ok(Self(
+            raw.split('~')
+                .map(decode_part)
+                .collect::<Result<Vec<_>, _>>()?,
+        ))
     }
 
     /// The detail URL of this key: the only place a detail URL is built.
+    ///
+    /// The codec output is percent-encoded once more for the URL, so the
+    /// router's single decode hands the codec back its exact text.
     #[must_use]
     pub fn href(&self, base_path: &str, table: &str) -> String {
-        format!("{base_path}/{table}/{}", self.encode())
+        let encoded = self.encode();
+        let segment = percent_encoding::utf8_percent_encode(&encoded, PATH_SEGMENT);
+        format!("{base_path}/{table}/{segment}")
     }
+}
+
+/// Decodes one component in a single left-to-right pass.
+fn decode_part(part: &str) -> Result<String, AdminError> {
+    let mut decoded = String::with_capacity(part.len());
+    let mut characters = part.chars();
+    while let Some(character) = characters.next() {
+        if character != '%' {
+            decoded.push(character);
+            continue;
+        }
+        let escape: String = characters.by_ref().take(2).collect();
+        match escape.as_str() {
+            "25" => decoded.push('%'),
+            "7E" => decoded.push('~'),
+            _ => {
+                return Err(AdminError::BadRequest {
+                    message: "malformed primary key escape".to_owned(),
+                });
+            },
+        }
+    }
+    Ok(decoded)
 }
 
 #[cfg(test)]
