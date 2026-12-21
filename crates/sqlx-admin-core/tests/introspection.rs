@@ -15,7 +15,7 @@ mod support;
 
 use sqlx_admin_core::{
     config::AdminConfig,
-    introspect::{RelationKind, TableInfo},
+    introspect::{ColumnInfo, RelationKind, TableInfo},
     panel::AdminPanel,
 };
 use support::TestDb;
@@ -87,6 +87,144 @@ async fn discovers_only_browsable_relations() -> Result<(), Box<dyn std::error::
             .tables()
             .all(|table| table.id().schema() == db.schema()),
         "introspection must stay inside the allowed schema"
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Column metadata round-trips the catalog: readable type, udt name,
+/// nullability, default, primary-key flag and declared length.
+#[tokio::test]
+async fn column_metadata_is_complete() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TYPE order_status AS ENUM ('pending', 'paid', 'shipped');
+         CREATE TABLE orders (
+             id bigint PRIMARY KEY,
+             code varchar(64) NOT NULL,
+             note text DEFAULT 'n/a',
+             status order_status NOT NULL
+         );",
+    )
+    .await?;
+    let config = AdminConfig::default().allowed_schemas(vec![db.schema().to_owned()]);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+    let graph = panel.schema_snapshot()?;
+    let orders = graph.table("orders").expect("orders must be browsable");
+
+    let code = orders.column("code").expect("code column");
+    assert_eq!(code.data_type(), "character varying(64)");
+    assert_eq!(code.max_length(), Some(64_i32));
+
+    let note = orders.column("note").expect("note column");
+    assert!(note.is_nullable());
+    assert_eq!(note.column_default(), Some("'n/a'::text"));
+
+    let status = orders.column("status").expect("status column");
+    assert_eq!(status.udt_name(), "order_status");
+    assert_eq!(status.data_type(), "order_status");
+
+    let id = orders.column("id").expect("id column");
+    assert!(id.is_primary_key());
+    assert_eq!(orders.primary_key().len(), 1);
+    assert_eq!(orders.primary_key().first().map(String::as_str), Some("id"));
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Foreign keys keep their child/parent column order, composite included, and
+/// the parent carries a display column.
+#[tokio::test]
+async fn foreign_keys_map_to_parents() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE organizations (
+             id bigint NOT NULL,
+             owner_id bigint NOT NULL,
+             name text NOT NULL,
+             PRIMARY KEY (id, owner_id)
+         );
+         CREATE TABLE customers (id bigint PRIMARY KEY, name text NOT NULL);
+         CREATE TABLE orders (
+             id bigint PRIMARY KEY,
+             customer_id bigint NOT NULL REFERENCES customers (id),
+             org_id bigint NOT NULL,
+             owner_id bigint NOT NULL,
+             CONSTRAINT orders_org_fk
+                 FOREIGN KEY (org_id, owner_id) REFERENCES organizations (id, owner_id)
+         );",
+    )
+    .await?;
+    let config = AdminConfig::default().allowed_schemas(vec![db.schema().to_owned()]);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+    let graph = panel.schema_snapshot()?;
+    let orders = graph.table("orders").expect("orders must be browsable");
+
+    let single = orders
+        .foreign_keys()
+        .iter()
+        .find(|fk| fk.constraint_name() == "orders_customer_id_fkey")
+        .expect("the single-column FK must be introspected");
+    assert_eq!(single.columns().to_vec(), ["customer_id"]);
+    assert_eq!(single.parent_columns().to_vec(), ["id"]);
+    assert_eq!(single.parent().name(), "customers");
+    assert_eq!(single.parent().schema(), db.schema());
+
+    let composite = orders
+        .foreign_keys()
+        .iter()
+        .find(|fk| fk.constraint_name() == "orders_org_fk")
+        .expect("the composite FK must be introspected");
+    assert_eq!(composite.columns().to_vec(), ["org_id", "owner_id"]);
+    assert_eq!(composite.parent_columns().to_vec(), ["id", "owner_id"]);
+    assert_eq!(composite.parent().name(), "organizations");
+
+    let organizations = graph
+        .table("organizations")
+        .expect("organizations must be browsable");
+    assert_eq!(
+        organizations.display_column().map(ColumnInfo::name),
+        Some("name")
+    );
+
+    db.teardown().await;
+    Ok(())
+}
+
+/// Enum variants keep `enumsortorder` (declared order, not alphabetical) and an
+/// unused enum never reaches the graph.
+#[tokio::test]
+async fn enum_variants_are_ordered() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TYPE order_status AS ENUM ('pending', 'paid', 'shipped');
+         CREATE TYPE unused_status AS ENUM ('on', 'off');
+         CREATE TABLE orders (id bigint PRIMARY KEY, status order_status NOT NULL);
+         CREATE TABLE tickets (id bigint PRIMARY KEY, status order_status NOT NULL);",
+    )
+    .await?;
+    let config = AdminConfig::default().allowed_schemas(vec![db.schema().to_owned()]);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+    let graph = panel.schema_snapshot()?;
+
+    let variants: Vec<&str> = graph
+        .enum_variants("order_status")
+        .expect("order_status is used by two tables")
+        .iter()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(variants, ["pending", "paid", "shipped"]);
+    assert!(
+        graph.enum_variants("unused_status").is_none(),
+        "an enum no browsable column uses stays out of the graph"
     );
 
     db.teardown().await;
