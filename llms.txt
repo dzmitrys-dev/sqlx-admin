@@ -6,7 +6,7 @@ Base URL: https://dzmitrys-dev.github.io/sqlx-admin/
 
 Independent community crate built for SQLx - not officially affiliated with LaunchBadge or the core SQLx team.
 
-Pre-release: this repository currently contains the specification and documentation. The Cargo workspace is built in phases described in SPEC.md; no crates are published yet.
+Released: v0.1.0 is on crates.io - all five crates (core, macros, both adapters and the umbrella).
 
 Important notes:
 
@@ -16,7 +16,7 @@ Important notes:
 - The audit trail (`_admin_audit_logs`) is recorded transactionally and browsable at `/audit-logs` with before/after diffs.
 - All UI work follows the ui-ux-pro-max skill: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
 
-### Crates (planned for v0.1.0)
+### Crates (v0.1.0)
 
 - `sqlx-admin`: umbrella facade with `axum`, `actix`, `audit-log` and `macros` features.
 - `sqlx-admin-core`: framework-agnostic engine - PostgreSQL introspection, QueryBuilder, Askama UI, embedded assets, CSRF, audit logging.

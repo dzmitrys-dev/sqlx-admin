@@ -37,8 +37,8 @@ PostgreSQL records.
 
 ## Status
 
-Pre-release. The repository currently contains the specification and documentation; the Cargo
-workspace is built in phases. See [Development](development.md) for the roadmap and the toolchain.
+Released: `v0.1.0` is on crates.io (core, macros, both adapters and the umbrella). See
+[Development](development.md) for the toolchain and the roadmap history.
 
 ## Next steps
 

@@ -19,8 +19,9 @@ checkout once the workspace exists.
 
 ## 1. Add the dependency
 
-The crates are not published yet; depend on the workspace by path until the
-first release.
+```shell
+cargo add sqlx-admin --features axum    # or: --features actix
+```
 
 ## 2. Build the panel
 
