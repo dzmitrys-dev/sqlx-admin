@@ -136,7 +136,8 @@ Plans:
   3. PostgreSQL constraint violations (unique, foreign key, not-null) appear as field-level messages while the submitted values stay in the form.
   4. A mutation without a valid HMAC-signed CSRF token is rejected; the token travels via `<meta>` + `HttpOnly; SameSite=Strict` cookie and is verified from `X-CSRF-Token` in core.
   5. With `read_only(true)` every mutation returns 403 (proven by tests, not hidden buttons), and writes to masked columns are rejected.
-**Plans**: 6/6 plans executed
+**Plans**: 7/7 plans executed
+- [x] 04-07-PLAN.md
 - [x] 04-06-PLAN.md
 - [x] 04-05-PLAN.md
 - [x] 04-04-PLAN.md
@@ -182,6 +183,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
 | 2. Dual-Framework Walking Skeleton | 5/5 | Complete    | 2026-12-20 |
 | 3. Schema Introspection & Read-Only Browser | 13/13 | In Progress | - |
-| 4. CRUD Write Paths | 6/6 | In Progress | - |
+| 4. CRUD Write Paths | 7/7 | In Progress | - |
 | 5. Security Guardrails & Audit | 0/0 | Not started | - |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 0/0 | Not started | - |
