@@ -7,6 +7,7 @@ pub mod detail;
 pub mod keyset;
 pub mod list;
 mod params;
+pub mod primary_key;
 
 pub use bind::{Bind, is_string_type, parse_value};
 pub use builder::SelectQuery;
