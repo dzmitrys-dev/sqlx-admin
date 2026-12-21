@@ -13,6 +13,7 @@ Important notes:
 - MSRV is Rust 1.94+ with edition 2024 (matches SQLx 0.9).
 - The public API is a framework-agnostic `AdminPanel` mounted through either `into_axum_router("/admin")` or `into_actix_scope("/admin")`: the base path is an argument, and the returned router/scope already carries the mount prefix.
 - PostgreSQL is the only supported database in v0.1.
+- The audit trail (`_admin_audit_logs`) is recorded transactionally and browsable at `/audit-logs` with before/after diffs.
 - All UI work follows the ui-ux-pro-max skill: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
 
 ### Crates (planned for v0.1.0)

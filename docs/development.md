@@ -74,8 +74,9 @@ out=$(cargo tree -p sqlx-admin-core -e normal,dev) && ! grep -Eq ' (axum|actix-w
 cargo deny check
 cargo audit
 docker compose up -d                     # ephemeral PostgreSQL for integration tests
-cargo run --example axum-saas-demo        # http://localhost:3000/admin
-cargo run --example actix-saas-demo       # http://localhost:3000/admin
+DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test --all-features
+cargo run -p axum-saas-demo               # http://127.0.0.1:3000/admin
+cargo run -p actix-saas-demo              # http://127.0.0.1:3001/admin
 ```
 
 Integration tests that need a database use an ephemeral PostgreSQL instance. Never point them at a

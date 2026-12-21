@@ -72,6 +72,9 @@ the v0.1 API designed in [SPEC.md](SPEC.md); the crates are not published yet (s
 - **Zero build step** - Askama templates and `rust-embed` assets (CSS, Alpine.js, icons) compile
   into your binary. No Node.js, npm, webpack or Vite.
 - **ORM-free** - works with your existing SQLx `PgPool`; keep your data layer exactly as it is.
+- **Audited writes** - every mutation records an attributed before/after row in
+  `_admin_audit_logs` inside the same transaction, browsable and diffable at
+  `/audit-logs`.
 - **Type-aware forms** - `uuid`, integers, decimals, booleans, text, timestamps, JSON/JSONB and
   enums map to the right HTML input with client-side validation.
 
@@ -101,11 +104,11 @@ and column is resolved inside `sqlx-admin-core`.
 
 | Crate | Role | Status |
 | --- | --- | --- |
-| `sqlx-admin` | Umbrella facade re-exporting core and feature-gated adapters | Planned |
-| `sqlx-admin-core` | Framework-agnostic engine: introspection, queries, Askama UI, assets, security, audit | Planned |
-| `sqlx-admin-axum` | Thin Axum 0.8 adapter | Planned |
-| `sqlx-admin-actix` | Thin Actix-web 4 adapter | Planned |
-| `sqlx-admin-macros` | Optional `#[derive(AdminResource)]` proc macro | Planned |
+| `sqlx-admin` | Umbrella facade re-exporting core, the adapters and the derive behind features | Implemented (unpublished) |
+| `sqlx-admin-core` | Framework-agnostic engine: introspection, queries, Askama UI, assets, security, audit | Implemented (unpublished) |
+| `sqlx-admin-axum` | Thin Axum 0.8 adapter | Implemented (unpublished) |
+| `sqlx-admin-actix` | Thin Actix-web 4 adapter | Implemented (unpublished) |
+| `sqlx-admin-macros` | Optional `#[derive(AdminResource)]` proc macro | Implemented (unpublished) |
 | `sqlx-admin-e2e` | Unpublished shared parity suite: one request table runs unchanged against both adapters and must match the core dispatcher | Internal (unpublished) |
 
 ## Documentation
@@ -142,8 +145,8 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 docker compose up -d
 DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test --all-features
-cargo run --example axum-saas-demo     # http://localhost:3000/admin
-cargo run --example actix-saas-demo    # http://localhost:3000/admin
+cargo run -p axum-saas-demo     # http://127.0.0.1:3000/admin
+cargo run -p actix-saas-demo    # http://127.0.0.1:3001/admin
 ```
 
 The DB-backed tests (introspection, list/detail pages, adapter parity) skip cleanly when

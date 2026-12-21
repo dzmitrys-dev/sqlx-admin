@@ -94,7 +94,10 @@ With the `audit-log` feature, every mutation writes a row to
 | `after_json` | Row state after the change. |
 | `created_at` | Timestamp. |
 
-A failed mutation rolls back both the data change and its audit entry.
+A failed mutation rolls back both the data change and its audit entry. The
+engine creates `_admin_audit_logs` on connect and keeps it out of the schema
+graph; `/audit-logs` lists the newest entries (filterable by table, actor and
+action) and opens each entry's before/after JSON in a drawer as inert text.
 
 ## What you must provide
 

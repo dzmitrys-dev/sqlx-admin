@@ -6,6 +6,8 @@ Independent community crate built for SQLx - not officially affiliated with Laun
 
 Pre-release: the crates are not published yet and the API can change. The repository specification (`SPEC.md`) is the source of truth.
 
+The audit trail (`_admin_audit_logs`) is recorded transactionally and browsable at `/audit-logs` with before/after diffs.
+
 ### A polite request
 
 If sqlx-admin made your day a little easier, we would be very grateful for a GitHub star - for a
