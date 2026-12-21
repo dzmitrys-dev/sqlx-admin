@@ -11,11 +11,11 @@ use crate::{
         builder::sort_column,
         decode_row,
         keyset::{self, PageMode},
-        params::ListParams,
+        params::{ListParams, SortDir},
         primary_key::PrimaryKey,
     },
     response::AdminResponse,
-    ui::templates::{CellLink, CellView, ListPage, NavItem, Pagination, render},
+    ui::templates::{CellLink, CellView, ColumnHeader, ListPage, NavItem, Pagination, render},
 };
 
 /// The empty-state body when filters or a search narrow the page.
@@ -94,10 +94,10 @@ pub async fn list_page(
     }
     let filtered =
         params.search().is_some_and(|term| !term.is_empty()) || !params.filters().is_empty();
+    let sort = sort_column(table, params)?;
     let cursor = if mode == PageMode::Offset {
         None
     } else {
-        let sort = sort_column(table, params)?;
         decoded
             .last()
             .and_then(|row| anchor_cursor(table, sort, row))
@@ -128,6 +128,21 @@ pub async fn list_page(
         nav_items: nav_items(config, graph, table.id().name()),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
+        headers: table
+            .columns()
+            .iter()
+            .map(|column| ColumnHeader {
+                name: column.name().to_owned(),
+                aria_sort: if column.name() == sort.name() {
+                    match params.dir() {
+                        SortDir::Asc => "ascending",
+                        SortDir::Desc => "descending",
+                    }
+                } else {
+                    "none"
+                },
+            })
+            .collect(),
         columns: table
             .columns()
             .iter()
@@ -136,6 +151,15 @@ pub async fn list_page(
         rows: decoded,
         empty_body,
         count_line: count_line(count, mode),
+        search_value: params.search().unwrap_or_default().to_owned(),
+        sort_value: params.sort().unwrap_or_default().to_owned(),
+        dir_value: match params.dir() {
+            SortDir::Asc => "asc",
+            SortDir::Desc => "desc",
+        },
+        per_page: params.per_page().get(),
+        has_filters: !params.filters().is_empty(),
+        clear_href: format!("{}/{}", config.base_path_value(), table.id().name()),
         pagination: paging.pagination(params.page().get(), count, mode),
         back_href: paging.back_href,
     })

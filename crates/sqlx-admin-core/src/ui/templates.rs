@@ -62,6 +62,14 @@ pub(crate) struct LayoutPage {
     pub(crate) nav_is_empty: bool,
 }
 
+/// One sortable column header.
+pub(crate) struct ColumnHeader {
+    /// The column name.
+    pub(crate) name: String,
+    /// The `aria-sort` state of this header.
+    pub(crate) aria_sort: &'static str,
+}
+
 /// The list page: one relation's rows as a grid.
 #[derive(Template)]
 #[template(path = "list.html")]
@@ -74,7 +82,9 @@ pub(crate) struct ListPage {
     pub(crate) nav_is_empty: bool,
     /// The relation being listed.
     pub(crate) table_name: String,
-    /// Column headers in catalog order.
+    /// Column headers in catalog order, with their sort state.
+    pub(crate) headers: Vec<ColumnHeader>,
+    /// Column names for the filter picker.
     pub(crate) columns: Vec<String>,
     /// Decoded rows in query order.
     pub(crate) rows: Vec<Vec<CellView>>,
@@ -82,6 +92,18 @@ pub(crate) struct ListPage {
     pub(crate) empty_body: Option<String>,
     /// The count line above the grid.
     pub(crate) count_line: String,
+    /// The submitted search term, echoed into the form.
+    pub(crate) search_value: String,
+    /// The active sort column, echoed into the form.
+    pub(crate) sort_value: String,
+    /// The active sort direction (`asc` or `desc`).
+    pub(crate) dir_value: &'static str,
+    /// The effective page size.
+    pub(crate) per_page: u32,
+    /// Whether the request carried filters (drives `Clear filters`).
+    pub(crate) has_filters: bool,
+    /// Link to the unfiltered list.
+    pub(crate) clear_href: String,
     /// Link back to the first page when the requested page is past the end.
     pub(crate) back_href: Option<String>,
     /// The pagination widget, present only when navigation is possible.
@@ -180,6 +202,28 @@ mod tests {
         body_text(response.body)
     }
 
+    fn list_page(rows: Vec<Vec<super::CellView>>) -> ListPage {
+        ListPage {
+            base_path: String::new(),
+            nav_items: Vec::new(),
+            nav_is_empty: true,
+            table_name: "users".to_owned(),
+            headers: Vec::new(),
+            columns: Vec::new(),
+            rows,
+            empty_body: None,
+            count_line: "1 row".to_owned(),
+            search_value: String::new(),
+            sort_value: String::new(),
+            dir_value: "asc",
+            per_page: 25,
+            has_filters: false,
+            clear_href: "/users".to_owned(),
+            back_href: None,
+            pagination: None,
+        }
+    }
+
     /// Extracts the HTML body of a rendered response.
     fn body_text(body: crate::response::ResponseBody) -> String {
         match body {
@@ -217,16 +261,10 @@ mod tests {
             is_active: true,
         };
         let page = ListPage {
-            base_path: String::new(),
             nav_items: vec![active],
             nav_is_empty: false,
-            table_name: "users".to_owned(),
             columns: vec!["id".to_owned(), "name".to_owned()],
-            rows: vec![vec![cell("1"), cell("ada")]],
-            empty_body: None,
-            count_line: "1 row".to_owned(),
-            back_href: None,
-            pagination: None,
+            ..list_page(vec![vec![cell("1"), cell("ada")]])
         };
         let html = body_text(render(page).expect("the list renders").body);
         assert!(html.contains("users"));
@@ -237,16 +275,9 @@ mod tests {
     #[test]
     fn hostile_values_are_escaped() {
         let page = ListPage {
-            base_path: String::new(),
-            nav_items: Vec::new(),
-            nav_is_empty: true,
-            table_name: "users".to_owned(),
             columns: vec!["name".to_owned()],
             rows: vec![vec![cell("<script>alert(1)</script>")]],
-            empty_body: None,
-            count_line: "1 row".to_owned(),
-            back_href: None,
-            pagination: None,
+            ..list_page(Vec::new())
         };
         let html = body_text(render(page).expect("the list renders").body);
         assert!(!html.contains("<script>alert(1)</script>"));

@@ -177,7 +177,35 @@ td,
 }
 
 .sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   margin-top: auto;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem;
+  color: var(--fg);
+  font: inherit;
+  background: none;
+  border: 1px solid var(--control-border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.theme-icon--moon {
+  display: none;
+}
+
+[data-theme="light"] .theme-icon--sun {
+  display: none;
+}
+
+[data-theme="light"] .theme-icon--moon {
+  display: block;
 }
 
 .badge {

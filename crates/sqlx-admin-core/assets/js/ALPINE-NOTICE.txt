@@ -1,0 +1,4 @@
+Alpine.js CSP build @alpinejs/csp 3.17.6
+Source: https://www.npmjs.com/package/@alpinejs/csp (official package, github.com/alpinejs/alpine)
+File: dist/cdn.min.js, sha256 4f1fac7f289fcd8ef4d00f8d0d99a002afe0bcc98c8807bc585b0992bf7fc892
+The official build ships no banner; the file is vendored byte-for-byte and the MIT license is in ALPINE-LICENSE.txt.

@@ -1,50 +1,104 @@
 {% extends "layout.html" %}
 {% block title %}{{ table_name }} - sqlx-admin{% endblock %}
 {% block content %}
-<header class="page-header">
-  <h1>{{ table_name }}</h1>
-  <p class="count-line">{{ count_line }}</p>
-</header>
-<div class="table-wrap">
-  <table>
-    <caption>{{ table_name }}</caption>
-    <thead>
-      <tr>
+<div class="list-page" x-data="dataTable">
+  <header class="page-header">
+    <h1>{{ table_name }}</h1>
+    <p class="count-line">{{ count_line }}</p>
+  </header>
+  <form id="list-form" class="toolbar" method="get" action="{{ base_path }}/{{ table_name }}">
+    <div class="field">
+      <label for="search">Search</label>
+      <input id="search" name="q" type="search" placeholder="Search across text columns" x-model="q" value="{{ search_value }}">
+    </div>
+    <input type="hidden" name="sort" value="{{ sort_value }}">
+    <input type="hidden" name="dir" value="{{ dir_value }}">
+    <div class="field">
+      <label for="per-page">Rows per page</label>
+      <select id="per-page" name="per_page" x-model.number="perPage" @change="syncUrl()">
+        <option value="10"{% if per_page == 10 %} selected{% endif %}>10</option>
+        <option value="25"{% if per_page == 25 %} selected{% endif %}>25</option>
+        <option value="50"{% if per_page == 50 %} selected{% endif %}>50</option>
+        <option value="100"{% if per_page == 100 %} selected{% endif %}>100</option>
+      </select>
+    </div>
+    <button type="button" class="button" @click="toggleFilters()">Add filter</button>
+    <fieldset class="filter-row" x-show="showFilters">
+      <legend>Filter</legend>
+      <select x-model="draft.column" aria-label="Filter column">
+        <option value="">Choose a column</option>
         {% for column in columns %}
-        <th scope="col">{{ column }}</th>
+        <option value="{{ column }}">{{ column }}</option>
         {% endfor %}
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in rows %}
-      <tr>
-        {% for cell in row %}
-        <td{% if cell.is_null %} class="null" title="SQL NULL"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+      </select>
+      <select x-model="draft.op" aria-label="Filter operator">
+        <option value="eq">eq</option>
+        <option value="contains">contains</option>
+        <option value="gt">gt</option>
+        <option value="lt">lt</option>
+        <option value="isnull">is null</option>
+      </select>
+      <input x-model="draft.value" x-show="valueVisible" type="text" aria-label="Filter value">
+      <button type="button" class="button" @click="addFilter()">Add</button>
+    </fieldset>
+    <ul class="chips" x-show="hasFilters">
+      <template x-for="(filter, index) in filters" :key="index">
+        <li class="chip">
+          <span x-text="chipLabel(filter)"></span>
+          <button type="button" @click="removeFilter(index)" :aria-label="removeLabel(filter)">x</button>
+        </li>
+      </template>
+    </ul>
+    <div class="toolbar-actions">
+      <button type="submit" class="button button--primary">Apply filters</button>
+      {% if has_filters %}
+      <a class="button" href="{{ clear_href }}">Clear filters</a>
+      {% endif %}
+    </div>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <caption>{{ table_name }}</caption>
+      <thead>
+        <tr>
+          {% for header in headers %}
+          <th scope="col" aria-sort="{{ header.aria_sort }}">
+            <button type="submit" form="list-form" name="sort" value="{{ header.name }}" aria-label="Sort by {{ header.name }}" @click.prevent="setSort($event)">{{ header.name }}</button>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% for cell in row %}
+          <td{% if cell.is_null %} class="null" title="SQL NULL"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+          {% endfor %}
+        </tr>
         {% endfor %}
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </tbody>
+    </table>
+  </div>
+  {% if let Some(body) = empty_body %}
+  <section class="empty-state">
+    <h2>No rows found</h2>
+    <p>{{ body }}{% if let Some(href) = back_href %} <a href="{{ href }}">Back to page 1</a>{% endif %}</p>
+  </section>
+  {% endif %}
+  {% if let Some(pagination) = pagination %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if let Some(href) = pagination.prev_href %}
+    <a class="page-link" href="{{ href }}">Previous</a>
+    {% else %}
+    <span class="page-link" aria-disabled="true">Previous</span>
+    {% endif %}
+    <span class="page-current">{{ pagination.page_label }}</span>
+    {% if let Some(href) = pagination.next_href %}
+    <a class="page-link" href="{{ href }}">Next</a>
+    {% else %}
+    <span class="page-link" aria-disabled="true">Next</span>
+    {% endif %}
+  </nav>
+  {% endif %}
 </div>
-{% if let Some(body) = empty_body %}
-<section class="empty-state">
-  <h2>No rows found</h2>
-  <p>{{ body }}{% if let Some(href) = back_href %} <a href="{{ href }}">Back to page 1</a>{% endif %}</p>
-</section>
-{% endif %}
-{% if let Some(pagination) = pagination %}
-<nav class="pagination" aria-label="Pagination">
-  {% if let Some(href) = pagination.prev_href %}
-  <a class="page-link" href="{{ href }}">Previous</a>
-  {% else %}
-  <span class="page-link" aria-disabled="true">Previous</span>
-  {% endif %}
-  <span class="page-current">{{ pagination.page_label }}</span>
-  {% if let Some(href) = pagination.next_href %}
-  <a class="page-link" href="{{ href }}">Next</a>
-  {% else %}
-  <span class="page-link" aria-disabled="true">Next</span>
-  {% endif %}
-</nav>
-{% endif %}
 {% endblock %}
