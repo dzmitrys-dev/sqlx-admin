@@ -36,39 +36,11 @@ pub async fn detail_page(
         });
     }
     let key = PrimaryKey::decode(pk_segment)?;
-    if key.len() != table.primary_key().len() {
-        return Err(AdminError::BadRequest {
-            message: format!(
-                "the primary key has {} components, expected {}",
-                key.len(),
-                table.primary_key().len()
-            ),
-        });
-    }
-
-    let mut query = SelectQuery::new(table);
-    query.push_keyword(" WHERE ");
-    for (index, (key_column, raw)) in table.primary_key().iter().zip(key.parts()).enumerate() {
-        if index > 0 {
-            query.push_keyword(" AND ");
-        }
-        let column = table
-            .column(key_column)
-            .ok_or_else(|| AdminError::Internal {
-                message: format!("the primary-key column {key_column:?} is not in the graph"),
-            })?;
-        query.push_column(column);
-        query.push_keyword(" = ");
-        query.push_value(parse_value(column, raw)?);
-    }
-    query.push_keyword(" LIMIT 1");
-    let rows = query.fetch_all(pool).await?;
-    let Some(row) = rows.first() else {
+    let Some(cells) = fetch_record(pool, table, &key).await? else {
         return Err(AdminError::NotFound {
             path: format!("{}/{}", table.id().name(), pk_segment),
         });
     };
-    let cells = decode_row(row)?;
 
     let mut fields: Vec<DetailField> = table
         .columns()
@@ -108,6 +80,50 @@ pub async fn detail_page(
         fields,
         back_href: format!("{}/{}", config.base_path_value(), table.id().name()),
     })
+}
+
+/// Fetches one record by primary key: the bound PK predicate and `LIMIT 1`
+/// are unconditional, so this can never read more than one row.
+///
+/// # Errors
+///
+/// Returns [`AdminError::BadRequest`] when the key arity does not match the
+/// relation's primary key, and [`AdminError::Database`] when the query fails.
+pub(crate) async fn fetch_record(
+    pool: &PgPool,
+    table: &TableInfo,
+    key: &PrimaryKey,
+) -> Result<Option<Vec<Cell>>, AdminError> {
+    if key.len() != table.primary_key().len() {
+        return Err(AdminError::BadRequest {
+            message: format!(
+                "the primary key has {} components, expected {}",
+                key.len(),
+                table.primary_key().len()
+            ),
+        });
+    }
+    let mut query = SelectQuery::new(table);
+    query.push_keyword(" WHERE ");
+    for (index, (key_column, raw)) in table.primary_key().iter().zip(key.parts()).enumerate() {
+        if index > 0 {
+            query.push_keyword(" AND ");
+        }
+        let column = table
+            .column(key_column)
+            .ok_or_else(|| AdminError::Internal {
+                message: format!("the primary-key column {key_column:?} is not in the graph"),
+            })?;
+        query.push_column(column);
+        query.push_keyword(" = ");
+        query.push_value(parse_value(column, raw)?);
+    }
+    query.push_keyword(" LIMIT 1");
+    let rows = query.fetch_all(pool).await?;
+    match rows.first() {
+        Some(row) => Ok(Some(decode_row(row)?)),
+        None => Ok(None),
+    }
 }
 
 /// Resolves one foreign key of the shown record to a parent link or a missing

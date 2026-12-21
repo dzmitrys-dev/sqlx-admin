@@ -253,7 +253,7 @@ impl AdminPanel {
                 }
                 if let Route::New { table } = &route {
                     let graph = self.schema_snapshot()?;
-                    if graph.table(table).is_none() {
+                    let Some(info) = graph.table(table) else {
                         return crate::ui::templates::error_page(
                             &self.config,
                             &graph,
@@ -261,7 +261,56 @@ impl AdminPanel {
                             crate::ui::templates::ErrorContext::Table,
                             csrf.token(),
                         );
-                    }
+                    };
+                    let fields = crate::form::create_form(&graph, info);
+                    let action =
+                        format!("{}/{}/new", self.config.base_path_value(), info.id().name());
+                    let heading = format!("New {}", info.id().name());
+                    return crate::ui::templates::form_page(
+                        &self.config,
+                        &graph,
+                        info,
+                        &fields,
+                        crate::ui::templates::FormRequest {
+                            heading: &heading,
+                            action: &action,
+                            csrf_token: csrf.token(),
+                        },
+                    );
+                }
+                if let Route::Edit { table, pk } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let Some(info) = graph.table(table) else {
+                        return crate::ui::templates::error_page(
+                            &self.config,
+                            &graph,
+                            &AdminError::NotFound { path },
+                            crate::ui::templates::ErrorContext::Record,
+                            csrf.token(),
+                        );
+                    };
+                    let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
+                        message: "the panel is not connected to a database".to_owned(),
+                    })?;
+                    let fields = crate::form::edit_form(pool, &graph, info, pk).await?;
+                    let action = format!(
+                        "{}/{}/{}",
+                        self.config.base_path_value(),
+                        info.id().name(),
+                        pk
+                    );
+                    let heading = format!("Edit {} {}", info.id().name(), pk);
+                    return crate::ui::templates::form_page(
+                        &self.config,
+                        &graph,
+                        info,
+                        &fields,
+                        crate::ui::templates::FormRequest {
+                            heading: &heading,
+                            action: &action,
+                            csrf_token: csrf.token(),
+                        },
+                    );
                 }
                 if matches!(route, Route::SchemaRefresh) {
                     match self.refresh_schema().await {

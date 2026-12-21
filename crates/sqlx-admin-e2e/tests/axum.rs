@@ -45,13 +45,15 @@ async fn send(router: &Router, case: &Case, base: &str) -> Result<Observed, Box<
     let status = response.status().as_u16();
     let headers = response.headers().clone();
     let body = to_bytes(response.into_body(), usize::MAX).await?.to_vec();
-    Ok(Observed {
+    let mut observed = Observed {
         status,
         content_type: header(&headers, CONTENT_TYPE.as_str()),
         allow: header(&headers, ALLOW.as_str()),
         location: header(&headers, LOCATION.as_str()),
         body,
-    })
+    };
+    observed.normalize_csrf();
+    Ok(observed)
 }
 
 #[tokio::test]

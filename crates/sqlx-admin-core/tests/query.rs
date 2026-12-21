@@ -624,6 +624,55 @@ async fn detail_rejects_a_relation_without_a_primary_key() -> Result<(), Box<dyn
     Ok(())
 }
 
+/// The create form renders one control per type; the edit form is prefilled
+/// from the record; missing records and PK-less relations are typed errors.
+#[tokio::test]
+async fn edit_form_is_prefilled() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TYPE mood AS ENUM ('happy', 'sad');
+         CREATE TABLE accounts (
+             id bigint PRIMARY KEY,
+             email text NOT NULL,
+             feeling mood NOT NULL,
+             note text
+         );
+         INSERT INTO accounts (id, email, feeling, note)
+             VALUES (1, 'ada@example.com', 'happy', NULL);
+         CREATE VIEW account_view AS SELECT email FROM accounts;",
+    )
+    .await?;
+    let panel = connected_panel(&db).await?;
+
+    let create = page_html(&panel, "/accounts/new", None).await?;
+    assert!(create.contains("name=\"f_email\""), "{create}");
+    assert!(create.contains("name=\"f_feeling\""), "{create}");
+    assert!(create.contains(">happy</option>"), "{create}");
+    assert!(create.contains("name=\"_csrf\""), "{create}");
+
+    let edit = page_html(&panel, "/accounts/1/edit", None).await?;
+    assert!(edit.contains("ada@example.com"), "{edit}");
+    assert!(edit.contains("Edit accounts 1"), "{edit}");
+    assert!(edit.contains("checked"), "the NULL note is marked: {edit}");
+
+    let missing = panel
+        .handle(request_with_query("/accounts/9/edit", None))
+        .await
+        .unwrap_err();
+    assert!(matches!(missing, AdminError::NotFound { .. }));
+
+    let no_pk = panel
+        .handle(request_with_query("/account_view/x/edit", None))
+        .await
+        .unwrap_err();
+    assert!(matches!(no_pk, AdminError::BadRequest { .. }));
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// The list page is a real vertical slice: HTTP -> graph -> SQL -> rows -> HTML.
 #[tokio::test]
 async fn list_page_renders_rows_over_http() -> Result<(), Box<dyn std::error::Error>> {

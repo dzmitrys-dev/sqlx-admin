@@ -85,13 +85,15 @@ async fn axum_observations(
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         let body = to_bytes(response.into_body(), usize::MAX).await?.to_vec();
-        observed.push(Observed {
+        let mut normalized = Observed {
             status,
             content_type: header(&headers, CONTENT_TYPE.as_str()),
             allow: header(&headers, ALLOW.as_str()),
             location: header(&headers, LOCATION.as_str()),
             body,
-        });
+        };
+        normalized.normalize_csrf();
+        observed.push(normalized);
     }
     Ok(observed)
 }
@@ -118,13 +120,15 @@ async fn actix_observations(
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         let body = test::read_body(response).await.to_vec();
-        observed.push(Observed {
+        let mut normalized = Observed {
             status,
             content_type: actix_header(&headers, ACTIX_CONTENT_TYPE.as_str()),
             allow: actix_header(&headers, ACTIX_ALLOW.as_str()),
             location: actix_header(&headers, ACTIX_LOCATION.as_str()),
             body,
-        });
+        };
+        normalized.normalize_csrf();
+        observed.push(normalized);
     }
     Ok(observed)
 }

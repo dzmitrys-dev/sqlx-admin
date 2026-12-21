@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+{% block title %}{{ heading }} - sqlx-admin{% endblock %}
+{% block content %}
+<header class="page-header">
+  <h1>{{ heading }}</h1>
+</header>
+<form class="record-form" method="post" action="{{ action }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  {% for field in fields %}
+  <div class="field">
+    <label for="f_{{ field.name }}">{{ field.name }} <span class="muted">{{ field.data_type }}</span></label>
+    {% match field.kind %}
+    {% when ControlKind::Input %}
+    <input id="f_{{ field.name }}" name="f_{{ field.name }}" type="{{ field.input_type }}" value="{{ field.value }}">
+    {% when ControlKind::Checkbox %}
+    <input id="f_{{ field.name }}" name="f_{{ field.name }}" type="checkbox" value="true"{% if field.value == "true" %} checked{% endif %}>
+    {% when ControlKind::Textarea %}
+    <textarea id="f_{{ field.name }}" name="f_{{ field.name }}" rows="4">{{ field.value }}</textarea>
+    {% when ControlKind::Select %}
+    <select id="f_{{ field.name }}" name="f_{{ field.name }}">
+      {% for variant in field.variants %}
+      <option value="{{ variant.label }}"{% if variant.selected %} selected{% endif %}>{{ variant.label }}</option>
+      {% endfor %}
+    </select>
+    {% endmatch %}
+    {% if field.is_nullable %}
+    <label class="null-toggle"><input type="checkbox" name="n_{{ field.name }}" value="1"{% if field.is_null %} checked{% endif %}> NULL</label>
+    {% endif %}
+    {% if let Some(error) = field.error %}
+    <p class="field-error" role="alert">{{ error }}</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+  <div class="form-actions">
+    <button type="submit" class="button button--primary">Save</button>
+    <a class="button" href="{{ base_path }}/{{ table_name }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

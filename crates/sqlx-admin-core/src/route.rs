@@ -34,6 +34,13 @@ pub enum Route {
         /// The primary-key segment, still plain percent-decoded text.
         pk: String,
     },
+    /// `/{table}/{pk}/edit` - the edit form of one record.
+    Edit {
+        /// The table name taken from the path.
+        table: String,
+        /// The primary-key segment, still plain percent-decoded text.
+        pk: String,
+    },
     /// `/api/fk-lookup/{table}` - the foreign-key search endpoint.
     FkLookup {
         /// The table whose display column is searched.
@@ -179,6 +186,10 @@ pub fn parse_path(path: &str) -> Result<ParsedPath, ParseError> {
                     table: table.to_owned(),
                     pk: pk.clone(),
                 },
+                [pk, edit] if edit == "edit" => Route::Edit {
+                    table: table.to_owned(),
+                    pk: pk.clone(),
+                },
                 _ => return Err(ParseError::NotFound),
             },
         },
@@ -284,6 +295,17 @@ mod tests {
         assert_eq!(
             route("/users/42"),
             Some(Route::Row {
+                table: "users".to_owned(),
+                pk: "42".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn edit_route_parses() {
+        assert_eq!(
+            route("/users/42/edit"),
+            Some(Route::Edit {
                 table: "users".to_owned(),
                 pk: "42".to_owned(),
             })

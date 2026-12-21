@@ -55,13 +55,14 @@ async fn actix_matches_core_for_every_case_and_prefix() -> Result<(), Box<dyn Er
             let status = response.status().as_u16();
             let headers = response.headers().clone();
             let body = test::read_body(response).await.to_vec();
-            let observed = Observed {
+            let mut observed = Observed {
                 status,
                 content_type: header(&headers, CONTENT_TYPE.as_str()),
                 allow: header(&headers, ALLOW.as_str()),
                 location: header(&headers, LOCATION.as_str()),
                 body,
             };
+            observed.normalize_csrf();
             observed.assert_matches_core(base, &case).await?;
         }
     }
@@ -92,13 +93,14 @@ async fn actix_matches_core_for_every_db_case_and_prefix() -> Result<(), Box<dyn
             let status = response.status().as_u16();
             let headers = response.headers().clone();
             let body = test::read_body(response).await.to_vec();
-            let observed = Observed {
+            let mut observed = Observed {
                 status,
                 content_type: header(&headers, CONTENT_TYPE.as_str()),
                 allow: header(&headers, ALLOW.as_str()),
                 location: header(&headers, LOCATION.as_str()),
                 body,
             };
+            observed.normalize_csrf();
             let expected = core_response_db(db.pool(), db.schema(), &base, &case).await?;
             assert_eq!(
                 observed, expected,

@@ -10,7 +10,8 @@ use http::StatusCode;
 use crate::{
     config::AdminConfig,
     error::AdminError,
-    introspect::{RelationKind, SchemaGraph},
+    form::{FieldValue, FormField, Widget},
+    introspect::{RelationKind, SchemaGraph, TableInfo},
     response::AdminResponse,
 };
 
@@ -271,6 +272,141 @@ pub(crate) struct DetailPage {
     pub(crate) fields: Vec<DetailField>,
     /// Link back to the relation's list page.
     pub(crate) back_href: String,
+}
+
+/// The control a form field renders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ControlKind {
+    /// An `<input>` whose type comes from the field.
+    Input,
+    /// A checkbox.
+    Checkbox,
+    /// A textarea.
+    Textarea,
+    /// A select over enum variants.
+    Select,
+}
+
+/// One select option.
+pub(crate) struct FormVariant {
+    /// The enum variant label.
+    pub(crate) label: String,
+    /// Whether it is the current value.
+    pub(crate) selected: bool,
+}
+
+/// One field of a rendered form.
+pub(crate) struct FormFieldView {
+    /// The column name.
+    pub(crate) name: String,
+    /// The readable SQL type.
+    pub(crate) data_type: String,
+    /// Whether the column accepts NULL (renders the NULL toggle).
+    pub(crate) is_nullable: bool,
+    /// The control to render.
+    pub(crate) kind: ControlKind,
+    /// The input type for [`ControlKind::Input`].
+    pub(crate) input_type: &'static str,
+    /// The enum variants for [`ControlKind::Select`].
+    pub(crate) variants: Vec<FormVariant>,
+    /// The current value as text.
+    pub(crate) value: String,
+    /// Whether the current value is NULL.
+    pub(crate) is_null: bool,
+    /// A constraint message for this field.
+    pub(crate) error: Option<String>,
+}
+
+impl FormFieldView {
+    fn from_field(field: &FormField) -> Self {
+        let (kind, input_type) = match field.widget() {
+            Widget::Text => (ControlKind::Input, "text"),
+            Widget::Number => (ControlKind::Input, "number"),
+            Widget::Date => (ControlKind::Input, "date"),
+            Widget::DateTime => (ControlKind::Input, "datetime-local"),
+            Widget::Checkbox => (ControlKind::Checkbox, "checkbox"),
+            Widget::Textarea | Widget::Json => (ControlKind::Textarea, "text"),
+            Widget::Select => (ControlKind::Select, "text"),
+        };
+        let value = field.value_text().to_owned();
+        let variants = field
+            .variants()
+            .iter()
+            .map(|variant| FormVariant {
+                label: variant.clone(),
+                selected: *variant == value,
+            })
+            .collect();
+        Self {
+            name: field.name().to_owned(),
+            data_type: field.data_type().to_owned(),
+            is_nullable: field.is_nullable(),
+            kind,
+            input_type,
+            variants,
+            value,
+            is_null: matches!(field.value(), FieldValue::Null),
+            error: None,
+        }
+    }
+}
+
+/// The create/edit form.
+#[derive(Template)]
+#[template(path = "form.html")]
+pub(crate) struct FormPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag and the hidden field.
+    pub(crate) csrf_token: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+    /// The relation being edited.
+    pub(crate) table_name: String,
+    /// The page heading.
+    pub(crate) heading: String,
+    /// Where the form submits.
+    pub(crate) action: String,
+    /// The fields in catalog order.
+    pub(crate) fields: Vec<FormFieldView>,
+}
+
+/// The render inputs of one form page.
+#[derive(Clone, Copy)]
+pub(crate) struct FormRequest<'a> {
+    /// The page heading.
+    pub(crate) heading: &'a str,
+    /// Where the form submits.
+    pub(crate) action: &'a str,
+    /// The signed CSRF token.
+    pub(crate) csrf_token: &'a str,
+}
+
+/// Renders the create or edit form of one relation.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Internal`] when the template cannot render.
+pub(crate) fn form_page(
+    config: &AdminConfig,
+    graph: &SchemaGraph,
+    table: &TableInfo,
+    fields: &[FormField],
+    request: FormRequest<'_>,
+) -> Result<AdminResponse, AdminError> {
+    let fields = fields.iter().map(FormFieldView::from_field).collect();
+    render(FormPage {
+        base_path: config.base_path_value().to_owned(),
+        csrf_token: request.csrf_token.to_owned(),
+        nav_items: nav_items(config, graph, Some(table.id().name())),
+        nav_is_empty: graph.is_empty(),
+        table_name: table.id().name().to_owned(),
+        heading: request.heading.to_owned(),
+        action: request.action.to_owned(),
+        fields,
+    })
 }
 
 /// Renders any Askama template into an HTML response.

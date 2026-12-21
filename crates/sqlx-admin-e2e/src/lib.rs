@@ -139,13 +139,34 @@ impl Observed {
     /// Normalizes a core response into the comparable form.
     #[must_use]
     pub fn from_admin(response: AdminResponse) -> Self {
-        Self {
+        let mut observed = Self {
             status: response.status.as_u16(),
             content_type: header(&response.headers, CONTENT_TYPE.as_str()),
             allow: header(&response.headers, ALLOW.as_str()),
             location: header(&response.headers, LOCATION.as_str()),
             body: response.body.into_bytes(),
-        }
+        };
+        observed.normalize_csrf();
+        observed
+    }
+
+    /// Replaces the random CSRF token in an HTML body with a placeholder.
+    ///
+    /// Every panel issues a fresh token per browser, so two independent
+    /// panels (adapter and oracle) render different values for identical
+    /// behavior; the token itself is covered by core's CSRF tests.
+    pub fn normalize_csrf(&mut self) {
+        let Ok(text) = std::str::from_utf8(&self.body) else {
+            return;
+        };
+        let marker = "<meta name=\"csrf-token\" content=\"";
+        let Some((before, rest)) = text.split_once(marker) else {
+            return;
+        };
+        let Some((_, after)) = rest.split_once('"') else {
+            return;
+        };
+        self.body = format!("{before}{marker}TOKEN\"{after}").into_bytes();
     }
 
     /// Checks this adapter response against the core oracle for one case.
