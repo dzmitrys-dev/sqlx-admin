@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 3
 current_phase_name: Schema Introspection & Read-Only Browser
 status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-12-21T07:32:25.507Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-12-21T08:11:36.405Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 3 execution started
-state_head: c61f0ebb263d08b665aa038e5e9088c6ced291b7
+state_head: f64b5432d2ff58dc7e557495fe0cfcdb481d47c6
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 23
-  completed_plans: 11
+  completed_plans: 12
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 3 (Schema Introspection & Read-Only Browser) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 3 execution started
 
@@ -68,6 +68,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 02 P03 | 6 min | 2 tasks | 6 files |
 | Phase 02 P04 | 2 min | 2 tasks | 7 files |
 | Phase 03 P01 | 7min | 2 tasks | 10 files |
+| Phase 3 P02 | 37min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,8 @@ Recent decisions affecting current work:
 - [Phase 02]: Docs sync: mount snippets copied from the shipped adapter sources; sqlx-admin-e2e documented as internal (unpublished); docs/llms.txt verified unchanged (no page added)
 - [Phase 03]: Async dispatch contract: AdminPanel::handle is async and awaited everywhere; unused_async allowed on the awaitless body until 03-04
 - [Phase 03]: Adapters re-mount via AdminPanel::with_base_path instead of rebuilding the panel from its config (preserves future pool/graph state)
+- [Phase 3]: Date layer migrated from chrono to time (sqlx time feature) to clear RUSTSEC-2026-0543; the SPEC.md pinned dependency line was updated with recorded maintainer approval
+- [Phase 3]: TestDb harness: unique schema per test from the process id plus an AtomicU64 counter, explicit DROP SCHEMA CASCADE teardown, and a clean skip (never a failure) without DATABASE_URL
 
 ### Pending Todos
 
@@ -124,6 +127,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T07:32:25.421Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-12-21T08:11:36.305Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None
