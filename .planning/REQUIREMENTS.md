@@ -96,7 +96,7 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
   cookie, and verified from `X-CSRF-Token` for every mutation in core.
 - [x] **SEC-02**: `read_only(true)` rejects all mutations with `403` and hides mutation controls,
   verified by tests (not only by hidden buttons).
-- [ ] **SEC-03**: Table include/exclude lists are enforced at introspection time.
+- [x] **SEC-03**: Table include/exclude lists are enforced at introspection time.
 - [ ] **SEC-04**: Column masking is enforced at render and write; masked values never appear in
   HTML responses.
 - [ ] **SEC-05**: `AdminActor` is extracted from both frameworks' request extensions and shown in
@@ -208,7 +208,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CRUD-08 | Phase 4 | Complete |
 | SEC-01 | Phase 4 | Complete |
 | SEC-02 | Phase 4 | Complete |
-| SEC-03 | Phase 5 | Pending |
+| SEC-03 | Phase 5 | Complete |
 | SEC-04 | Phase 5 | Pending |
 | SEC-05 | Phase 5 | Pending |
 | AUDIT-01 | Phase 5 | Pending |

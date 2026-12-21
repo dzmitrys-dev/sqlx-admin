@@ -158,7 +158,8 @@ Plans:
   3. The embedding app's `AdminActor` is visible in the audit trail for each change, on both frameworks.
   4. Each successful mutation writes exactly one audit row in the same transaction: a failed or rolled-back mutation leaves no audit row and no data change.
   5. A user can browse and filter audit entries and open a before/after JSON diff drawer with sensitive values redacted.
-**Plans**: TBD
+**Plans**: 1/1 plans executed
+- [x] 05-01-PLAN.md
 **UI hint**: yes
 
 ### Phase 6: Umbrella, Macros, Demos & v0.1.0 Release
@@ -185,5 +186,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Dual-Framework Walking Skeleton | 5/5 | Complete    | 2026-12-20 |
 | 3. Schema Introspection & Read-Only Browser | 13/13 | In Progress | - |
 | 4. CRUD Write Paths | 8/8 | In Progress | - |
-| 5. Security Guardrails & Audit | 0/0 | Not started | - |
+| 5. Security Guardrails & Audit | 1/1 | In Progress | - |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 0/0 | Not started | - |
