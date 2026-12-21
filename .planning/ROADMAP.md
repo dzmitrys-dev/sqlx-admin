@@ -84,7 +84,7 @@ Plans:
   3. A user can open one record by primary key (composite keys included) and follow foreign-key links to the parent record's display column; enum and nullable columns render correctly.
   4. Large tables stay usable: approximate counts are shown and deep pages still work through the keyset fallback.
   5. The interface is responsive at 375/768/1024/1440 px with dark/light mode, keyboard-operable controls and 4.5:1 contrast; assets are served from the binary with correct MIME types; the design goes through ui-ux-pro-max and is recorded in `docs/frontend.md`.
-**Plans:** 6/13 plans executed
+**Plans:** 7/13 plans executed
 
 Plans:
 **Wave 1**
@@ -104,7 +104,7 @@ Plans:
 - [x] 03-06-PLAN.md - SQL builder, typed binding and row decoding with the hostile-identifier proof
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 03-07-PLAN.md - List page end-to-end, counts and keyset fallback
+- [x] 03-07-PLAN.md - List page end-to-end, counts and keyset fallback
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 03-08-PLAN.md - Detail page, primary-key codec and foreign-key display
@@ -175,7 +175,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Workspace Foundation & Core Contract | 5/5 | Complete    | 2026-12-20 |
 | 2. Dual-Framework Walking Skeleton | 5/5 | Complete    | 2026-12-20 |
-| 3. Schema Introspection & Read-Only Browser | 6/13 | In Progress | - |
+| 3. Schema Introspection & Read-Only Browser | 7/13 | In Progress | - |
 | 4. CRUD Write Paths | 0/0 | Not started | - |
 | 5. Security Guardrails & Audit | 0/0 | Not started | - |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 0/0 | Not started | - |
