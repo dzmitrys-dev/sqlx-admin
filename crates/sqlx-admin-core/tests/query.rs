@@ -622,6 +622,73 @@ async fn composite_keys_work_on_every_write_route() -> Result<(), Box<dyn std::e
     Ok(())
 }
 
+/// Masked columns reject every submitted write.
+#[tokio::test]
+async fn masked_columns_reject_writes() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(db) = TestDb::setup().await else {
+        return Ok(());
+    };
+    db.apply(
+        "CREATE TABLE secrets (
+             id bigint PRIMARY KEY,
+             name text NOT NULL,
+             token text
+         );
+         INSERT INTO secrets (id, name, token) VALUES (1, 'kept', 'original');",
+    )
+    .await?;
+    let config = AdminConfig::default()
+        .allowed_schemas(vec![db.schema().to_owned()])
+        .mask_columns(vec![("secrets".to_owned(), "token".to_owned())]);
+    let panel = AdminPanel::connect(config, db.pool().clone()).await?;
+    let (cookie, token) = csrf_pair(&panel).await?;
+
+    let error = panel
+        .handle(post_form(
+            "/secrets/new",
+            &cookie,
+            &[
+                ("_csrf", &token),
+                ("f_id", "2"),
+                ("f_name", "x"),
+                ("f_token", "leak"),
+            ],
+        ))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AdminError::MaskedColumn));
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM secrets")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(count, 1);
+
+    let error = panel
+        .handle(post_form(
+            "/secrets/1",
+            &cookie,
+            &[("_csrf", &token), ("f_token", "changed")],
+        ))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AdminError::MaskedColumn));
+    let stored: String = sqlx::query_scalar("SELECT token FROM secrets WHERE id = 1")
+        .fetch_one(db.pool())
+        .await?;
+    assert_eq!(stored, "original");
+
+    let response = panel
+        .handle(post_form(
+            "/secrets/new",
+            &cookie,
+            &[("_csrf", &token), ("f_id", "2"), ("f_name", "ok")],
+        ))
+        .await?;
+    assert_eq!(response.status, StatusCode::SEE_OTHER);
+
+    db.teardown().await;
+    Ok(())
+}
+
 /// A composite key round-trips through the URL and opens the right record:
 /// the WHERE binds one value per key column in ordinal order.
 #[tokio::test]

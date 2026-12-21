@@ -14,6 +14,7 @@ pub struct AdminConfig {
     search_columns: Vec<String>,
     csrf_secret: Vec<u8>,
     read_only: bool,
+    masked_columns: Vec<(String, String)>,
 }
 
 impl Default for AdminConfig {
@@ -24,6 +25,7 @@ impl Default for AdminConfig {
             search_columns: Vec::new(),
             csrf_secret: default_csrf_secret(),
             read_only: false,
+            masked_columns: Vec::new(),
         }
     }
 }
@@ -103,6 +105,22 @@ impl AdminConfig {
     #[must_use]
     pub fn read_only_value(&self) -> bool {
         self.read_only
+    }
+
+    /// Marks `(table, column)` pairs whose values may never be written.
+    ///
+    /// Phase 4 rejects writes to them with `403`; display masking is a later
+    /// security control.
+    #[must_use]
+    pub fn mask_columns(mut self, columns: impl Into<Vec<(String, String)>>) -> Self {
+        self.masked_columns = columns.into();
+        self
+    }
+
+    /// The masked `(table, column)` pairs.
+    #[must_use]
+    pub fn masked_columns_value(&self) -> &[(String, String)] {
+        &self.masked_columns
     }
 
     /// Sets the mount base path, for example `/admin`.

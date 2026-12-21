@@ -161,6 +161,7 @@ pub async fn list_page(
         has_filters: !params.filters().is_empty(),
         clear_href: format!("{}/{}", config.base_path_value(), table.id().name()),
         error: None,
+        writable: !config.read_only_value(),
         pagination: paging.pagination(params.page().get(), count, mode),
         back_href: paging.back_href,
     })
@@ -233,6 +234,7 @@ pub fn list_error_page(
         has_filters: raw_query.unwrap_or_default().contains("filter["),
         clear_href: format!("{}/{}", config.base_path_value(), table.id().name()),
         error: Some(error.public_message()),
+        writable: !config.read_only_value(),
         back_href: None,
         pagination: None,
     })?;

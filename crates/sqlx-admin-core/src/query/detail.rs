@@ -72,6 +72,23 @@ pub async fn detail_page(
     render(DetailPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
+        writable: !config.read_only_value(),
+        edit_href: (!config.read_only_value()).then(|| {
+            format!(
+                "{}/{}/{}/edit",
+                config.base_path_value(),
+                table.id().name(),
+                key.encode()
+            )
+        }),
+        delete_action: (!config.read_only_value()).then(|| {
+            format!(
+                "{}/{}/{}/delete",
+                config.base_path_value(),
+                table.id().name(),
+                key.encode()
+            )
+        }),
         nav_items: nav_items(config, graph, Some(table.id().name())),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),

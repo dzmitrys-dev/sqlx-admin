@@ -106,6 +106,8 @@ pub(crate) struct ListPage {
     pub(crate) base_path: String,
     /// The signed CSRF token for the meta tag.
     pub(crate) csrf_token: String,
+    /// Whether the panel accepts mutations (false under read-only).
+    pub(crate) writable: bool,
     /// Sidebar entries in graph order.
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
@@ -258,6 +260,12 @@ pub(crate) struct DetailPage {
     pub(crate) base_path: String,
     /// The signed CSRF token for the meta tag.
     pub(crate) csrf_token: String,
+    /// Whether the panel accepts mutations (false under read-only).
+    pub(crate) writable: bool,
+    /// The edit form URL, when the record can be edited.
+    pub(crate) edit_href: Option<String>,
+    /// The delete form action, when the record can be deleted.
+    pub(crate) delete_action: Option<String>,
     /// Sidebar entries in graph order.
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
@@ -589,6 +597,7 @@ mod tests {
             has_filters: false,
             clear_href: "/users".to_owned(),
             error: None,
+            writable: true,
             back_href: None,
             pagination: None,
         }
@@ -770,6 +779,54 @@ mod tests {
         assert!(html.contains("x-data=\"fkLookup\""), "{html}");
         assert!(html.contains("/api/fk-lookup/teams"), "{html}");
         assert!(html.contains("<datalist"), "{html}");
+    }
+
+    fn detail() -> super::DetailPage {
+        super::DetailPage {
+            base_path: String::new(),
+            csrf_token: String::new(),
+            writable: true,
+            edit_href: Some("/users/1/edit".to_owned()),
+            delete_action: Some("/users/1/delete".to_owned()),
+            nav_items: Vec::new(),
+            nav_is_empty: true,
+            table_name: "users".to_owned(),
+            relation_kind: "table",
+            primary_key: "1".to_owned(),
+            fields: Vec::new(),
+            back_href: "/users".to_owned(),
+        }
+    }
+
+    #[test]
+    fn read_only_hides_mutation_controls() {
+        let list_html = body_text(
+            render(ListPage {
+                writable: false,
+                ..list_page(Vec::new())
+            })
+            .expect("the list renders")
+            .body,
+        );
+        assert!(!list_html.contains("New users"), "{list_html}");
+        let detail_html = body_text(
+            render(super::DetailPage {
+                writable: false,
+                edit_href: None,
+                delete_action: None,
+                ..detail()
+            })
+            .expect("the detail renders")
+            .body,
+        );
+        assert!(!detail_html.contains(">Edit<"), "{detail_html}");
+        assert!(!detail_html.contains(">Delete<"), "{detail_html}");
+
+        let list_html = body_text(render(list_page(Vec::new())).expect("renders").body);
+        assert!(list_html.contains("New users"), "{list_html}");
+        let detail_html = body_text(render(detail()).expect("renders").body);
+        assert!(detail_html.contains(">Edit<"), "{detail_html}");
+        assert!(detail_html.contains(">Delete<"), "{detail_html}");
     }
 
     #[test]

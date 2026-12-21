@@ -41,6 +41,15 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
+  Alpine.data("recordActions", () => ({
+    openDelete() {
+      this.$refs.confirm.showModal();
+    },
+    closeDelete() {
+      this.$refs.confirm.close();
+    },
+  }));
+
   Alpine.data("fkLookup", () => ({
     endpoint: "",
     options: [],

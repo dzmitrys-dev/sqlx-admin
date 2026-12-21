@@ -251,6 +251,7 @@ impl AdminPanel {
                         self.authorize_mutation(&request)?;
                         let fields = crate::form::create_form(&graph, info);
                         let values = crate::form::parse_form(&fields, &request.body_bytes)?;
+                        self.reject_masked(info, &fields, &values)?;
                         let key = crate::query::PrimaryKey::decode(pk)?;
                         match crate::query::write::update_record(pool, info, &key, &fields, &values)
                             .await
@@ -316,6 +317,7 @@ impl AdminPanel {
                     if effective == Method::POST {
                         self.authorize_mutation(&request)?;
                         let values = crate::form::parse_form(&fields, &request.body_bytes)?;
+                        self.reject_masked(info, &fields, &values)?;
                         let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                             message: "the panel is not connected to a database".to_owned(),
                         })?;
@@ -467,6 +469,31 @@ impl AdminPanel {
             &request.cookies,
             token.as_deref(),
         )
+    }
+
+    /// Rejects a submitted write to a masked column before any SQL.
+    fn reject_masked(
+        &self,
+        table: &TableInfo,
+        fields: &[crate::form::FormField],
+        values: &[crate::form::FieldValue],
+    ) -> Result<(), AdminError> {
+        for (field, value) in fields.iter().zip(values) {
+            if matches!(value, crate::form::FieldValue::Missing) {
+                continue;
+            }
+            let masked =
+                self.config
+                    .masked_columns_value()
+                    .iter()
+                    .any(|(masked_table, masked_column)| {
+                        masked_table == table.id().name() && masked_column == field.name()
+                    });
+            if masked {
+                return Err(AdminError::MaskedColumn);
+            }
+        }
+        Ok(())
     }
 
     /// Re-renders a form with the submitted values and constraint messages.

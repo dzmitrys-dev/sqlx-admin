@@ -60,6 +60,9 @@
       {% if has_filters %}
       <a class="button" href="{{ clear_href }}">Clear filters</a>
       {% endif %}
+      {% if writable %}
+      <a class="button" href="{{ base_path }}/{{ table_name }}/new">New {{ table_name }}</a>
+      {% endif %}
     </div>
   </form>
   <div class="table-wrap">

@@ -479,6 +479,30 @@ td {
   overflow-wrap: anywhere;
 }
 
+.record-actions {
+  display: flex;
+  gap: 0.5rem;
+  padding-top: 1rem;
+}
+
+.button--danger {
+  color: var(--destructive);
+  border-color: var(--destructive);
+}
+
+.modal {
+  max-width: 28rem;
+  padding: 1.5rem;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
 .scrim {
   position: fixed;
   inset: 0;
