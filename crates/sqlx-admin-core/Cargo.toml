@@ -21,7 +21,7 @@ askama.workspace = true
 http.workspace = true
 mime_guess.workspace = true
 percent-encoding.workspace = true
-rust-embed.workspace = true
+rust-embed = { workspace = true, features = ["debug-embed"] }
 rust_decimal.workspace = true
 serde_json.workspace = true
 serde_urlencoded.workspace = true

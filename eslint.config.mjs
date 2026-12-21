@@ -8,10 +8,13 @@ export default [
   {
     ignores: [
       "node_modules/**",
+      ".claude/**",
       "target/**",
       "vendor/**",
       "docs/_site/**",
       "docs/assets/js/vendor/**",
+      "crates/sqlx-admin-core/assets/js/vendor/**",
+      "crates/sqlx-admin-core/assets/js/alpine.min.js",
       "package-lock.json",
     ],
   },

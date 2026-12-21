@@ -158,6 +158,9 @@ impl AdminPanel {
                 // The allowlist proof: a table name is resolved through the
                 // graph before any handler can see it. A name the graph does
                 // not own is a 404 here, so it can never reach SQL.
+                if let Route::Asset { path } = &route {
+                    return crate::ui::assets::serve_asset(path);
+                }
                 if let Route::List { table } = &route {
                     let graph = self.schema_snapshot()?;
                     let Some(info) = graph.table(table) else {
@@ -278,12 +281,6 @@ mod tests {
         let cases = [
             ("/", Route::Dashboard),
             (
-                "/assets/css/app.css",
-                Route::Asset {
-                    path: vec!["css".to_owned(), "app.css".to_owned()],
-                },
-            ),
-            (
                 "/api/fk-lookup/users",
                 Route::FkLookup {
                     table: "users".to_owned(),
@@ -298,6 +295,33 @@ mod tests {
                 "{path} did not reach the dispatcher: {result:?}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn embedded_assets_are_served() {
+        assert!(matches!(
+            parse_path("/assets/css/admin.css"),
+            Ok(ParsedPath::Route(Route::Asset { .. }))
+        ));
+        let response = panel()
+            .handle(request(Method::GET, "/assets/css/admin.css"))
+            .await
+            .unwrap();
+        assert_eq!(response.status, StatusCode::OK);
+        assert_eq!(
+            response.headers.get(CONTENT_TYPE).unwrap(),
+            "text/css; charset=utf-8"
+        );
+        assert_eq!(
+            response.headers.get("x-content-type-options").unwrap(),
+            "nosniff"
+        );
+
+        let error = panel()
+            .handle(request(Method::GET, "/assets/css/app.css"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::NotFound { .. }));
     }
 
     #[tokio::test]

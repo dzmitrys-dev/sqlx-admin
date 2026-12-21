@@ -9,13 +9,13 @@
   "scripts": {
     "lint": "npm run lint:md && npm run lint:css && npm run lint:js && npm run lint:html",
     "lint:md": "markdownlint-cli2",
-    "lint:css": "stylelint \"docs/assets/css/**/*.css\"",
+    "lint:css": "stylelint \"docs/assets/css/**/*.css\" \"crates/sqlx-admin-core/assets/css/**/*.css\"",
     "lint:js": "eslint .",
     "lint:html": "htmlhint \"docs/_layouts/**/*.html\"",
     "lint:commits": "commitlint --edit",
     "fix": "npm run fix:md && npm run fix:css",
     "fix:md": "markdownlint-cli2 --fix",
-    "fix:css": "stylelint \"docs/assets/css/**/*.css\" --fix",
+    "fix:css": "stylelint \"docs/assets/css/**/*.css\" \"crates/sqlx-admin-core/assets/css/**/*.css\" --fix",
     "hooks": "lefthook install"
   },
   "devDependencies": {

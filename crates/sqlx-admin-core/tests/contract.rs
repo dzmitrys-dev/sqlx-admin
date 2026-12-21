@@ -74,12 +74,6 @@ async fn every_documented_route_answers_501() {
     let cases = [
         ("/", Route::Dashboard),
         (
-            "/assets/css/app.css",
-            Route::Asset {
-                path: vec!["css".to_owned(), "app.css".to_owned()],
-            },
-        ),
-        (
             "/api/fk-lookup/users",
             Route::FkLookup {
                 table: "users".to_owned(),
@@ -122,6 +116,18 @@ async fn every_documented_route_answers_501() {
             StatusCode::INTERNAL_SERVER_ERROR
         );
     }
+
+    // The embedded asset map answers the documented stylesheet and 404s a miss.
+    let asset = panel
+        .handle(request(Method::GET, "/assets/css/admin.css"))
+        .await
+        .unwrap();
+    assert_eq!(asset.status, StatusCode::OK);
+    let missing = panel
+        .handle(request(Method::GET, "/assets/css/app.css"))
+        .await
+        .unwrap_err();
+    assert!(matches!(missing, AdminError::NotFound { .. }));
 }
 
 #[tokio::test]

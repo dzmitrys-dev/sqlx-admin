@@ -37,7 +37,7 @@ pre-commit:
     - name: typos
       skip:
         - run: "! command -v typos >/dev/null 2>&1"
-      run: typos {staged_files}
+      run: typos --force-exclude {staged_files}
 
 commit-msg:
   jobs:

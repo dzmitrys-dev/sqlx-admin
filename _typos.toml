@@ -1,6 +1,16 @@
 # typos configuration - https://github.com/crate-ci/typos
 [files]
-extend-exclude = ["target/", "vendor/", "node_modules/", "docs/_site/", ".claude/", ".opencode/"]
+extend-exclude = [
+    "target/",
+    "vendor/",
+    "node_modules/",
+    "docs/_site/",
+    ".claude/",
+    ".opencode/",
+    "crates/sqlx-admin-core/assets/js/alpine.min.js",
+    "crates/sqlx-admin-core/assets/js/vendor/",
+    "crates/sqlx-admin-core/assets/fonts/",
+]
 
 [default]
 # Git short/full commit hashes are hex identifiers, never words - typos otherwise

@@ -48,7 +48,7 @@ run_npx "markdownlint" markdownlint-cli2
 run "yamllint" yamllint .
 run_npx "taplo fmt" taplo fmt --check
 run_npx "taplo lint" taplo lint
-run_npx "stylelint" stylelint "docs/assets/css/**/*.css"
+run_npx "stylelint" stylelint "docs/assets/css/**/*.css" "crates/sqlx-admin-core/assets/css/**/*.css"
 run_npx "eslint" eslint .
 run_npx "htmlhint" htmlhint "docs/_layouts/**/*.html"
 run "typos" typos

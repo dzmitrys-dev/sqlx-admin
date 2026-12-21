@@ -1,0 +1,276 @@
+/* sqlx-admin design tokens and base layout. See docs/frontend.md. */
+
+@font-face {
+  font-family: "Fira Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/fira-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Fira Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/fira-sans-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Fira Code";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/fira-code-latin-400-normal.woff2") format("woff2");
+}
+
+:root,
+[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1b2336;
+  --surface-2: #272f42;
+  --fg: #f8fafc;
+  --muted-fg: #94a3b8;
+  --border: #475569;
+  --control-border: #64748b;
+  --accent: #22c55e;
+  --accent-text: #22c55e;
+  --on-accent: #0f172a;
+  --destructive: #ef4444;
+  --ring: #fff;
+}
+
+[data-theme="light"] {
+  --bg: #f8fafc;
+  --surface: #fff;
+  --surface-2: #f1f5f9;
+  --fg: #0f172a;
+  --muted-fg: #475569;
+  --border: #cbd5e1;
+  --control-border: #64748b;
+  --accent: #22c55e;
+  --accent-text: #15803d;
+  --on-accent: #0f172a;
+  --destructive: #dc2626;
+  --ring: #0f172a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark light;
+}
+
+body {
+  margin: 0;
+  color: var(--fg);
+  font-family: "Fira Sans", system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  background: var(--bg);
+}
+
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: var(--accent-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+code,
+pre,
+td,
+.count-line,
+.badge {
+  font-family: "Fira Code", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+}
+
+.skip-link {
+  position: absolute;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  transform: translateY(-120%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 16rem 1fr;
+  min-height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.brand {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.brand-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.nav-list {
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.nav-item {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem;
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.nav-item:hover {
+  background: var(--surface-2);
+}
+
+.nav-item[aria-current="page"] {
+  color: var(--accent-text);
+  background: var(--surface-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.nav-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-empty {
+  color: var(--muted-fg);
+}
+
+.sidebar-footer {
+  margin-top: auto;
+}
+
+.badge {
+  padding: 0 0.25rem;
+  color: var(--muted-fg);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentcolor;
+}
+
+main {
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: 0.5rem;
+  color: var(--muted-fg);
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.null {
+  color: var(--muted-fg);
+}
+
+.empty-state {
+  padding: 4rem 0;
+  color: var(--muted-fg);
+}
+
+.pagination {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding-top: 1rem;
+}
+
+.page-link[aria-disabled="true"] {
+  color: var(--muted-fg);
+  pointer-events: none;
+}
+
+.record {
+  display: grid;
+  grid-template-columns: minmax(8rem, 16rem) 1fr;
+  gap: 0.5rem 1rem;
+  max-width: 800px;
+}
+
+.record dt {
+  color: var(--muted-fg);
+}
+
+.record dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width <= 1023px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
