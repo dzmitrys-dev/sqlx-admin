@@ -1,0 +1,20 @@
+[package]
+name = "actix-saas-demo"
+description = "Actix-web demo of sqlx-admin over a seeded SaaS schema."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+authors.workspace = true
+
+[dependencies]
+actix-web = { workspace = true, features = ["macros"] }
+sqlx = { workspace = true, features = ["runtime-tokio", "postgres"] }
+sqlx-admin = { path = "../../crates/sqlx-admin", features = ["actix"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,21 @@
+[package]
+name = "axum-saas-demo"
+description = "Axum demo of sqlx-admin over a seeded SaaS schema."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+authors.workspace = true
+
+[dependencies]
+axum.workspace = true
+sqlx = { workspace = true, features = ["runtime-tokio", "postgres"] }
+sqlx-admin = { path = "../../crates/sqlx-admin", features = ["axum"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
+
+[lints]
+workspace = true

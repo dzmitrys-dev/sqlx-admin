@@ -52,6 +52,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "actix-macros"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "367f814ad4afbac74f07df5001214da65f65e185c90ef56c4dd8df23f8695b9b"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "actix-router"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -73,6 +84,15 @@ checksum = "07c6d0b470c2b069868a1dc26ad646516e7d19dbf6f9563997c4a563faff6674"
 dependencies = [
  "futures-core",
  "tokio",
+]
+
+[[package]]
+name = "actix-saas-demo"
+version = "0.0.1"
+dependencies = [
+ "actix-web",
+ "sqlx",
+ "sqlx-admin",
 ]
 
 [[package]]
@@ -119,11 +139,13 @@ checksum = "94b14233b4059049320d50468233bcfdb548feeaa8bb70d1f5feb9552b3a2684"
 dependencies = [
  "actix-codec",
  "actix-http",
+ "actix-macros",
  "actix-router",
  "actix-rt",
  "actix-server",
  "actix-service",
  "actix-utils",
+ "actix-web-codegen",
  "bytes",
  "bytestring",
  "cfg-if",
@@ -151,6 +173,18 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "actix-web-codegen"
+version = "4.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a35f05743763056b98fcdf246c7aec57f99d2a8733dcead660ec7bbaab208ad"
+dependencies = [
+ "actix-router",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -289,6 +323,16 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
+]
+
+[[package]]
+name = "axum-saas-demo"
+version = "0.0.1"
+dependencies = [
+ "axum",
+ "sqlx",
+ "sqlx-admin",
+ "tokio",
 ]
 
 [[package]]

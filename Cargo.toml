@@ -4,7 +4,7 @@
 # crate inherits a single, strict standard via `[lints] workspace = true`.
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/*"]
 
 [workspace.package]
 version = "0.0.1"
