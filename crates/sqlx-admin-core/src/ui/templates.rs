@@ -81,6 +81,8 @@ pub(crate) fn nav_items(
 pub(crate) struct LayoutPage {
     /// The mount prefix every URL is built from.
     pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag.
+    pub(crate) csrf_token: String,
     /// Sidebar entries in graph order.
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
@@ -101,6 +103,8 @@ pub(crate) struct ColumnHeader {
 pub(crate) struct ListPage {
     /// The mount prefix every URL is built from.
     pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag.
+    pub(crate) csrf_token: String,
     /// Sidebar entries in graph order.
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
@@ -173,6 +177,8 @@ pub(crate) struct RefreshSummary {
 pub(crate) struct DashboardPage {
     /// The mount prefix every URL is built from.
     pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag.
+    pub(crate) csrf_token: String,
     /// Sidebar entries in graph order.
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
@@ -196,6 +202,7 @@ pub(crate) fn dashboard_page(
     config: &AdminConfig,
     graph: &SchemaGraph,
     refreshed: Option<u64>,
+    csrf_token: &str,
 ) -> Result<AdminResponse, AdminError> {
     let view_count = graph
         .tables()
@@ -216,6 +223,7 @@ pub(crate) fn dashboard_page(
         .collect();
     render(DashboardPage {
         base_path: config.base_path_value().to_owned(),
+        csrf_token: csrf_token.to_owned(),
         nav_items: nav_items(config, graph, None),
         nav_is_empty: graph.is_empty(),
         table_count,
@@ -247,6 +255,8 @@ pub(crate) struct DetailField {
 pub(crate) struct DetailPage {
     /// The mount prefix every URL is built from.
     pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag.
+    pub(crate) csrf_token: String,
     /// Sidebar entries in graph order.
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
@@ -322,6 +332,8 @@ impl ErrorKind {
 pub(crate) struct ErrorPage {
     /// The mount prefix every URL is built from.
     pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag.
+    pub(crate) csrf_token: String,
     /// Sidebar entries in graph order.
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
@@ -348,10 +360,12 @@ pub(crate) fn error_page(
     graph: &SchemaGraph,
     error: &AdminError,
     context: ErrorContext,
+    csrf_token: &str,
 ) -> Result<AdminResponse, AdminError> {
     let kind = ErrorKind::for_error(error, context);
     let mut response = render(ErrorPage {
         base_path: config.base_path_value().to_owned(),
+        csrf_token: csrf_token.to_owned(),
         nav_items: nav_items(config, graph, None),
         nav_is_empty: graph.is_empty(),
         status: error.status_code().as_u16(),
@@ -389,6 +403,7 @@ mod tests {
     fn layout_html(items: Vec<NavItem>) -> String {
         let page = LayoutPage {
             base_path: String::new(),
+            csrf_token: String::new(),
             nav_is_empty: items.is_empty(),
             nav_items: items,
         };
@@ -399,6 +414,7 @@ mod tests {
     fn list_page(rows: Vec<Vec<super::CellView>>) -> ListPage {
         ListPage {
             base_path: String::new(),
+            csrf_token: String::new(),
             nav_items: Vec::new(),
             nav_is_empty: true,
             table_name: "users".to_owned(),
@@ -450,6 +466,7 @@ mod tests {
     fn dashboard() -> DashboardPage {
         DashboardPage {
             base_path: String::new(),
+            csrf_token: String::new(),
             nav_items: Vec::new(),
             nav_is_empty: true,
             table_count: 0,
@@ -521,6 +538,7 @@ mod tests {
                 &crate::introspect::SchemaGraph::new(),
                 error,
                 context,
+                "",
             )
             .expect("the error page renders");
             body_text(response.body)

@@ -38,6 +38,47 @@ async fn get_root_renders_the_dashboard() {
     ));
 }
 
+/// The token in the rendered meta tag, when present.
+fn csrf_token(html: &str) -> Option<&str> {
+    html.split("<meta name=\"csrf-token\" content=\"")
+        .nth(1)?
+        .split('"')
+        .next()
+}
+
+#[tokio::test]
+async fn html_pages_carry_a_csrf_token_and_its_cookie() -> Result<(), Box<dyn std::error::Error>> {
+    let panel = AdminPanel::new(AdminConfig::default());
+    let response = panel.handle(request(Method::GET, "/")).await?;
+    let ResponseBody::Html(html) = &response.body else {
+        return Err(format!("expected HTML, got {:?}", response.body).into());
+    };
+    let token = csrf_token(html)
+        .expect("the meta tag carries a token")
+        .to_owned();
+    let cookie = response
+        .cookies
+        .first()
+        .and_then(|cookie| cookie.split(';').next())
+        .expect("the response sets the cookie")
+        .to_owned();
+    let (name, value) = cookie.split_once('=').expect("the cookie is name=value");
+    assert_eq!(name, "sqlx_admin_csrf");
+
+    let mut replay = request(Method::GET, "/");
+    replay.cookies = vec![(name.to_owned(), value.to_owned())];
+    let second = panel.handle(replay).await?;
+    assert!(
+        second.cookies.is_empty(),
+        "an existing cookie is not re-set"
+    );
+    let ResponseBody::Html(second_html) = &second.body else {
+        return Err(format!("expected HTML, got {:?}", second.body).into());
+    };
+    assert_eq!(csrf_token(second_html), Some(token.as_str()));
+    Ok(())
+}
+
 #[tokio::test]
 async fn unknown_path_maps_to_404() {
     let panel = AdminPanel::new(AdminConfig::default());

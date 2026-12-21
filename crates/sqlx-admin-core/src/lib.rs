@@ -13,6 +13,7 @@
 #![allow(clippy::multiple_crate_versions)]
 
 pub mod config;
+pub mod csrf;
 pub mod error;
 pub mod introspect;
 pub mod panel;

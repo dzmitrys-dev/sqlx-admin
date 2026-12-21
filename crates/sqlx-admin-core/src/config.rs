@@ -1,5 +1,7 @@
 //! Panel-wide configuration shared by both framework adapters.
 
+use uuid::Uuid;
+
 /// Configuration for one [`AdminPanel`](crate::AdminPanel).
 ///
 /// The panel is usually mounted under a base path (for example `/admin`).
@@ -10,6 +12,7 @@ pub struct AdminConfig {
     base_path: String,
     allowed_schemas: Vec<String>,
     search_columns: Vec<String>,
+    csrf_secret: Vec<u8>,
 }
 
 impl Default for AdminConfig {
@@ -18,8 +21,17 @@ impl Default for AdminConfig {
             base_path: String::new(),
             allowed_schemas: vec!["public".to_owned()],
             search_columns: Vec::new(),
+            csrf_secret: default_csrf_secret(),
         }
     }
+}
+
+/// Per-process randomness: two `UUIDv4` drawings, no new dependency.
+fn default_csrf_secret() -> Vec<u8> {
+    let mut secret = Vec::with_capacity(32);
+    secret.extend_from_slice(Uuid::new_v4().as_bytes());
+    secret.extend_from_slice(Uuid::new_v4().as_bytes());
+    secret
 }
 
 impl AdminConfig {
@@ -59,6 +71,22 @@ impl AdminConfig {
     #[must_use]
     pub fn search_columns_value(&self) -> &[String] {
         &self.search_columns
+    }
+
+    /// Sets the CSRF signing secret.
+    ///
+    /// The default is random per process, so issued tokens do not survive a
+    /// restart; a stable secret keeps a browser's cookie valid across them.
+    #[must_use]
+    pub fn csrf_secret(mut self, secret: impl Into<Vec<u8>>) -> Self {
+        self.csrf_secret = secret.into();
+        self
+    }
+
+    /// The CSRF signing secret.
+    #[must_use]
+    pub fn csrf_secret_value(&self) -> &[u8] {
+        &self.csrf_secret
     }
 
     /// Sets the mount base path, for example `/admin`.

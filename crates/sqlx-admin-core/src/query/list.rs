@@ -27,6 +27,15 @@ const APPROXIMATE_COUNT_THRESHOLD: u64 = 100_000;
 /// Beyond this many rows into the result a page switches to keyset (D-11).
 pub(crate) const DEEP_PAGE_THRESHOLD: u64 = 10_000;
 
+/// The request-derived inputs of a list page.
+#[derive(Clone, Copy)]
+pub struct ListRequest<'a> {
+    /// The raw query string, preserved verbatim for page links.
+    pub raw_query: Option<&'a str>,
+    /// The signed CSRF token of this request.
+    pub csrf_token: &'a str,
+}
+
 /// How trustworthy the row total is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Count {
@@ -55,8 +64,12 @@ pub async fn list_page(
     pool: &PgPool,
     table: &TableInfo,
     params: &ListParams,
-    raw_query: Option<&str>,
+    request: ListRequest<'_>,
 ) -> Result<AdminResponse, AdminError> {
+    let ListRequest {
+        raw_query,
+        csrf_token,
+    } = request;
     let mode = keyset::page_mode(
         params.page().get(),
         params.per_page().get(),
@@ -125,6 +138,7 @@ pub async fn list_page(
 
     render(ListPage {
         base_path: config.base_path_value().to_owned(),
+        csrf_token: csrf_token.to_owned(),
         nav_items: nav_items(config, graph, Some(table.id().name())),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
@@ -181,9 +195,13 @@ pub fn list_error_page(
     config: &AdminConfig,
     graph: &SchemaGraph,
     table: &TableInfo,
-    raw_query: Option<&str>,
+    request: ListRequest<'_>,
     error: &AdminError,
 ) -> Result<AdminResponse, AdminError> {
+    let ListRequest {
+        raw_query,
+        csrf_token,
+    } = request;
     let submitted = Submitted::parse(raw_query);
     let dir_value = match submitted.dir {
         SortDir::Asc => "asc",
@@ -191,6 +209,7 @@ pub fn list_error_page(
     };
     let mut response = render(ListPage {
         base_path: config.base_path_value().to_owned(),
+        csrf_token: csrf_token.to_owned(),
         nav_items: nav_items(config, graph, Some(table.id().name())),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),

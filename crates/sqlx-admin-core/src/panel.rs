@@ -7,6 +7,7 @@ use sqlx::PgPool;
 
 use crate::{
     config::AdminConfig,
+    csrf::CsrfContext,
     error::AdminError,
     introspect::SchemaGraph,
     query::ListParams,
@@ -122,6 +123,20 @@ impl AdminPanel {
     /// is a `GET` without a body, so a route that answers `GET` must not
     /// answer `405` to it (the adapter drops the body).
     pub async fn handle(&self, request: AdminRequest) -> Result<AdminResponse, AdminError> {
+        let csrf = CsrfContext::from_request(&self.config, &request.cookies)?;
+        let mut response = self.dispatch(request, &csrf).await?;
+        if let Some(cookie) = csrf.set_cookie() {
+            response.cookies.push(cookie.to_owned());
+        }
+        Ok(response)
+    }
+
+    /// Routes one request and renders its answer.
+    async fn dispatch(
+        &self,
+        request: AdminRequest,
+        csrf: &CsrfContext,
+    ) -> Result<AdminResponse, AdminError> {
         let AdminRequest {
             method,
             path,
@@ -164,6 +179,7 @@ impl AdminPanel {
                         &self.config,
                         &graph,
                         refreshed_tables(query_string.as_deref()),
+                        csrf.token(),
                     );
                 }
                 if let Route::Asset { path } = &route {
@@ -177,6 +193,7 @@ impl AdminPanel {
                             &graph,
                             &AdminError::NotFound { path },
                             crate::ui::templates::ErrorContext::Table,
+                            csrf.token(),
                         );
                     };
                     let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
@@ -189,7 +206,10 @@ impl AdminPanel {
                                 &self.config,
                                 &graph,
                                 info,
-                                query_string.as_deref(),
+                                crate::query::list::ListRequest {
+                                    raw_query: query_string.as_deref(),
+                                    csrf_token: csrf.token(),
+                                },
                                 &error,
                             );
                         },
@@ -200,7 +220,10 @@ impl AdminPanel {
                         pool,
                         info,
                         &params,
-                        query_string.as_deref(),
+                        crate::query::list::ListRequest {
+                            raw_query: query_string.as_deref(),
+                            csrf_token: csrf.token(),
+                        },
                     )
                     .await;
                 }
@@ -212,13 +235,21 @@ impl AdminPanel {
                             &graph,
                             &AdminError::NotFound { path },
                             crate::ui::templates::ErrorContext::Record,
+                            csrf.token(),
                         );
                     };
                     let pool = self.pool.as_ref().ok_or_else(|| AdminError::Internal {
                         message: "the panel is not connected to a database".to_owned(),
                     })?;
-                    return crate::query::detail::detail_page(&self.config, &graph, pool, info, pk)
-                        .await;
+                    return crate::query::detail::detail_page(
+                        &self.config,
+                        &graph,
+                        pool,
+                        info,
+                        pk,
+                        csrf.token(),
+                    )
+                    .await;
                 }
                 if let Route::New { table } = &route {
                     let graph = self.schema_snapshot()?;
@@ -228,6 +259,7 @@ impl AdminPanel {
                             &graph,
                             &AdminError::NotFound { path },
                             crate::ui::templates::ErrorContext::Table,
+                            csrf.token(),
                         );
                     }
                 }
@@ -247,6 +279,7 @@ impl AdminPanel {
                                 &graph,
                                 &error,
                                 crate::ui::templates::ErrorContext::Refresh,
+                                csrf.token(),
                             );
                         },
                     }
@@ -434,10 +467,15 @@ mod tests {
             .handle(request(Method::GET, "/"))
             .await
             .expect("GET renders");
-        let head = panel
-            .handle(request(Method::HEAD, "/"))
-            .await
-            .expect("HEAD renders");
+        let cookie = get
+            .cookies
+            .first()
+            .and_then(|cookie| cookie.split(';').next())
+            .expect("the first response sets the CSRF cookie");
+        let (name, value) = cookie.split_once('=').expect("the cookie has a value");
+        let mut head_request = request(Method::HEAD, "/");
+        head_request.cookies = vec![(name.to_owned(), value.to_owned())];
+        let head = panel.handle(head_request).await.expect("HEAD renders");
         assert_eq!(get.status, head.status);
         assert_eq!(get.headers, head.headers);
         assert_eq!(get.body, head.body);

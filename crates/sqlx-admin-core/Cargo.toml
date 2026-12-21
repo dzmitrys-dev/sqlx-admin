@@ -18,6 +18,8 @@ all-features = true
 
 [dependencies]
 askama.workspace = true
+hex.workspace = true
+hmac.workspace = true
 http.workspace = true
 mime_guess.workspace = true
 percent-encoding.workspace = true
@@ -25,6 +27,7 @@ rust-embed = { workspace = true, features = ["debug-embed"] }
 rust_decimal.workspace = true
 serde_json.workspace = true
 serde_urlencoded.workspace = true
+sha2.workspace = true
 # TLS stays off: local and ephemeral PostgreSQL need none, and the TLS
 # license entry arrives in the phase that first needs a remote database.
 sqlx = { workspace = true, features = [

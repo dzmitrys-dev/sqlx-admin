@@ -28,6 +28,7 @@ pub async fn detail_page(
     pool: &PgPool,
     table: &TableInfo,
     pk_segment: &str,
+    csrf_token: &str,
 ) -> Result<AdminResponse, AdminError> {
     if table.primary_key().is_empty() {
         return Err(AdminError::BadRequest {
@@ -98,6 +99,7 @@ pub async fn detail_page(
 
     render(DetailPage {
         base_path: config.base_path_value().to_owned(),
+        csrf_token: csrf_token.to_owned(),
         nav_items: nav_items(config, graph, Some(table.id().name())),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
