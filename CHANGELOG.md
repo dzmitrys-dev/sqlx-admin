@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- Interaction disciplines page (`docs/interactions.md`): trigger, anchor and
+  settle rules for every UI surface, derived from the open-ui reference
+  collection.
+- Drawer focus management: opening the mobile sidebar moves focus to its close
+  button, makes the page behind it inert, and closing restores focus to the
+  menu button.
+
+### Changed
+
+- Delete on the record detail page arms in place (Delete becomes Confirm with a
+  check mark) instead of opening a confirmation dialog; a second press commits,
+  `Esc` cancels, and the blur mask is dropped under reduced motion.
+- Rejected list parameters (an unknown sort column) render the styled list page
+  with its error banner instead of a bare-text 400 response.
+- The search box is hidden on tables with no searchable text column.
+- List toolbar keeps its actions on the first row while the filter row and
+  chips expand beneath it.
+- Alpine `x-show` regions no longer flash before Alpine boots; inputs keep the
+  keyboard focus ring; sort headers show their direction; table data uses
+  tabular figures.
+
 ## 0.1.0 - 2026-12-21
 
 The first release: a drop-in admin panel for PostgreSQL on Axum 0.8 and Actix-web 4.

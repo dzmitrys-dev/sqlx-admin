@@ -227,18 +227,36 @@ impl AdminPanel {
                             );
                         },
                     };
-                    return crate::query::list::list_page(
+                    let list_request = crate::query::list::ListRequest {
+                        raw_query: query_string.as_deref(),
+                        csrf_token: csrf.token(),
+                    };
+                    return match crate::query::list::list_page(
                         &self.config,
                         &graph,
                         pool,
                         info,
                         &params,
-                        crate::query::list::ListRequest {
-                            raw_query: query_string.as_deref(),
-                            csrf_token: csrf.token(),
-                        },
+                        list_request,
                     )
-                    .await;
+                    .await
+                    {
+                        // A rejected sort/search column renders the styled list
+                        // banner instead of a bare-text 400 page.
+                        Err(error @ AdminError::BadRequest { .. }) => {
+                            crate::query::list::list_error_page(
+                                &self.config,
+                                &graph,
+                                info,
+                                crate::query::list::ListRequest {
+                                    raw_query: query_string.as_deref(),
+                                    csrf_token: csrf.token(),
+                                },
+                                &error,
+                            )
+                        },
+                        other => other,
+                    };
                 }
                 if let Route::Row { table, pk } = &route {
                     let graph = self.schema_snapshot()?;

@@ -11,6 +11,20 @@ document.addEventListener("alpine:init", () => {
     sidebarClass() {
       return this.sidebarOpen ? "sidebar sidebar--open" : "sidebar";
     },
+    init() {
+      // Keep the page behind the drawer out of the tab order and the a11y tree.
+      this.$watch("sidebarOpen", (open) => {
+        const main = document.getElementById("main");
+        if (main) {
+          main.inert = open;
+        }
+        if (open) {
+          this.$nextTick(() => this.$refs.sidebarClose?.focus());
+        } else {
+          this.$refs.menuButton?.focus();
+        }
+      });
+    },
     toggleSidebar() {
       this.sidebarOpen = !this.sidebarOpen;
     },
@@ -25,24 +39,70 @@ document.addEventListener("alpine:init", () => {
   }));
 
   Alpine.data("themeToggle", () => ({
+    init() {
+      this.syncLabels(document.documentElement.dataset.theme);
+    },
     toggle() {
       const root = document.documentElement;
       const next = root.dataset.theme === "dark" ? "light" : "dark";
       root.dataset.theme = next;
       localStorage.setItem("sqlx-admin-theme", next);
-      document.querySelectorAll("[data-theme-label]").forEach((label) => {
-        label.textContent =
-          next === "dark" ? "Switch to light theme" : "Switch to dark theme";
+      this.syncLabels(next);
+    },
+    syncLabels(theme) {
+      const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+      document.querySelectorAll("[data-theme-label]").forEach((node) => {
+        node.textContent = label;
+      });
+      document.querySelectorAll("[data-theme-toggle]").forEach((node) => {
+        node.setAttribute("aria-label", label);
       });
     },
   }));
 
   Alpine.data("recordActions", () => ({
-    openDelete() {
-      this.$refs.confirm.showModal();
+    armed: false,
+    busy: false,
+    blur: 0,
+    _token: 0,
+    reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    get blurStyle() {
+      return `filter: blur(${this.blur}px)`;
     },
-    closeDelete() {
-      this.$refs.confirm.close();
+    async deleteTap() {
+      if (this.busy) {
+        return;
+      }
+      if (!this.armed) {
+        this.busy = true;
+        const token = ++this._token;
+        if (!this.reduceMotion) {
+          this.blur = 4;
+        }
+        await this.wait(this.reduceMotion ? 0 : 80);
+        if (token !== this._token) {
+          return;
+        }
+        this.armed = true;
+        this.blur = 0;
+        await this.wait(this.reduceMotion ? 0 : 100);
+        if (token !== this._token) {
+          return;
+        }
+        this.busy = false;
+      } else {
+        this.busy = true;
+        this.$refs.deleteForm?.submit();
+      }
+    },
+    cancel() {
+      this._token += 1;
+      this.armed = false;
+      this.blur = 0;
+      this.busy = false;
+    },
+    wait(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
     },
   }));
 
@@ -57,6 +117,30 @@ document.addEventListener("alpine:init", () => {
     },
     closeDiff() {
       this.$refs.drawer.close();
+    },
+    closeOnBackdrop(event) {
+      if (event.target === this.$refs.drawer) {
+        this.closeDiff();
+      }
+    },
+  }));
+
+  // Guard against double submits: the button is disabled the moment the form
+  // starts navigating, so a second tap cannot send the mutation twice.
+  Alpine.data("recordForm", () => ({
+    submitting: false,
+    submit(event) {
+      if (this.submitting) {
+        event.preventDefault();
+        return;
+      }
+      this.submitting = true;
+      const save = event.target.querySelector('button[type="submit"]');
+      if (save) {
+        save.setAttribute("aria-busy", "true");
+        save.setAttribute("aria-disabled", "true");
+        save.disabled = true;
+      }
     },
   }));
 

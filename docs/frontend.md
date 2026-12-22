@@ -25,11 +25,11 @@ No npm, webpack or Vite is required at build time or runtime.
 
 | Component | Responsibility |
 | --- | --- |
-| `appShell` | Sidebar drawer state and `markBusy` for in-flight navigation. |
-| `themeToggle` | Theme switch backed by `localStorage["sqlx-admin-theme"]` (the pre-paint script reads it first). |
+| `appShell` | Sidebar drawer state, focus and `inert` management, and `markBusy` for in-flight navigation. |
+| `themeToggle` | Theme switch backed by `localStorage["sqlx-admin-theme"]` (the pre-paint script reads it first); keeps the visible label and `aria-label` in sync. |
 | `dataTable()` | List state (search, sort, direction, filters, rows per page) and URL sync via `history.replaceState`. |
 | `fkLookup` | Native datalist combobox fed by `/api/fk-lookup/{table}`. |
-| `recordActions` | Delete confirmation dialog on the detail page. |
+| `recordActions` | Delete-to-confirm morph on the detail page (Snippets 022): arm, blur, commit, cancel. |
 
 The layout renders `<meta name="admin-base-path">` and
 `<meta name="csrf-token">`; every component reads them instead of hard-coding
@@ -122,3 +122,7 @@ reduced-motion rules present, responsive widths 375/768/1024/1440 px free of
 horizontal page scroll (checked in a headless browser), and the touch-target
 rule applies on coarse pointers. A final human aesthetic sign-off remains the
 maintainer's.
+
+See [Interaction disciplines](interactions.md) for the trigger / anchor / settle
+rules applied to every surface, including the delete-to-confirm morph adapted
+from open-ui Snippets 022.

@@ -124,8 +124,9 @@ pub(crate) struct ListPage {
     pub(crate) empty_body: Option<String>,
     /// The count line above the grid.
     pub(crate) count_line: String,
-    /// The submitted search term, echoed into the form.
-    pub(crate) search_value: String,
+    /// The search term echoed into the toolbar; `None` hides the search box
+    /// when the table has nothing search can match.
+    pub(crate) search_value: Option<String>,
     /// The active sort column, echoed into the form.
     pub(crate) sort_value: String,
     /// The active sort direction (`asc` or `desc`).
@@ -657,7 +658,7 @@ mod tests {
             rows,
             empty_body: None,
             count_line: "1 row".to_owned(),
-            search_value: String::new(),
+            search_value: Some(String::new()),
             sort_value: String::new(),
             dir_value: "asc",
             per_page: 25,
@@ -749,6 +750,23 @@ mod tests {
         assert!(html.contains("users"));
         assert!(html.contains("ada"));
         assert!(html.contains("aria-current=\"page\""));
+    }
+
+    #[test]
+    fn search_box_hides_when_the_table_has_nothing_to_search() {
+        let shown = body_text(
+            render(list_page(Vec::new()))
+                .expect("the list renders")
+                .body,
+        );
+        assert!(shown.contains("name=\"q\""), "{shown}");
+
+        let page = ListPage {
+            search_value: None,
+            ..list_page(Vec::new())
+        };
+        let hidden = body_text(render(page).expect("the list renders").body);
+        assert!(!hidden.contains("name=\"q\""), "{hidden}");
     }
 
     #[test]

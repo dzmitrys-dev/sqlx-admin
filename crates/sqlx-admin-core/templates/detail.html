@@ -27,21 +27,27 @@
 </dl>
 <p><a href="{{ back_href }}">Back to {{ table_name }}</a></p>
 {% if writable %}
-<div class="record-actions" x-data="recordActions">
+<div class="record-actions" x-data="recordActions" @keydown.escape.window="cancel()">
   {% if let Some(href) = edit_href %}
   <a class="button" href="{{ href }}">Edit</a>
   {% endif %}
   {% if let Some(action) = delete_action %}
-  <button type="button" class="button button--danger" @click="openDelete()">Delete</button>
-  <dialog x-ref="confirm" class="modal" aria-labelledby="confirm-delete">
-    <h2 id="confirm-delete">Delete this record?</h2>
-    <p>This cannot be undone.</p>
-    <form method="post" action="{{ action }}">
-      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-      <button type="submit" class="button button--danger">Delete</button>
-      <button type="button" class="button" @click="closeDelete()">Cancel</button>
-    </form>
-  </dialog>
+  <form x-ref="deleteForm" method="post" action="{{ action }}" hidden>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  </form>
+  <button type="button"
+          class="button button--danger delete-confirm"
+          :class="armed ? 'delete-confirm--armed' : ''"
+          :style="blurStyle"
+          @click="deleteTap()"
+          @keydown.escape.prevent="cancel()"
+          :disabled="busy"
+          :aria-label="armed ? 'Confirm deletion' : 'Delete record'"
+          :aria-pressed="armed ? 'true' : 'false'">
+    <svg x-show="armed" x-cloak viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path d="M208 72l-96 96-48-48" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span x-text="armed ? 'Confirm' : 'Delete'"></span>
+  </button>
+  <span class="delete-confirm-hint" role="status" x-cloak x-show="armed" x-transition.opacity>Press again to confirm. Esc to cancel.</span>
   <noscript>
     <form method="post" action="{{ action }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">

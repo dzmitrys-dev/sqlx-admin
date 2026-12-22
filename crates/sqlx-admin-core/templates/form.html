@@ -4,7 +4,7 @@
 <header class="page-header">
   <h1>{{ heading }}</h1>
 </header>
-<form class="record-form" method="post" action="{{ action }}">
+<form class="record-form" method="post" action="{{ action }}" x-data="recordForm" @submit="submit($event)">
   <input type="hidden" name="_csrf" value="{{ csrf_token }}">
   {% for field in fields %}
   <div class="field">
@@ -14,20 +14,20 @@
     {% else %}
     {% match field.kind %}
     {% when ControlKind::Input %}
-    <input id="f_{{ field.name }}" name="f_{{ field.name }}" type="{{ field.input_type }}" value="{{ field.value }}">
+    <input id="f_{{ field.name }}" name="f_{{ field.name }}" type="{{ field.input_type }}" value="{{ field.value }}"{% if field.input_type == "number" %} step="any"{% endif %}{% if field.error.is_some() %} aria-invalid="true" aria-describedby="error_{{ field.name }}"{% endif %}>
     {% when ControlKind::Checkbox %}
     <input id="f_{{ field.name }}" name="f_{{ field.name }}" type="checkbox" value="true"{% if field.value == "true" %} checked{% endif %}>
     {% when ControlKind::Textarea %}
-    <textarea id="f_{{ field.name }}" name="f_{{ field.name }}" rows="4">{{ field.value }}</textarea>
+    <textarea id="f_{{ field.name }}" name="f_{{ field.name }}" rows="4"{% if field.error.is_some() %} aria-invalid="true" aria-describedby="error_{{ field.name }}"{% endif %}>{{ field.value }}</textarea>
     {% when ControlKind::Select %}
-    <select id="f_{{ field.name }}" name="f_{{ field.name }}">
+    <select id="f_{{ field.name }}" name="f_{{ field.name }}"{% if field.error.is_some() %} aria-invalid="true" aria-describedby="error_{{ field.name }}"{% endif %}>
       {% for variant in field.variants %}
       <option value="{{ variant.label }}"{% if variant.selected %} selected{% endif %}>{{ variant.label }}</option>
       {% endfor %}
     </select>
     {% when ControlKind::ForeignKey %}
     <div x-data="fkLookup" data-endpoint="{{ field.fk_endpoint }}">
-      <input id="f_{{ field.name }}" name="f_{{ field.name }}" list="fk_{{ field.name }}" type="text" value="{{ field.value }}" @input.debounce.300ms="search($event.target.value)">
+      <input id="f_{{ field.name }}" name="f_{{ field.name }}" list="fk_{{ field.name }}" type="text" value="{{ field.value }}" @input.debounce.300ms="search($event.target.value)"{% if field.error.is_some() %} aria-invalid="true" aria-describedby="error_{{ field.name }}"{% endif %}>
       <datalist id="fk_{{ field.name }}">
         <template x-for="option in options" :key="option.id">
           <option :value="option.id" x-text="option.label"></option>
@@ -40,7 +40,7 @@
     {% endif %}
     {% endif %}
     {% if let Some(error) = field.error %}
-    <p class="field-error" role="alert">{{ error }}</p>
+    <p id="error_{{ field.name }}" class="field-error" role="alert">{{ error }}</p>
     {% endif %}
   </div>
   {% endfor %}

@@ -20,6 +20,9 @@
     - id: frontend
       title: Frontend & UI
       url: /frontend.html
+    - id: interactions
+      title: Interaction disciplines
+      url: /interactions.html
 - title: Reference
   items:
     - id: architecture

@@ -150,7 +150,8 @@ pub async fn list_page(
         rows: decoded,
         empty_body,
         count_line: count_line(count, mode),
-        search_value: params.search().unwrap_or_default().to_owned(),
+        search_value: search_is_useful(config, table)
+            .then(|| params.search().unwrap_or_default().to_owned()),
         sort_value: params.sort().unwrap_or_default().to_owned(),
         dir_value: match params.dir() {
             SortDir::Asc => "asc",
@@ -164,6 +165,20 @@ pub async fn list_page(
         pagination: paging.pagination(params.page().get(), count, mode),
         back_href: paging.back_href,
     })
+}
+
+/// Whether the search box can do anything for this table: a string column to
+/// match, or configured search columns that exist in the table.
+fn search_is_useful(config: &AdminConfig, table: &TableInfo) -> bool {
+    let configured = config.search_columns_value();
+    if configured.is_empty() {
+        table
+            .columns()
+            .iter()
+            .any(|column| crate::query::is_string_type(column.udt_name()))
+    } else {
+        configured.iter().any(|name| table.column(name).is_some())
+    }
 }
 
 /// Column headers with the active sort's `aria-sort` state.
@@ -226,7 +241,7 @@ pub fn list_error_page(
         rows: Vec::new(),
         empty_body: None,
         count_line: String::new(),
-        search_value: submitted.search,
+        search_value: search_is_useful(config, table).then_some(submitted.search),
         sort_value: submitted.sort,
         dir_value,
         per_page: submitted.per_page,

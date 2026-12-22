@@ -36,18 +36,23 @@
       <tbody>
         {% for entry in entries %}
         <tr data-before="{{ entry.before.as_deref().unwrap_or_default() }}" data-after="{{ entry.after.as_deref().unwrap_or_default() }}">
-          <td>{{ entry.created_at }}</td>
-          <td>{{ entry.actor.as_deref().unwrap_or("-") }}</td>
+          <td class="mono">{{ entry.created_at }}</td>
+          <td>{% if let Some(actor) = entry.actor %}{{ actor }}{% else %}<span class="null">-</span>{% endif %}</td>
           <td>{{ entry.table }}</td>
           <td>{{ entry.record_pk }}</td>
           <td>{{ entry.action }}</td>
-          <td><button type="button" class="button" @click="openDiff($event)">View diff</button></td>
+          <td><button type="button" class="button" @click="openDiff($event)" aria-label="View diff for {{ entry.table }} record {{ entry.record_pk }}">View diff</button></td>
         </tr>
         {% endfor %}
+        {% if entries.is_empty() %}
+        <tr class="empty-row">
+          <td colspan="6">No audit entries match these filters.</td>
+        </tr>
+        {% endif %}
       </tbody>
     </table>
   </div>
-  <dialog class="modal" x-ref="drawer" aria-labelledby="diff-title">
+  <dialog class="modal" x-ref="drawer" aria-labelledby="diff-title" @click="closeOnBackdrop($event)" @close="before = ''; after = ''">
     <h2 id="diff-title">Record diff</h2>
     <h3>Before</h3>
     <pre x-text="before"></pre>
