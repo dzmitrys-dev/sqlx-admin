@@ -24,13 +24,13 @@ sqlx = { workspace = true, features = [
 # Cargo does not support `version.workspace = true` inside a dependency entry
 # (verified on cargo 1.98: "invalid type: map, expected a string"), so the
 # workspace version is repeated literally; bump it with [workspace.package].
-sqlx-admin-core = { path = "../sqlx-admin-core", version = "0.1.0" }
+sqlx-admin-core = { path = "../sqlx-admin-core", version = "0.1.1" }
 
 [dev-dependencies]
 actix-web.workspace = true
 axum.workspace = true
-sqlx-admin-actix = { path = "../sqlx-admin-actix", version = "0.1.0" }
-sqlx-admin-axum = { path = "../sqlx-admin-axum", version = "0.1.0" }
+sqlx-admin-actix = { path = "../sqlx-admin-actix", version = "0.1.1" }
+sqlx-admin-axum = { path = "../sqlx-admin-axum", version = "0.1.1" }
 tokio.workspace = true
 tower.workspace = true
 
