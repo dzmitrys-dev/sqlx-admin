@@ -22,6 +22,10 @@
 router and get a secure, server-rendered dashboard to browse, filter, edit and audit your PostgreSQL
 records - in one binary, with no Node.js toolchain and no separate service to deploy.
 
+![The sqlx-admin list view: sidebar, toolbar and data grid](docs/assets/images/admin-list.png)
+
+![A record detail page with resolved foreign keys and the audit-backed actions](docs/assets/images/admin-detail.png)
+
 ## Quickstart
 
 Build the framework-agnostic panel once, mount it wherever you like:

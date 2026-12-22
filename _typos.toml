@@ -5,6 +5,7 @@ extend-exclude = [
     "vendor/",
     "node_modules/",
     "docs/_site/",
+    "docs/assets/images/",
     ".claude/",
     ".opencode/",
     "crates/sqlx-admin-core/assets/js/alpine.min.js",
