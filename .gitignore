@@ -93,3 +93,6 @@ result
 # Scratch files
 *.tmp
 *.bak
+
+# Marketing drafts (local only, not committed)
+/marketing/
