@@ -120,14 +120,21 @@ impl AdminPanel {
         request: AdminRequest,
         csrf: &CsrfContext,
     ) -> Result<AdminResponse, AdminError> {
+        let nav_items =
+            crate::ui::templates::nav_items(&self.config, graph, None, Some(view.name()));
+        // Emptiness comes from the nav entries, not the graph: a panel with
+        // custom views but no tables still renders its sidebar.
+        let nav_is_empty = nav_items.is_empty();
         let context = crate::ext::ViewContext::new(
             request,
             self.pool.clone(),
             self.config.base_path_value().to_owned(),
             csrf.token().to_owned(),
-            crate::ui::templates::nav_items(&self.config, graph, None, Some(view.name())),
-            graph.is_empty(),
+            nav_items,
+            nav_is_empty,
             view.title().to_owned(),
+            self.config.clone(),
+            graph.clone(),
         );
         view.run(context).await
     }
@@ -909,6 +916,32 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(error, AdminError::NotFound { .. }));
+    }
+
+    #[tokio::test]
+    async fn ext_custom_view_renders_escaped_html() {
+        use crate::ext::{CustomView, Html};
+
+        let panel = AdminPanel::new(AdminConfig::default().base_path("/admin").custom_view(
+            CustomView::new("toolkit", "Toolkit", |ctx| async move {
+                assert_eq!(ctx.config().base_path_value(), "/admin");
+                assert!(ctx.graph().is_empty());
+                ctx.page_html(Html::text("<script>x</script>"))
+            }),
+        ));
+        let response = panel
+            .handle(request(Method::GET, "/views/toolkit"))
+            .await
+            .expect("the view renders");
+        assert_eq!(response.status, StatusCode::OK);
+        let html = match response.body {
+            ResponseBody::Html(html) => html,
+            other => format!("{other:?}"),
+        };
+        assert!(html.contains("&#60;script&#62;"), "{html}");
+        assert!(!html.contains("<script>"), "{html}");
+        // The custom view is listed even though the schema graph is empty.
+        assert!(html.contains("/admin/views/toolkit"), "{html}");
     }
 
     #[tokio::test]

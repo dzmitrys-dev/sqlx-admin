@@ -37,6 +37,8 @@
 //!
 //! [`AdminConfig::home_view`]: crate::AdminConfig::home_view
 
+pub mod kit;
+
 use std::{fmt, future::Future, ops::Deref, pin::Pin, sync::Arc};
 
 use sqlx::PgPool;
@@ -44,12 +46,14 @@ use sqlx::PgPool;
 use crate::{
     config::AdminConfig,
     error::AdminError,
-    introspect::TableInfo,
+    introspect::{SchemaGraph, TableInfo},
     query::PrimaryKey,
     request::{AdminActor, AdminRequest},
     response::AdminResponse,
     ui::templates::NavItem,
 };
+
+pub use kit::Html;
 
 /// A boxed, owned future returned by an extension handler.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -195,6 +199,10 @@ pub struct ViewContext {
     nav_is_empty: bool,
     /// The registered title of this view.
     title: String,
+    /// The panel configuration at dispatch time.
+    config: AdminConfig,
+    /// A snapshot of the schema graph (cloned, never a held lock).
+    graph: SchemaGraph,
 }
 
 impl ViewContext {
@@ -208,6 +216,8 @@ impl ViewContext {
         nav_items: Vec<NavItem>,
         nav_is_empty: bool,
         title: String,
+        config: AdminConfig,
+        graph: SchemaGraph,
     ) -> Self {
         Self {
             request,
@@ -217,6 +227,8 @@ impl ViewContext {
             nav_items,
             nav_is_empty,
             title,
+            config,
+            graph,
         }
     }
 
@@ -254,6 +266,33 @@ impl ViewContext {
     #[must_use]
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    /// The panel configuration at dispatch time.
+    #[must_use]
+    pub fn config(&self) -> &AdminConfig {
+        &self.config
+    }
+
+    /// The schema graph snapshot the view may render.
+    #[must_use]
+    pub fn graph(&self) -> &SchemaGraph {
+        &self.graph
+    }
+
+    /// Renders [`Html`] content inside the standard admin shell (sidebar
+    /// included).
+    ///
+    /// Unlike [`ViewContext::page`], the content arrives escaped by
+    /// construction (or explicitly raw), so an untrusted value cannot slip in
+    /// unescaped.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::Internal`] when the template cannot render.
+    #[allow(clippy::needless_pass_by_value)] // the fragment is short-lived: callers pass a fresh builder value
+    pub fn page_html(&self, content: Html) -> Result<AdminResponse, AdminError> {
+        self.page(&content.to_string())
     }
 
     /// Renders `content` inside the standard admin shell (sidebar included).
@@ -648,6 +687,8 @@ mod tests {
             Vec::new(),
             true,
             "Reports".to_owned(),
+            config,
+            crate::introspect::SchemaGraph::new(),
         );
         let response = view.run(ctx).await.expect("the handler succeeds");
         assert_eq!(response.status, StatusCode::OK);
