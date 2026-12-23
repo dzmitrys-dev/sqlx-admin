@@ -196,14 +196,14 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 4. CRUD Write Paths | 8/8 | Complete    | 2026-12-21 |
 | 5. Security Guardrails & Audit | 4/4 | Complete    | 2026-12-21 |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 4/4 | In Progress | - |
-| 7. Extensibility: custom views, dashboards and row actions | 5/7 | In Progress | - |
+| 7. Extensibility: custom views, dashboards and row actions | 6/7 | In Progress | - |
 
 ### Phase 7: Extensibility: custom views, dashboards and row actions
 
 **Goal**: Extend the shipped extension API with the refinements the user decided: inline arm confirmation for danger row actions, a view toolkit with a template registry, dashboard widgets and accessible charts, a layered write API on `ActionContext`, bulk actions and custom field renderers - documented and parity-tested on both frameworks.
 **Requirements**: DATA-02, EXT-02, EXT-04 (v2 requirements promoted by this phase)
 **Depends on:** Phase 6
-**Plans:** 5/7 plans executed
+**Plans:** 6/7 plans executed
 
 Plans:
 **Wave 1**
@@ -220,7 +220,7 @@ Plans:
 - [x] 07-05-PLAN.md - Bulk actions
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 07-06-PLAN.md - Custom field renderers
+- [x] 07-06-PLAN.md - Custom field renderers
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 07-07-PLAN.md - Docs, demo and e2e parity

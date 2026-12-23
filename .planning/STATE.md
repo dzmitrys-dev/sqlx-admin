@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: "Extensibility: custom views, dashboards and row actions"
 status: executing
-stopped_at: Completed 07-05-PLAN.md
-last_updated: "2026-12-23T09:02:24Z"
+stopped_at: Completed 07-06-PLAN.md
+last_updated: "2026-12-23T09:12:22.598Z"
 last_activity: 2026-12-23
 last_activity_desc: 07-05 bulk actions complete
-state_head: 0c375b11ef3849b0bd46e75870ae60b8dab6375d
+state_head: c68b755d24a49e10a0c7bfa7c33bbefdcc0a2010
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 46
-  completed_plans: 44
+  completed_plans: 45
 milestone: null
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 07 (Extensibility: custom views, dashboards and row actions) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-12-23 — Completed 07-05 bulk actions
 
@@ -103,6 +103,7 @@ Progress: [█████████░] 96%
 | Phase 07 P03 | 10min | 3 tasks | 9 files |
 | Phase 07 P04 | 10min | 3 tasks | 4 files |
 | Phase 07 P05 | 10min | 3 tasks | 8 files |
+| Phase 07 P06 | 6min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -151,6 +152,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-04: reject_masked_write is the one masked rule shared by the CRUD pages and the extension write API; typed action writes delegate to the audited query::write path
 - [Phase 07]: 07-05: the bulk form lives outside the table and every checkbox joins it with form=, so selection submits with the CSRF token without JavaScript; read-only hides every bulk action
 - [Phase 07]: 07-05: submitted keys are decoded, deduped in first position and arity-checked against the graph-owned table before the handler runs
+- [Phase 07]: 07-06: FieldRenderer resolves first-match per (table, column) after masking; output is typed Html inserted with |safe, and NULL/foreign-key links keep precedence on the detail page
 
 ### Roadmap Evolution
 
@@ -176,6 +178,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T09:02:24Z
-Stopped at: Completed 07-05-PLAN.md
+Last session: 2026-12-23T09:12:22.354Z
+Stopped at: Completed 07-06-PLAN.md
 Resume file: None
