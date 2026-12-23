@@ -77,6 +77,7 @@ type ViewFn = dyn Fn(ViewContext) -> BoxFuture<Result<AdminResponse, AdminError>
 type ActionFn = dyn Fn(ActionContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
 type BulkActionFn =
     dyn Fn(BulkActionContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
+type FieldRenderFn = dyn Fn(&crate::query::Cell, &TableInfo) -> Html + Send + Sync;
 
 /// A shared handler behind an extension registration.
 ///
@@ -1270,6 +1271,62 @@ impl BulkActionContext {
     }
 }
 
+/// A per-column cell renderer: changes how one `(table, column)` renders on
+/// the list and detail pages without forking the templates.
+///
+/// The handler receives the decoded cell (already masked, so it never sees a
+/// masked column's real value) and the owning [`TableInfo`], and returns
+/// [`Html`]: text is escaped by the kit unless the renderer explicitly opts
+/// into raw markup. Every other column keeps the default rendering.
+#[derive(Clone, PartialEq, Eq)]
+pub struct FieldRenderer {
+    table: String,
+    column: String,
+    handler: Handler<FieldRenderFn>,
+}
+
+impl fmt::Debug for FieldRenderer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FieldRenderer")
+            .field("table", &self.table)
+            .field("column", &self.column)
+            .finish_non_exhaustive()
+    }
+}
+
+impl FieldRenderer {
+    /// Registers a renderer for one column of one table.
+    #[must_use]
+    pub fn new<F>(table: impl Into<String>, column: impl Into<String>, handler: F) -> Self
+    where
+        F: Fn(&crate::query::Cell, &TableInfo) -> Html + Send + Sync + 'static,
+    {
+        Self {
+            table: table.into(),
+            column: column.into(),
+            handler: Handler::new(Arc::new(handler)),
+        }
+    }
+
+    /// The table this renderer applies to.
+    #[must_use]
+    pub fn table(&self) -> &str {
+        &self.table
+    }
+
+    /// The column this renderer applies to.
+    #[must_use]
+    pub fn column(&self) -> &str {
+        &self.column
+    }
+
+    /// Renders one cell of the owning table.
+    #[allow(dead_code)] // RED scaffold: called by CellView::for_cell in the GREEN commit
+    pub(crate) fn run(&self, cell: &crate::query::Cell, table: &TableInfo) -> Html {
+        (self.handler)(cell, table)
+    }
+}
+
 /// The no-database error every connection-requiring helper returns.
 fn no_database() -> AdminError {
     AdminError::Internal {
@@ -1746,5 +1803,21 @@ mod tests {
             Some(&crate::form::FieldValue::Value("x".to_owned()))
         );
         assert_eq!(values.get(2), Some(&crate::form::FieldValue::Null));
+    }
+
+    #[test]
+    fn field_renderer_receives_the_decoded_cell_and_the_table() {
+        let renderer = super::FieldRenderer::new("gadgets", "name", |cell, table| {
+            assert_eq!(cell, &crate::query::Cell::Text("ada".to_owned()));
+            assert_eq!(table.id().name(), "gadgets");
+            super::Html::text("rendered")
+        });
+        assert_eq!(renderer.table(), "gadgets");
+        assert_eq!(renderer.column(), "name");
+        let html = renderer.run(
+            &crate::query::Cell::Text("ada".to_owned()),
+            &gadgets_table(),
+        );
+        assert_eq!(html.to_string(), "rendered");
     }
 }

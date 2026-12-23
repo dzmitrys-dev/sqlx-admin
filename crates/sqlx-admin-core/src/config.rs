@@ -2,7 +2,7 @@
 
 use uuid::Uuid;
 
-use crate::ext::{BulkAction, CustomView, RowAction, TemplateEntry, Widget};
+use crate::ext::{BulkAction, CustomView, FieldRenderer, RowAction, TemplateEntry, Widget};
 
 /// Configuration for one [`AdminPanel`](crate::AdminPanel).
 ///
@@ -25,6 +25,7 @@ pub struct AdminConfig {
     bulk_actions: Vec<BulkAction>,
     templates: Vec<TemplateEntry>,
     widgets: Vec<Widget>,
+    field_renderers: Vec<FieldRenderer>,
 }
 
 impl Default for AdminConfig {
@@ -44,6 +45,7 @@ impl Default for AdminConfig {
             bulk_actions: Vec::new(),
             templates: Vec::new(),
             widgets: Vec::new(),
+            field_renderers: Vec::new(),
         }
     }
 }
@@ -332,6 +334,29 @@ impl AdminConfig {
         &self.widgets
     }
 
+    /// Registers a per-column cell renderer for the list and detail pages.
+    #[must_use]
+    pub fn field_renderer(mut self, renderer: FieldRenderer) -> Self {
+        self.field_renderers.push(renderer);
+        self
+    }
+
+    /// The registered field renderers, in registration order.
+    #[must_use]
+    pub fn field_renderers_value(&self) -> &[FieldRenderer] {
+        &self.field_renderers
+    }
+
+    /// Finds the renderer registered for one `(table, column)` pair.
+    ///
+    /// First registration wins: a later duplicate is kept in the list but
+    /// never resolved, the same rule as [`AdminConfig::template_named`].
+    #[must_use]
+    pub fn field_renderer_for(&self, table: &str, column: &str) -> Option<&FieldRenderer> {
+        let _ = (table, column);
+        None
+    }
+
     /// Sets the mount base path, for example `/admin`.
     ///
     /// The value is normalized: it is split on `/`, empty segments are
@@ -572,5 +597,41 @@ mod tests {
             .map(Widget::title)
             .collect();
         assert_eq!(titles, ["Metrics", "Recent"]);
+    }
+
+    #[test]
+    fn field_renderer_for_matches_only_the_registered_pair() {
+        use crate::ext::{FieldRenderer, Html};
+
+        let config = AdminConfig::new().field_renderer(FieldRenderer::new(
+            "users",
+            "name",
+            |_cell, _table| Html::text("custom"),
+        ));
+        assert!(config.field_renderer_for("users", "name").is_some());
+        assert!(config.field_renderer_for("users", "email").is_none());
+        assert!(config.field_renderer_for("orders", "name").is_none());
+    }
+
+    #[test]
+    fn field_renderers_keep_the_first_registration() {
+        use crate::ext::{FieldRenderer, Html};
+
+        let config = AdminConfig::new()
+            .field_renderer(FieldRenderer::new("users", "name", |_cell, _table| {
+                Html::text("first")
+            }))
+            .field_renderer(FieldRenderer::new("users", "name", |_cell, _table| {
+                Html::text("second")
+            }));
+        assert_eq!(config.field_renderers_value().len(), 2);
+        let resolved = config
+            .field_renderer_for("users", "name")
+            .expect("the pair resolves");
+        let first = config
+            .field_renderers_value()
+            .first()
+            .expect("the first registration is kept");
+        assert!(std::ptr::eq(resolved, first));
     }
 }

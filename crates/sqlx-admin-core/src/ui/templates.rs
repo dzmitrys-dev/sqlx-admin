@@ -39,6 +39,9 @@ pub(crate) struct CellView {
     pub(crate) is_null: bool,
     /// A link attached to this cell (the primary-key cell opens the record).
     pub(crate) link: Option<CellLink>,
+    /// Custom renderer output for this cell, when one is registered.
+    #[allow(dead_code)] // RED scaffold: read by list.html in the GREEN commit
+    pub(crate) html: Option<String>,
 }
 
 /// A link rendered around one cell's text.
@@ -148,7 +151,25 @@ impl From<crate::query::Cell> for CellView {
             text: cell.to_string(),
             is_null,
             link: None,
+            html: None,
         }
+    }
+}
+
+impl CellView {
+    /// One cell converted with the renderer registered for its column.
+    ///
+    /// The default conversion stays the base: only a matching
+    /// `(table, column)` registration replaces the cell's rendering, and the
+    /// renderer receives the cell as given - call this after masking.
+    #[allow(dead_code)] // RED scaffold: the real lookup lands in the GREEN commit
+    pub(crate) fn for_cell(
+        _config: &AdminConfig,
+        _table: &TableInfo,
+        _column: &str,
+        cell: crate::query::Cell,
+    ) -> Self {
+        Self::from(cell)
     }
 }
 
@@ -833,6 +854,7 @@ mod tests {
             text: text.to_owned(),
             is_null: false,
             link: None,
+            html: None,
         }
     }
 
@@ -1446,5 +1468,80 @@ mod tests {
         let html = body_text(render(page).expect("the list renders").body);
         assert!(!html.contains("<script>alert(1)</script>"));
         assert!(html.contains("&#60;script&#62;"), "{html}");
+    }
+
+    /// The relation the field-renderer tests resolve columns on.
+    fn field_renderer_table() -> crate::introspect::TableInfo {
+        crate::introspect::TableInfo::new(
+            crate::introspect::TableId::new("public", "users"),
+            crate::introspect::RelationKind::Table,
+            vec![
+                crate::introspect::ColumnInfo::new("id", "bigint", "int8", false, None, true, None),
+                crate::introspect::ColumnInfo::new(
+                    "name", "text", "text", false, None, false, None,
+                ),
+            ],
+            vec!["id".to_owned()],
+            Vec::new(),
+            None,
+        )
+    }
+
+    #[test]
+    fn field_renderer_sets_the_cell_html_only_for_the_matching_column() {
+        use crate::{
+            config::AdminConfig,
+            ext::{FieldRenderer, Html},
+        };
+        let config = AdminConfig::new().field_renderer(FieldRenderer::new(
+            "users",
+            "name",
+            |cell, _table| Html::text(format!("[{cell}]")),
+        ));
+        let table = field_renderer_table();
+        let matching = super::CellView::for_cell(
+            &config,
+            &table,
+            "name",
+            crate::query::Cell::Text("ada".to_owned()),
+        );
+        assert_eq!(matching.html.as_deref(), Some("[ada]"));
+        assert_eq!(matching.text, "ada");
+        let plain = super::CellView::for_cell(&config, &table, "id", crate::query::Cell::Int(7));
+        assert_eq!(plain.html, None);
+        assert_eq!(plain.text, "7");
+    }
+
+    #[test]
+    fn field_renderer_output_is_escaped_unless_raw() {
+        use crate::{
+            config::AdminConfig,
+            ext::{FieldRenderer, Html},
+        };
+        let table = field_renderer_table();
+        let escaped_config = AdminConfig::new().field_renderer(FieldRenderer::new(
+            "users",
+            "name",
+            |_cell, _table| Html::text("<b>"),
+        ));
+        let escaped = super::CellView::for_cell(
+            &escaped_config,
+            &table,
+            "name",
+            crate::query::Cell::Text("x".to_owned()),
+        );
+        assert_eq!(escaped.html.as_deref(), Some("&#60;b&#62;"));
+        let raw_config = AdminConfig::new().field_renderer(FieldRenderer::new(
+            "users",
+            "name",
+            |_cell, _table| Html::raw("<b>"),
+        ));
+        let raw = super::CellView::for_cell(
+            &raw_config,
+            &table,
+            "name",
+            crate::query::Cell::Text("x".to_owned()),
+        );
+        assert_eq!(raw.html.as_deref(), Some("<b>"));
     }
 }
