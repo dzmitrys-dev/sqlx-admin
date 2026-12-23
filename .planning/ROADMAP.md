@@ -196,14 +196,31 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 4. CRUD Write Paths | 8/8 | Complete    | 2026-12-21 |
 | 5. Security Guardrails & Audit | 4/4 | Complete    | 2026-12-21 |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 4/4 | In Progress | - |
-| 7. Extensibility: custom views, dashboards and row actions | 0/0 | Not started | - |
+| 7. Extensibility: custom views, dashboards and row actions | 0/7 | Planned | - |
 
 ### Phase 7: Extensibility: custom views, dashboards and row actions
 
-**Goal:** [To be planned]
-**Requirements**: TBD
+**Goal**: Extend the shipped extension API with the refinements the user decided: inline arm confirmation for danger row actions, a view toolkit with a template registry, dashboard widgets and accessible charts, a layered write API on `ActionContext`, bulk actions and custom field renderers - documented and parity-tested on both frameworks.
+**Requirements**: DATA-02, EXT-02, EXT-04 (v2 requirements promoted by this phase)
 **Depends on:** Phase 6
-**Plans:** 0 plans
+**Plans:** 7 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 7 to break down)
+**Wave 1**
+- [ ] 07-01-PLAN.md - View toolkit, render contexts and template registry
+- [ ] 07-02-PLAN.md - Arm confirmation UX for danger row actions
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 07-03-PLAN.md - Dashboard widgets, charts and the widget grid
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 07-04-PLAN.md - Layered write API on ActionContext
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 07-05-PLAN.md - Bulk actions
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 07-06-PLAN.md - Custom field renderers
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 07-07-PLAN.md - Docs, demo and e2e parity
