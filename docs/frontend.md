@@ -126,6 +126,36 @@ is superseded.
   column at 375 px and needs no breakpoint-specific rule (checked at
   375/768/1024/1440 px). Without JavaScript the native `confirm()` attributes
   remain the fallback.
+- **Dashboard widget grid:** the dashboard is a two-column grid
+  (`minmax(0, 2fr) minmax(0, 1fr)`). `WidgetSlot::Top` spans both columns as a
+  full-width row above them, `Main` fills the wide column and `Side` the narrow
+  one; `WidgetSize::Large` spans its whole row (`grid-column: 1 / -1`) while
+  `Small`/`Medium` keep the slot's natural width. Below 768 px the grid
+  collapses to one column, so the DOM order (`top`, `main`, `side`, then the
+  table index) is the reading order; at 1440 px it centers with the cards at
+  1280 px. A widget is `section.card.widget` with an `h2` title and an escaped
+  body. No new tokens: the cards reuse `--surface`, `--border` and
+  `--radius`, muted states use `--muted-fg`, and chart shapes draw with
+  `currentColor` and `opacity`, so both themes come for free.
+- **Selection column and bulk bar:** when a table registers bulk actions the
+  list gains a leading selection column - a `data-bulk-all` header checkbox
+  (`aria-label="Select all rows"`) and one `name="pk"` checkbox per keyed row -
+  plus a toolbar form above the table carrying the CSRF input and one
+  `formaction` submit button per action (`data-bulk-action`, disabled at zero
+  selected with JavaScript, native `confirm()` when configured). The
+  checkboxes join the external form with `form=`, so a browser without
+  JavaScript submits the same pairs. The count label is a `role="status"`
+  muted span. No new tokens: the buttons reuse `.button` (`--control-border`,
+  `--radius`, `--destructive` for danger), checkboxes take `accent-color:
+  var(--fg)` and the bar wraps through `.toolbar` at every breakpoint.
+  Read-only mode hides the whole surface.
+- **Field-renderer cell slot:** a registered renderer replaces only the
+  text/link branch inside one `td` (or the plain-text branch of a detail `dd`)
+  with its `Html`, inserted through `|safe`. The `td` keeps its `title` and
+  `null` class; NULL display, foreign-key links and the JSON block keep
+  precedence on the detail page. The slot adds no CSS - it inherits the cell's
+  text styles (`--fg`, `--muted-fg` for NULL) and wraps inside the existing
+  `.table-wrap` horizontal scroll at 375/768 px.
 - **Accessibility:** rendered contrast measured in the browser (dark 17.06:1
   body and 7.83:1 accent; light 17.06:1 body and 4.79:1 accent), a 2 px focus
   ring, the skip link, reduced motion and 44 px targets on touch devices.

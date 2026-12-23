@@ -14,6 +14,7 @@ Important notes:
 - The public API is a framework-agnostic `AdminPanel` mounted through either `into_axum_router("/admin")` or `into_actix_scope("/admin")`: the base path is an argument, and the returned router/scope already carries the mount prefix.
 - PostgreSQL is the only supported database in v0.1.
 - The audit trail (`_admin_audit_logs`) is recorded transactionally and browsable at `/audit-logs` with before/after diffs.
+- Extensions are async closures on `AdminConfig`: custom views (an escaped HTML toolkit or your own Askama templates), dashboard widgets and SVG charts, bulk actions, field renderers and row actions; danger actions confirm with an inline two-tap arm, and action writes get a layered API from the raw pool up to audited typed operations.
 - All UI work follows the ui-ux-pro-max skill: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
 
 ### Crates (v0.1.0)
@@ -55,7 +56,7 @@ guidelines always come first.
 - [Security](security.html): Identifier allowlisting, CSRF, masking, read-only mode and audit log.
 - [Frontend & UI](frontend.html): Zero-build Askama + Alpine.js UI and design rules.
 - [Interaction disciplines](interactions.html): Trigger, anchor and settle rules for every UI surface.
-- [Extensibility](extensibility.html): Custom views, dashboards and row actions with async closures.
+- [Extensibility](extensibility.html): Custom views, dashboards, widgets, bulk actions, field renderers and row actions with async closures.
 - [Architecture](architecture.html): Crate boundaries, request flow, schema introspection and type mapping.
 - [Development](development.html): Toolchain, commands and dual-framework verification.
 - [Contributing](contributing.html): Documentation contract, UI workflow and commit conventions.

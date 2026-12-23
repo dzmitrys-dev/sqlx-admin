@@ -101,6 +101,7 @@ Every interaction in the panel must answer four questions before coding:
 | --- | --- | --- | --- | --- |
 | Delete on detail page | Tap Delete, then Confirm; Esc, outside click or focus loss cancels | Delete button (label/colour swap in place) | Blur 80 ms, armed pill, submit on confirm; shares the page-wide armed state | Implemented (Snippets 022) |
 | Danger row action (list and detail) | Tap arms, second tap commits; Esc, outside click or focus loss cancels | Button or link (label and colour swap in place) | 150 ms colour transition, armed pill; one danger control armed per page | Implemented (Snippets 022) |
+| Bulk action bar (list) | Check one or more rows, then press a bulk action | The bar's count and the action buttons stay put while rows are selected | The bar appears with the selection column, the count updates in place, one POST form carries every checked key; native `confirm()` asks first; no JavaScript still submits | Implemented |
 | Sidebar drawer | Menu button / Esc / scrim tap / Close button | Sidebar panel; focus moves in and back out | Slide 200 ms; page behind is inert; reduced motion: none | Implemented (focus model from Snippets 017) |
 | Audit diff dialog | "View diff" button | Dialog; focus returns to the opener | Native `<dialog>` modal; backdrop click or Close dismisses | Implemented |
 | List toolbar | Search / sort / filter / page size | Toolbar row; filters and chips expand beneath it | URL is the state; debounced search; invalid parameters render a banner | Implemented |

@@ -77,8 +77,17 @@ published at **v0.1.0** on crates.io; see [Project status](#project-status).
   `/audit-logs`.
 - **Type-aware forms** - `uuid`, integers, decimals, booleans, text, timestamps, JSON/JSONB and
   enums map to the right HTML input with client-side validation.
-- **Extensible** - register custom views and dashboards with an async closure, and attach
-  row actions to any table; they render in the list's last column and on the record page.
+- **Extensible** - register custom views and dashboards with an async closure, compose pages
+  from an escaped HTML toolkit (`Html`, cards, badges, schema tables, a section composer) or your
+  own Askama templates, and attach row actions to any table with an inline two-tap arm for danger
+  actions; they render in the list's last column and on the record page.
+- **Dashboards and bulk actions** - add widgets (async closures, table counters, link cards,
+  badge lists, SVG charts with an accessible data table) to the default dashboard in a
+  top/main/side grid, and run bulk actions over selected rows through one CSRF-checked POST form
+  that works without JavaScript.
+- **Custom cells** - register a field renderer per `(table, column)` to change one list or
+  detail cell without forking the templates; masking runs first, so a renderer never sees a
+  masked value.
 
 ## How it works
 
