@@ -4,7 +4,7 @@
 
 Independent community crate built for SQLx - not officially affiliated with LaunchBadge or the core SQLx team.
 
-Released: v0.1.0 is on crates.io. The repository specification (`SPEC.md`) remains the source of truth for the design.
+Released: v0.1.0 is on crates.io.
 
 The audit trail (`_admin_audit_logs`) is recorded transactionally and browsable at `/audit-logs` with before/after diffs.
 
@@ -47,7 +47,6 @@ guidelines always come first.
 ## Repository
 
 - [GitHub repository](https://github.com/dzmitrys-dev/sqlx-admin): Source code and issues.
-- [SPEC.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/SPEC.md): Master specification.
 - [README.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/README.md): Project overview and quickstarts.
 - [AGENTS.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/AGENTS.md): Rules for AI coding agents.
 - [Repository llms.txt](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/llms.txt): Index of the whole repository.

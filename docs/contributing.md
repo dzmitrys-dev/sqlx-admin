@@ -6,13 +6,13 @@ nav: contributing
 
 # Contributing
 
-Thanks for helping. This project is documentation-first and spec-driven: read
-`SPEC.md` and `AGENTS.md` in the repository before writing code.
+Thanks for helping. This project is documentation-first and plan-driven: read
+`AGENTS.md` and the planning state in `.planning/` before writing code.
 
 ## Ground rules
 
-- `SPEC.md` is the contract. Open an issue before changing scope, crate names
-  or the public API.
+- The roadmap and requirements in `.planning/` are the contract. Open an issue
+  before changing scope, crate names or the public API.
 - Rust 1.94+, edition 2024. `cargo fmt`, `cargo clippy -D warnings` and
   `cargo test` must pass.
 - No Node.js, npm, webpack or Vite in the product build.
@@ -44,7 +44,6 @@ request:
 | `docs/llms.txt` | Published docs pages change. |
 | `docs/*.md` | The topic of your change is documented there. |
 | `docs/_data/navigation.yml` | You add a docs page. |
-| `SPEC.md` | Only with maintainer approval. |
 
 Both `llms.txt` files follow the [llms.txt specification](https://llmstxt.org):
 an H1, a one-line blockquote summary, an optional `Base URL:` line, and H2

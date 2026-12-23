@@ -23,7 +23,6 @@
 - [ ] `README.md` updated (or not affected).
 - [ ] `llms.txt` and `docs/llms.txt` updated (or not affected).
 - [ ] `docs/*.md` updated (or not affected).
-- [ ] `SPEC.md` untouched, or changed with maintainer approval.
 
 ## UI checklist (when the change touches UI)
 

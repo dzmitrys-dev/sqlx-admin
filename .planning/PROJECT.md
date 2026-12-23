@@ -46,7 +46,7 @@ Mount a secure, schema-aware admin panel into an existing Rust app with one line
 
 ## Context
 
-- `SPEC.md` is the master blueprint and source of truth for architecture, crates, dependencies, security rules, phases and launch plan.
+- The roadmap and requirements in `.planning/` are the source of truth for scope and phases; `README.md` and `docs/` describe the shipped API.
 - Documentation-first bootstrap already shipped: `README.md`, `AGENTS.md`, root `llms.txt`, Jekyll docs site in `docs/` and the GitHub Pages deploy workflow. This infrastructure counts as done; the roadmap should not rebuild it.
 - Greenfield Rust code: no Cargo workspace exists yet.
 - Maintainer/creator: Dzmitry Sukhau (<https://www.linkedin.com/in/dzmitrys/>), supporting projects ferrohex.com and softchat.ru.
@@ -94,4 +94,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-20 after initialization from SPEC.md*
+*Last updated: 2026-12-23 - removed the outdated master blueprint; the planning docs are the source of truth.*

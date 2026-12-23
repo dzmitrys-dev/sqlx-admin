@@ -126,4 +126,4 @@ same `/assets/{file}` route, so the panel looks identical in both frameworks.
 - Requiring an ORM (SeaORM, Diesel) or a JavaScript toolchain.
 - Duplicating business logic across adapters.
 
-See `SPEC.md` §3-§4 for the full contract.
+See `AGENTS.md` for the workspace layout and the crate boundaries.

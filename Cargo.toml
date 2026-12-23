@@ -1,7 +1,6 @@
 # sqlx-admin workspace root.
-# The Cargo workspace is scaffolded in Phase 1 (see SPEC.md §3); this manifest
-# already owns the shared package metadata and the lint policy so every future
-# crate inherits a single, strict standard via `[lints] workspace = true`.
+# Owns the shared package metadata and the lint policy so every crate inherits
+# a single, strict standard via `[lints] workspace = true`.
 [workspace]
 resolver = "3"
 members = ["crates/*", "examples/*"]
@@ -76,7 +75,7 @@ all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
 
-# Explicitly forbidden in library code - see SPEC.md §2 and docs/development.md.
+# Explicitly forbidden in library code - see AGENTS.md and docs/development.md.
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"

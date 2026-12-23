@@ -51,5 +51,5 @@ pre-push:
         if ls crates/*/Cargo.toml > /dev/null 2>&1; then
           cargo test --all-features
         else
-          echo "No workspace crates yet - skipping cargo test (see SPEC.md Phase 1)."
+          echo "No workspace crates yet - skipping cargo test."
         fi

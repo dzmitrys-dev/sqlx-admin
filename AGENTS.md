@@ -13,12 +13,11 @@ fields, nearest file wins.
 five crates plus two demo examples. It is an independent community project, not affiliated with
 LaunchBadge or the SQLx team.
 
-- **Master specification:** `SPEC.md` - the source of truth for scope, architecture, dependencies,
-  security rules, roadmap and launch plan. Do not edit it without maintainer approval.
 - **Human docs:** `README.md` and `docs/` (published to GitHub Pages).
 - **Machine index:** `llms.txt` (repository) and `docs/llms.txt` (published site).
 - **Planning state:** `.planning/` (GSD artifacts: PROJECT, REQUIREMENTS, ROADMAP, STATE, research).
-  Run `/gsd-progress` to see the next GSD step; `SPEC.md` still wins on product scope.
+  Run `/gsd-progress` to see the next GSD step; the roadmap and requirements there are the source
+  of truth for product scope.
 
 ## Repository layout
 
@@ -28,7 +27,6 @@ Current state - documentation-first bootstrap:
 sqlx-admin/
 ├── AGENTS.md                  # this file
 ├── README.md                  # human + agent friendly project entry point
-├── SPEC.md                    # master blueprint
 ├── llms.txt                   # machine-readable index of the repository
 ├── Cargo.toml                 # virtual workspace root: metadata + lint policy
 ├── .gitignore
@@ -43,7 +41,7 @@ sqlx-admin/
 └── .planning/                 # GSD planning artifacts
 ```
 
-Target workspace (see `SPEC.md` §3 - create it in Phase 1, not before):
+Target workspace:
 
 ```text
 crates/sqlx-admin/             # umbrella facade, feature-gated re-exports
@@ -100,8 +98,6 @@ cargo run --example actix-saas-demo
 If a command in this file no longer exists, fix this file in the same change.
 
 ## Engineering rules (non-negotiable)
-
-These summarize `SPEC.md` §2 - the SPEC wins on conflict.
 
 1. **Zero-panic library code.** No `.unwrap()` or `.expect()` outside tests and examples.
    Propagate errors through `AdminError` (`thiserror`) in core; convert to `IntoResponse` (Axum) or
@@ -193,7 +189,7 @@ new visual language for the product UI or the docs site.
 
 ## Code style
 
-- Respect the module boundaries in `SPEC.md` §4.
+- Respect the crate boundaries: core owns the engine, adapters stay thin.
 - Document public items (`#![warn(missing_docs)]`); rustdoc examples must compile.
 - Errors are typed (`thiserror`), never strings, in public APIs.
 - Templates live in core; adapters never contain HTML string literals.
@@ -220,8 +216,8 @@ new visual language for the product UI or the docs site.
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `build:`, `ci:`.
 - Keep commits atomic. Docs updates belong with the code they describe (a directly following
   `docs:` commit in the same PR is fine).
-- PR description: behavior change, linked issue, and a docs checklist (README / llms.txt / docs /
-  SPEC touched - or "not needed because ...").
+- PR description: behavior change, linked issue, and a docs checklist (README / llms.txt / docs -
+  or "not needed because ...").
 - Never force-push shared branches; never rewrite history on `main`.
 
 ## Do not

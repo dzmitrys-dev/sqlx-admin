@@ -62,7 +62,6 @@ guidelines always come first.
 
 ## Repository files
 
-- [SPEC.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/SPEC.md): Master specification and source of truth.
 - [README.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/README.md): Project overview, quickstarts and status.
 - [AGENTS.md](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/AGENTS.md): Operating rules for AI coding agents.
 - [llms.txt](https://raw.githubusercontent.com/dzmitrys-dev/sqlx-admin/main/llms.txt): This index.

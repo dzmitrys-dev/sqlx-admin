@@ -12,8 +12,7 @@
 
 [Documentation](https://dzmitrys-dev.github.io/sqlx-admin/) ·
 [llms.txt](llms.txt) ·
-[AGENTS.md](AGENTS.md) ·
-[SPEC.md](SPEC.md)
+[AGENTS.md](AGENTS.md)
 
 > **Independent community crate built for SQLx - not officially affiliated with LaunchBadge /
 > the core SQLx team.**
@@ -119,7 +118,7 @@ and column is resolved inside `sqlx-admin-core`.
 - **Docs site:** <https://dzmitrys-dev.github.io/sqlx-admin/> (source in [`docs/`](docs/))
 - **Machine-readable index:** [`llms.txt`](llms.txt) and [`docs/llms.txt`](docs/llms.txt)
 - **Agent operating rules:** [`AGENTS.md`](AGENTS.md)
-- **Master blueprint:** [`SPEC.md`](SPEC.md)
+- **Planning state:** [`.planning/`](.planning/) (roadmap, requirements, phase history)
 - **API reference:** docs.rs - available for `v0.1.0`
 
 ## Project status
@@ -190,9 +189,9 @@ More projects by the same maker:
 
 ## For AI agents
 
-Read in this order: [`AGENTS.md`](AGENTS.md) for operating rules, [`SPEC.md`](SPEC.md) for the
-architecture contract, [`llms.txt`](llms.txt) for a map of the repository and published docs. Keep
-the documentation set in sync with your changes.
+Read in this order: [`AGENTS.md`](AGENTS.md) for operating rules, [`llms.txt`](llms.txt) for a
+map of the repository and published docs, and [`.planning/`](.planning/) for the roadmap and
+requirements. Keep the documentation set in sync with your changes.
 
 ## License
 

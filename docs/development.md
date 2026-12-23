@@ -92,7 +92,7 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres cargo test -p 
 
 Askama templates and the embedded frontend assets live inside
 `crates/sqlx-admin-core` (`templates/`, `assets/`) so `cargo package` ships them with the crate - a
-documented deviation from the top-level `assets/` sketch in `SPEC.md`.
+deliberate deviation from the original top-level `assets/` sketch.
 
 ## Dual-framework verification
 
@@ -104,17 +104,12 @@ adapters, one of them has leaked logic that belongs in core.
 
 ## Roadmap
 
-The project follows the phases in `SPEC.md`:
+The roadmap lives in `.planning/ROADMAP.md` and the requirements in
+`.planning/REQUIREMENTS.md` (GSD artifacts). The `v0.1.0` release covers phases 1-6; phase 7 adds
+the extensibility API (custom views, dashboards and row actions), and the v2 backlog is listed in
+the requirements file.
 
-| Phase | Scope |
-| --- | --- |
-| 0 | Namespace reservation and repository setup. |
-| 1 | Core engine, dual adapters, read-only browser. |
-| 2 | Full CRUD, type codecs, foreign-key pickers, composite keys. |
-| 3 | Guardrails, audit logs, `#[derive(AdminResource)]`. |
-| 4 | Rustdoc, integration guides, CI, `v0.1.0` release. |
-
-`SPEC.md` is the source of truth; open an issue before starting a large change.
+Open an issue before starting a large change.
 
 ## Documentation
 

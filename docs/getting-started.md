@@ -6,9 +6,8 @@ nav: getting-started
 
 # Getting started
 
-This page shows the v0.1 API as designed in `SPEC.md`. The crates are not on
-crates.io yet - the panel ships with the first release. Until then, work from a
-checkout once the workspace exists.
+This page shows the v0.1 API. The crates are published on crates.io; every
+example also works from a checkout of the repository.
 
 ## Prerequisites
 
