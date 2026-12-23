@@ -23,6 +23,7 @@ pub struct AdminConfig {
     home_view: Option<String>,
     row_actions: Vec<RowAction>,
     templates: Vec<TemplateEntry>,
+    widgets: Vec<Widget>,
 }
 
 impl Default for AdminConfig {
@@ -40,6 +41,7 @@ impl Default for AdminConfig {
             home_view: None,
             row_actions: Vec::new(),
             templates: Vec::new(),
+            widgets: Vec::new(),
         }
     }
 }
@@ -270,15 +272,20 @@ impl AdminConfig {
     }
 
     /// Registers one dashboard widget on the built-in dashboard.
+    ///
+    /// Widgets render in registration order; each one's slot and size place it
+    /// in the dashboard grid. A configured [`AdminConfig::home_view`] replaces
+    /// the whole dashboard, widgets included.
     #[must_use]
-    pub fn dashboard_widget(self, _widget: Widget) -> Self {
+    pub fn dashboard_widget(mut self, widget: Widget) -> Self {
+        self.widgets.push(widget);
         self
     }
 
     /// The registered dashboard widgets, in registration order.
     #[must_use]
     pub fn dashboard_widgets_value(&self) -> &[Widget] {
-        &[]
+        &self.widgets
     }
 
     /// Sets the mount base path, for example `/admin`.

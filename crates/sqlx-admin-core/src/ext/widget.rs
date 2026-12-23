@@ -12,7 +12,7 @@ use std::{fmt, future::Future, sync::Arc};
 
 use sqlx::PgPool;
 
-use super::{BoxFuture, Handler, Html};
+use super::{BoxFuture, Handler, Html, kit::BadgeTone};
 use crate::{
     config::AdminConfig,
     error::AdminError,
@@ -187,13 +187,15 @@ impl Widget {
 
     /// Places this widget in `slot`.
     #[must_use]
-    pub fn slot(self, _slot: WidgetSlot) -> Self {
+    pub fn slot(mut self, slot: WidgetSlot) -> Self {
+        self.slot = slot;
         self
     }
 
     /// Makes this widget span `size`.
     #[must_use]
-    pub fn size(self, _size: WidgetSize) -> Self {
+    pub fn size(mut self, size: WidgetSize) -> Self {
+        self.size = size;
         self
     }
 
@@ -216,9 +218,70 @@ impl Widget {
     }
 
     /// A counter of `table` from PostgreSQL's row estimate.
+    ///
+    /// The estimate (`pg_class.reltuples`) is one cheap catalog lookup, so
+    /// the widget stays fast on large tables. Without a database, or when the
+    /// schema graph does not own `table`, the body is a muted state instead of
+    /// an error.
     #[must_use]
-    pub fn counter(title: impl Into<String>, _table: impl Into<String>) -> Self {
-        Self::new(title, |_ctx| async move { Ok(Html::text("")) })
+    pub fn counter(title: impl Into<String>, table: impl Into<String>) -> Self {
+        Self::counter_with(title, table, false)
+    }
+
+    /// An exact counter of `table` (`count(*)`).
+    ///
+    /// Exact counts scan the relation; prefer [`Widget::counter`] on large
+    /// tables.
+    #[must_use]
+    pub fn counter_exact(title: impl Into<String>, table: impl Into<String>) -> Self {
+        Self::counter_with(title, table, true)
+    }
+
+    /// The shared body of both counter constructors.
+    fn counter_with(title: impl Into<String>, table: impl Into<String>, exact: bool) -> Self {
+        let table = table.into();
+        Self::new(title, move |context| {
+            let table = table.clone();
+            async move { counter_body(&context, &table, exact).await }
+        })
+    }
+
+    /// A card link: `label` pointing at `href`.
+    #[must_use]
+    pub fn link(
+        title: impl Into<String>,
+        label: impl Into<String>,
+        href: impl Into<String>,
+    ) -> Self {
+        let label = label.into();
+        let href = href.into();
+        Self::new(title, move |_context| {
+            let label = label.clone();
+            let href = href.clone();
+            async move {
+                Ok(Html::raw(format!(
+                    r#"<a class="widget-link" href="{}">{}</a>"#,
+                    Html::text(&href),
+                    Html::text(&label)
+                )))
+            }
+        })
+    }
+
+    /// A list of badges, rendered in order.
+    #[must_use]
+    pub fn badges(title: impl Into<String>, items: Vec<(String, BadgeTone)>) -> Self {
+        Self::new(title, move |_context| {
+            let items = items.clone();
+            async move {
+                let mut rendered = String::from(r#"<div class="widget-badges">"#);
+                for (label, tone) in items {
+                    rendered.push_str(&super::kit::badge(label, tone).to_string());
+                }
+                rendered.push_str("</div>");
+                Ok(Html::raw(rendered))
+            }
+        })
     }
 
     /// Runs the handler and tags its body with this widget's placement.
@@ -271,6 +334,56 @@ impl WidgetOutput {
     }
 }
 
+/// The body of a counter widget: validate the table, then count it.
+///
+/// The graph lookup runs before any SQL, so a name the schema does not own
+/// never reaches a query; a missing relation and a missing pool both render a
+/// muted state instead of an error.
+async fn counter_body(
+    context: &WidgetContext,
+    table: &str,
+    exact: bool,
+) -> Result<Html, AdminError> {
+    let Some(info) = context.graph().table(table) else {
+        return Ok(muted(format!("No table named {table:?} in the schema.")));
+    };
+    let Some(pool) = context.pool() else {
+        return Ok(muted("Not connected to a database."));
+    };
+    let quoted = info.id().quoted();
+    let count: i64 = if exact {
+        // The only dynamic part is the graph-validated, quoted identifier
+        // (`TableId::quoted`), never a request value.
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM {quoted}"
+        )))
+        .fetch_one(pool)
+        .await?
+    } else {
+        sqlx::query_scalar(
+            "SELECT COALESCE((SELECT reltuples::bigint FROM pg_class WHERE oid = to_regclass($1)), 0)",
+        )
+        .bind(&quoted)
+        .fetch_one(pool)
+        .await?
+    };
+    let count = count.max(0);
+    let note = if exact {
+        ""
+    } else {
+        r#"<p class="muted">approximate</p>"#
+    };
+    Ok(Html::raw(format!(
+        r#"<p class="widget-value">{}</p>{note}"#,
+        Html::text(count)
+    )))
+}
+
+/// A muted status paragraph - the no-database / unknown-table state.
+fn muted(message: impl fmt::Display) -> Html {
+    Html::raw(format!(r#"<p class="muted">{}</p>"#, Html::text(message)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Widget, WidgetContext, WidgetSize, WidgetSlot};
@@ -288,6 +401,20 @@ mod tests {
         WidgetContext::new(config, graph, None, request("/"), "token".to_owned())
     }
 
+    /// A graph owning one `public.users` relation.
+    fn users_graph() -> SchemaGraph {
+        let mut graph = SchemaGraph::new();
+        graph.insert_table(crate::introspect::TableInfo::new(
+            crate::introspect::TableId::new("public", "users"),
+            crate::introspect::RelationKind::Table,
+            Vec::new(),
+            vec!["id".to_owned()],
+            Vec::new(),
+            None,
+        ));
+        graph
+    }
+
     #[test]
     fn a_closure_widget_defaults_to_main_and_medium() {
         let widget = Widget::new("Metrics", |_ctx| async move { Ok(Html::text("42")) });
@@ -302,7 +429,7 @@ mod tests {
     async fn a_counter_without_a_pool_renders_the_muted_state() {
         let widget = Widget::counter("Users", "users");
         let output = widget
-            .run(context(AdminConfig::default(), SchemaGraph::new()))
+            .run(context(AdminConfig::default(), users_graph()))
             .await
             .expect("the counter renders without a database");
         let html = output.html().to_string();
@@ -326,6 +453,21 @@ mod tests {
             .await
             .expect("the handler runs");
         assert_eq!(output.html().to_string(), "ran");
+    }
+
+    #[tokio::test]
+    async fn a_counter_validates_its_table_before_any_sql() {
+        let widget = Widget::counter_exact("Users", "users");
+        let output = widget
+            .run(context(AdminConfig::default(), SchemaGraph::new()))
+            .await
+            .expect("the counter renders without a database");
+        let html = output.html().to_string();
+        assert!(html.contains("No table named"), "{html}");
+        assert!(
+            !html.contains("Not connected"),
+            "the graph check runs first: {html}"
+        );
     }
 
     #[test]
