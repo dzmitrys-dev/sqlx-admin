@@ -17,7 +17,10 @@ use http::{
     header::{ALLOW, CONTENT_TYPE, LOCATION},
 };
 use sqlx::PgPool;
-use sqlx_admin_core::{AdminConfig, AdminError, AdminPanel, AdminRequest, AdminResponse};
+use sqlx_admin_core::{
+    AdminConfig, AdminError, AdminPanel, AdminRequest, AdminResponse,
+    ext::{BulkAction, CustomView, FieldRenderer, Html, RowAction, Widget},
+};
 
 /// One request in the shared table, expressed relative to the mount point.
 #[derive(Debug, Clone)]
@@ -66,6 +69,38 @@ fn options(path: &'static str) -> Case {
     }
 }
 
+/// The extension registrations every panel in this suite shares.
+///
+/// The oracle and both adapters build their panels from this one config, so a
+/// divergence between them cannot hide behind different registrations. Every
+/// surface here renders without extra setup: a custom view, a danger `POST`
+/// row action, a bulk action, a no-database widget and a field renderer.
+#[must_use]
+pub fn extension_config() -> AdminConfig {
+    AdminConfig::new()
+        .custom_view(CustomView::new("reports", "Reports", |ctx| async move {
+            ctx.page("<p>reports</p>")
+        }))
+        .row_action(
+            RowAction::new("users", "refund", "Refund", |ctx| async move {
+                Ok(ctx.redirect_to_row())
+            })
+            .post()
+            .danger()
+            .confirm("Refund?"),
+        )
+        .bulk_action(BulkAction::new(
+            "users",
+            "archive",
+            "Archive",
+            |ctx| async move { Ok(ctx.redirect_to_list()) },
+        ))
+        .dashboard_widget(Widget::link("Docs", "Extension guide", "/docs"))
+        .field_renderer(FieldRenderer::new("users", "name", |cell, _table| {
+            Html::text(format!("name: {cell}"))
+        }))
+}
+
 /// The mount prefixes every case runs under.
 ///
 /// Callers normalize each prefix through
@@ -112,9 +147,23 @@ pub fn cases() -> Vec<Case> {
         // A malformed escape (400) and an unknown path (404).
         get("/users/%ZZ"),
         get("/nope/x/y/z"),
-        // The extension routes parse in core even with nothing registered.
+        // The extension surfaces run against the shared extension config: the
+        // registered custom view renders, and get("/") above now carries the
+        // registered widget grid.
         get("/views/reports"),
         get("/users/42/actions/inspect"),
+        // No table in the graph: both adapters answer the same not-found page
+        // for a row action, whatever the method. The POST-only 405 gate and
+        // the CSRF gate are proven by the core panel tests
+        // (`a_post_row_action_needs_the_post_method`, `a_post_row_action_requires_csrf`).
+        get("/users/42/actions/refund"),
+        post("/users/42/actions/refund", b""),
+        // The bulk route is POST-only and the method gate runs before the
+        // graph resolves: a GET answers 405 with Allow: POST on both adapters.
+        get("/users/actions/archive"),
+        // No table in the graph, so post reaches the same not-found page; the
+        // bulk CSRF gate is proven by the core bulk tests added in 07-05.
+        post("/users/actions/archive", b""),
         // HEAD is checked like GET; OPTIONS is 405 with the Allow list.
         head("/users"),
         options("/"),
@@ -221,7 +270,7 @@ pub fn db_cases() -> Vec<Case> {
 /// the same mapping the adapters use.
 #[must_use]
 pub async fn core_response(base: &str, case: &Case) -> Observed {
-    let panel = AdminPanel::new(AdminConfig::new().base_path(base));
+    let panel = AdminPanel::new(extension_config().base_path(base));
     response_for(&panel, case).await
 }
 
@@ -238,7 +287,7 @@ pub async fn core_response_db(
     case: &Case,
 ) -> Result<Observed, AdminError> {
     let panel = AdminPanel::connect(
-        AdminConfig::new()
+        extension_config()
             .base_path(base)
             .allowed_schemas(vec![schema.to_owned()]),
         pool.clone(),

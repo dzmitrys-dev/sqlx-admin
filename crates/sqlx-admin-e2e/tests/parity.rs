@@ -43,9 +43,10 @@ use sqlx_admin_e2e::{
 use support::TestDb;
 use tower::ServiceExt;
 
-/// A panel with the default configuration; each adapter rewrites its base path.
+/// A panel with the shared extension configuration; each adapter rewrites its
+/// base path.
 fn panel() -> AdminPanel {
-    AdminPanel::new(AdminConfig::default())
+    AdminPanel::new(sqlx_admin_e2e::extension_config())
 }
 
 /// One http 1.x header rendered as a string, when present and valid UTF-8.
@@ -173,7 +174,7 @@ async fn parity_on_every_db_case_and_prefix() -> Result<(), Box<dyn Error>> {
         return Ok(());
     };
     for prefix in mount_prefixes() {
-        let config = AdminConfig::new()
+        let config = sqlx_admin_e2e::extension_config()
             .base_path(prefix)
             .allowed_schemas(vec![db.schema().to_owned()]);
         let base = config.base_path_value().to_owned();

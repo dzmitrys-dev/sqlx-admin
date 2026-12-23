@@ -21,9 +21,10 @@ use sqlx_admin_core::{AdminConfig, AdminPanel};
 use sqlx_admin_e2e::{Observed, cases, core_response_db, db_cases, mount_prefixes};
 use support::TestDb;
 
-/// A panel with the default configuration; the adapter rewrites its base path.
+/// A panel with the shared extension configuration; the adapter rewrites its
+/// base path.
 fn panel() -> AdminPanel {
-    AdminPanel::new(AdminConfig::default())
+    AdminPanel::new(sqlx_admin_e2e::extension_config())
 }
 
 /// One header rendered as a string, when it is present and valid UTF-8.
@@ -75,7 +76,7 @@ async fn actix_matches_core_for_every_db_case_and_prefix() -> Result<(), Box<dyn
         return Ok(());
     };
     for prefix in mount_prefixes() {
-        let config = AdminConfig::new()
+        let config = sqlx_admin_e2e::extension_config()
             .base_path(prefix)
             .allowed_schemas(vec![db.schema().to_owned()]);
         let base = config.base_path_value().to_owned();
