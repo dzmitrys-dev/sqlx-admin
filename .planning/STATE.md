@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 06
-current_phase_name: Umbrella, Macros, Demos & v0.1.0 Release
-status: verifying
-stopped_at: Phase 7 context gathered
-last_updated: "2026-12-23T06:12:33.873Z"
-last_activity: 2026-12-21
-last_activity_desc: Phase 5 complete, transitioned to Phase 06
-state_head: e47943e5a17ad09896bef7e8dc12a6335ee09977
+current_phase: 07
+current_phase_name: "Extensibility: custom views, dashboards and row actions"
+status: executing
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-12-23T08:15:20.870Z"
+last_activity: 2026-12-23
+last_activity_desc: Phase 07 execution started
+state_head: dc1e758263bb1fb1acd537cf7b0f6e3276014af5
 progress:
   total_phases: 7
   completed_phases: 5
-  total_plans: 39
-  completed_plans: 39
+  total_plans: 46
+  completed_plans: 40
 milestone: null
 ---
 
@@ -23,14 +23,14 @@ milestone: null
 See: .planning/PROJECT.md (updated 2026-12-20)
 
 **Core value:** Mount a secure, schema-aware admin panel into an existing Rust app with one line of code - no ORM, no Node.js, no second service - and have it behave identically on Axum and Actix-web.
-**Current focus:** Phase 3 — Schema Introspection & Read-Only Browser
+**Current focus:** Phase 07 — Extensibility: custom views, dashboards and row actions
 
 ## Current Position
 
-Phase: 06 — Umbrella, Macros, Demos & v0.1.0 Release
-Plan: 4
-Status: Phase complete — ready for verification
-Last activity: 2026-12-21 — Phase 5 complete, transitioned to Phase 06
+Phase: 07 (Extensibility: custom views, dashboards and row actions) — EXECUTING
+Plan: 2 of 7
+Status: Ready to execute
+Last activity: 2026-12-23 — Phase 07 execution started
 
 Progress: [████████░░] 83%
 
@@ -98,6 +98,7 @@ Progress: [████████░░] 83%
 | Phase 06 P02 | 10 min | 1 tasks | 3 files |
 | Phase 06 P03 | 25 min | 2 tasks | 6 files |
 | Phase 06 P04 | 20 min | 2 tasks | 14 files |
+| Phase 07 P01 | 15min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -135,6 +136,9 @@ Recent decisions affecting current work:
 - [Phase 03]: Adapters re-mount via AdminPanel::with_base_path instead of rebuilding the panel from its config (preserves future pool/graph state)
 - [Phase 3]: Date layer migrated from chrono to time (sqlx time feature) to clear RUSTSEC-2026-0543; the SPEC.md pinned dependency line was updated with recorded maintainer approval
 - [Phase 3]: TestDb harness: unique schema per test from the process id plus an AtomicU64 counter, explicit DROP SCHEMA CASCADE teardown, and a clean skip (never a failure) without DATABASE_URL
+- [Phase 07]: [Phase 07-01]: Html is escaped by construction via askama::filters::escape; raw markup only through the documented Html::raw door
+- [Phase 07]: [Phase 07-01]: TemplateEntry stores a factory closure behind Handler identity; duplicate names keep the first registration (same rule as custom_view_named)
+- [Phase 07]: [Phase 07-01]: run_custom_view derives nav_is_empty from the nav entries, so custom views render their sidebar with an empty schema
 
 ### Roadmap Evolution
 
@@ -160,6 +164,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T06:12:33.652Z
-Stopped at: Phase 7 context gathered
-Resume file: .planning/phases/07-extensibility-custom-views-dashboards-and-row-actions/07-CONTEXT.md
+Last session: 2026-12-23T08:15:14.336Z
+Stopped at: Completed 07-01-PLAN.md
+Resume file: None
