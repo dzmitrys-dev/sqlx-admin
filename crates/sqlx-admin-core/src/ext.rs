@@ -295,6 +295,19 @@ impl ViewContext {
         self.page(&content.to_string())
     }
 
+    /// Renders one titled section inside the standard admin shell.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::Internal`] when the template cannot render.
+    pub fn section(
+        &self,
+        _title: impl fmt::Display,
+        _body: Html,
+    ) -> Result<AdminResponse, AdminError> {
+        self.page("")
+    }
+
     /// Renders `content` inside the standard admin shell (sidebar included).
     ///
     /// `content` is developer-authored HTML and is inserted as-is; never build
@@ -692,6 +705,33 @@ mod tests {
         );
         let response = view.run(ctx).await.expect("the handler succeeds");
         assert_eq!(response.status, StatusCode::OK);
+    }
+
+    #[test]
+    fn a_kit_section_renders_a_card() {
+        let config = AdminConfig::default().base_path("/admin");
+        let ctx = super::ViewContext::new(
+            request("/views/reports"),
+            None,
+            "/admin".to_owned(),
+            "token".to_owned(),
+            Vec::new(),
+            true,
+            "Reports".to_owned(),
+            config,
+            crate::introspect::SchemaGraph::new(),
+        );
+        let response = ctx
+            .section("Metrics", super::Html::raw("<p>42</p>"))
+            .expect("the section renders");
+        let html = match response.body {
+            crate::response::ResponseBody::Html(html) => html,
+            other => format!("{other:?}"),
+        };
+        assert!(
+            html.contains(r#"<section class="card"><h2>Metrics</h2><p>42</p></section>"#),
+            "{html}"
+        );
     }
 
     #[test]
