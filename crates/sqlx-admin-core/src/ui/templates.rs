@@ -923,6 +923,85 @@ mod tests {
         assert!(html.contains("Refund this user?"), "{html}");
     }
 
+    /// Renders one list row carrying `actions`.
+    fn actions_html(actions: Vec<super::ActionView>) -> String {
+        let page = ListPage {
+            has_actions: true,
+            rows: vec![super::RowView {
+                cells: vec![cell("1")],
+                actions,
+            }],
+            ..list_page(Vec::new())
+        };
+        body_text(render(page).expect("the list renders").body)
+    }
+
+    /// One action view with the arm fields derived the way `for_row` does.
+    fn action_view(
+        label: &str,
+        method: &'static str,
+        confirm: Option<&str>,
+        arm: bool,
+    ) -> super::ActionView {
+        super::ActionView {
+            label: label.to_owned(),
+            method,
+            url: "/users/1/actions/test".to_owned(),
+            confirm: confirm.map(str::to_owned),
+            danger: arm,
+            id: "users-1-test".to_owned(),
+            armed_label: confirm.map_or_else(|| format!("Confirm {label}"), str::to_owned),
+            arm,
+        }
+    }
+
+    #[test]
+    fn danger_actions_render_the_arm_bindings() {
+        let html = actions_html(vec![action_view(
+            "Refund",
+            "post",
+            Some("Refund this user?"),
+            true,
+        )]);
+        for expected in [
+            "x-data=\"armedAction\"",
+            "data-action-id=\"users-1-test\"",
+            "data-armed-label=\"Refund this user?\"",
+            "aria-pressed",
+            "@focusout=\"cancel()\"",
+            "@click.outside=\"cancel()\"",
+            "@keydown.escape.window=\"cancel()\"",
+            "button--danger-armed",
+        ] {
+            assert!(html.contains(expected), "missing {expected}: {html}");
+        }
+    }
+
+    #[test]
+    fn neutral_actions_render_without_arm_bindings() {
+        let html = actions_html(vec![action_view("Inspect", "get", None, false)]);
+        for absent in [
+            "data-action-id=",
+            "data-armed-label=",
+            "aria-pressed",
+            "@focusout",
+            "@click.outside",
+            "@keydown.escape.window=\"cancel()\"",
+            "button--danger-armed",
+        ] {
+            assert!(!html.contains(absent), "unexpected {absent}: {html}");
+        }
+    }
+
+    #[test]
+    fn hostile_action_labels_render_escaped() {
+        let hostile = "<script>alert(1)</script> \"";
+        let html = actions_html(vec![action_view(hostile, "post", Some(hostile), true)]);
+        assert!(!html.contains("<script>alert(1)</script>"), "{html}");
+        assert!(!html.contains(hostile), "{html}");
+        assert!(html.contains("&#60;script&#62;"), "{html}");
+    }
+
     #[test]
     fn a_custom_page_renders_inside_the_shell() {
         let html = body_text(
