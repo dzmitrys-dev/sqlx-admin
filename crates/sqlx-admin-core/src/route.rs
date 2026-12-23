@@ -6,10 +6,12 @@
 //! `schema` or `views` always selects its static route, so those names can
 //! never be table names. `new` is reserved as the second segment
 //! (`/{table}/new`), so a record whose primary key is `new` is unreachable -
-//! list the table instead. `actions` is reserved as the third segment
-//! (`/{table}/{pk}/actions/{name}`), so it cannot be a fourth-segment literal
-//! of the row routes. Every other non-empty decoded segment is a table name;
-//! the `SchemaGraph` allowlist validates it.
+//! list the table instead. `actions` is reserved as the second segment
+//! (`/{table}/actions/{name}`, the bulk action path) and as the third segment
+//! (`/{table}/{pk}/actions/{name}`, the row action path): a record whose
+//! primary key is the literal `actions` is unreachable on its edit, delete and
+//! row-action routes - list the table instead. Every other non-empty decoded
+//! segment is a table name; the `SchemaGraph` allowlist validates it.
 
 use http::Method;
 
@@ -96,7 +98,7 @@ impl Route {
             Self::SchemaRefresh | Self::New { .. } | Self::Row { .. } | Self::RowAction { .. } => {
                 &[Method::GET, Method::POST]
             },
-            Self::Delete { .. } => &[Method::POST],
+            Self::Delete { .. } | Self::BulkAction { .. } => &[Method::POST],
             _ => &[Method::GET],
         }
     }
@@ -223,6 +225,13 @@ pub fn parse_path(path: &str) -> Result<ParsedPath, ParseError> {
                 [pk] => Route::Row {
                     table: table.to_owned(),
                     pk: pk.clone(),
+                },
+                // The `actions` reservation as a SECOND segment wins over the
+                // edit/delete literals: a record whose key is `actions` is
+                // unreachable on those routes (see the module doc).
+                [actions, action] if actions == "actions" => Route::BulkAction {
+                    table: table.to_owned(),
+                    action: action.clone(),
                 },
                 [pk, edit] if edit == "edit" => Route::Edit {
                     table: table.to_owned(),
