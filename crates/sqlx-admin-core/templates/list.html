@@ -84,7 +84,7 @@
       <thead>
         <tr>
           {% if has_bulk %}
-          <th scope="col"><input type="checkbox" data-bulk-all aria-label="Select all rows" @change="toggleAll($event)"></th>
+          <th scope="col"><label class="select-cell"><input type="checkbox" data-bulk-all aria-label="Select all rows" @change="toggleAll($event)"></label></th>
           {% endif %}
           {% for header in headers %}
           <th scope="col" aria-sort="{{ header.aria_sort }}">
@@ -102,7 +102,7 @@
           {% if has_bulk %}
           <td>
             {% if let Some(key) = row.key %}
-            <input type="checkbox" name="pk" value="{{ key }}" form="bulk-form" aria-label="Select row" @change="refreshBulk()">
+            <label class="select-cell"><input type="checkbox" name="pk" value="{{ key }}" form="bulk-form" aria-label="Select row {{ key }}" @change="refreshBulk()"></label>
             {% endif %}
           </td>
           {% endif %}

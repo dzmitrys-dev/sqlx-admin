@@ -133,7 +133,11 @@ is superseded.
   `Small`/`Medium` keep the slot's natural width. Below 768 px the grid
   collapses to one column, so the DOM order (`top`, `main`, `side`, then the
   table index) is the reading order; at 1440 px it centers with the cards at
-  1280 px. A widget is `section.card.widget` with an `h2` title and an escaped
+  1280 px. Placement is explicit (`.dashboard-widgets--main` → column 1,
+  `--side` → column 2), so a side-only dashboard still lands in the narrow
+  track, and widget cards opt out of the 1440 px auto-margin centering
+  (`margin-inline: 0`) so they fill their column instead of shrink-wrapping to
+  their content. A widget is `section.card.widget` with an `h2` title and an escaped
   body. No new tokens: the cards reuse `--surface`, `--border` and
   `--radius`, muted states use `--muted-fg`, and chart shapes draw with
   `currentColor` and `opacity`, so both themes come for free.
@@ -148,7 +152,11 @@ is superseded.
   muted span. No new tokens: the buttons reuse `.button` (`--control-border`,
   `--radius`, `--destructive` for danger), checkboxes take `accent-color:
   var(--fg)` and the bar wraps through `.toolbar` at every breakpoint.
-  Read-only mode hides the whole surface.
+  Each checkbox sits inside a `.select-cell` label: the label is the pointer
+  target (24 px minimum everywhere, 44 px under `pointer: coarse`), so the
+  native control can stay visually small while the hit area meets the size
+  rule. Row checkboxes name their row (`Select row {key}`). Read-only mode
+  hides the whole surface.
 - **Field-renderer cell slot:** a registered renderer replaces only the
   text/link branch inside one `td` (or the plain-text branch of a detail `dd`)
   with its `Html`, inserted through `|safe`. The `td` keeps its `title` and
@@ -159,6 +167,10 @@ is superseded.
 - **Accessibility:** rendered contrast measured in the browser (dark 17.06:1
   body and 7.83:1 accent; light 17.06:1 body and 4.79:1 accent), a 2 px focus
   ring, the skip link, reduced motion and 44 px targets on touch devices.
+  Danger text is a measured pair too: light `--destructive` is `#d1242f`
+  (5.2:1 on white, was 3.91:1) and dark stays `#ff5c5c` (6.9:1 on black);
+  the armed pill's 14% mix rides the same token, so both themes keep their
+  hierarchy when the value darkens.
 
 **ui-ux-pro-max pre-delivery checklist:** the automated portion was re-run after
 the redesign - contrast measured from the rendered page, focus ring and

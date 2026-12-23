@@ -351,7 +351,7 @@ async fn counter_body(
         return Ok(muted("Not connected to a database."));
     };
     let quoted = info.id().quoted();
-    let count: i64 = if exact {
+    let mut count: i64 = if exact {
         // The only dynamic part is the graph-validated, quoted identifier
         // (`TableId::quoted`), never a request value.
         sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -367,11 +367,23 @@ async fn counter_body(
         .fetch_one(pool)
         .await?
     };
+    // A freshly seeded table has never been analyzed, so reltuples is 0 and
+    // the estimate would read "0" beside real rows. Fall back to an exact
+    // count in that case and drop the "approximate" note.
+    let mut approximate = !exact;
+    if approximate && count <= 0 {
+        count = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM {quoted}"
+        )))
+        .fetch_one(pool)
+        .await?;
+        approximate = false;
+    }
     let count = count.max(0);
-    let note = if exact {
-        ""
-    } else {
+    let note = if approximate {
         r#"<p class="muted">approximate</p>"#
+    } else {
+        ""
     };
     Ok(Html::raw(format!(
         r#"<p class="widget-value">{}</p>{note}"#,

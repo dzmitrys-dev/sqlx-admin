@@ -164,10 +164,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         // A field renderer: the mood column as a badge.
         .field_renderer(FieldRenderer::new("users", "feeling", |cell, _table| {
-            let tone = if cell.to_string() == "happy" {
-                BadgeTone::Neutral
-            } else {
+            let tone = if cell.to_string() == "sad" {
                 BadgeTone::Danger
+            } else {
+                BadgeTone::Neutral
             };
             badge(cell, tone)
         }));

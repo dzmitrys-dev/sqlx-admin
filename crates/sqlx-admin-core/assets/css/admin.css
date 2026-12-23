@@ -60,7 +60,7 @@
   --accent: #000;
   --accent-text: #0070f3;
   --on-accent: #fff;
-  --destructive: #e5484d;
+  --destructive: #d1242f;
   --ring: #0070f3;
 }
 
@@ -488,6 +488,23 @@ main {
 
 .dashboard-widgets--top {
   grid-column: 1 / -1;
+}
+
+/* Explicit placement: a dashboard with only Side widgets must still land in
+   the narrow column instead of auto-placing into the wide 2fr track. */
+.dashboard-widgets--main {
+  grid-column: 1;
+}
+
+.dashboard-widgets--side {
+  grid-column: 2;
+}
+
+/* The 1440 px centering rule on `.card` must never shrink-wrap a widget: an
+   auto inline margin in the flex column absorbs the free space and collapses
+   the card to its content width. The grid already owns the width. */
+.dashboard-widgets .widget {
+  margin-inline: 0;
 }
 
 .widget--large {
@@ -1231,6 +1248,16 @@ main:focus {
   outline: none;
 }
 
+/* The clickable area of a selection checkbox: the label is the target, so the
+   native control can stay small while the hit area meets the size rule. */
+.select-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+
 @media (pointer: coarse) {
   .button,
   .icon-button,
@@ -1245,5 +1272,10 @@ main:focus {
   .icon-button,
   .chip button {
     min-width: 44px;
+  }
+
+  .select-cell {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

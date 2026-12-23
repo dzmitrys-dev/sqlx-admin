@@ -87,9 +87,7 @@ impl ActionView {
                 confirm: action.confirm_message().map(str::to_owned),
                 danger: action.style() == crate::ext::ActionStyle::Danger,
                 id: format!("{}-{}-{}", table.id().name(), key.encode(), action.name()),
-                armed_label: action
-                    .confirm_message()
-                    .map_or_else(|| format!("Confirm {}", action.label()), str::to_owned),
+                armed_label: format!("Confirm {}", action.label()),
                 arm: action.style() == crate::ext::ActionStyle::Danger,
             })
             .collect()
@@ -1102,7 +1100,7 @@ mod tests {
                         confirm: Some("Refund this user?".to_owned()),
                         danger: true,
                         id: "users-1-refund".to_owned(),
-                        armed_label: "Refund this user?".to_owned(),
+                        armed_label: "Confirm Refund".to_owned(),
                         arm: true,
                     },
                 ],
@@ -1149,7 +1147,7 @@ mod tests {
             confirm: confirm.map(str::to_owned),
             danger: arm,
             id: "users-1-test".to_owned(),
-            armed_label: confirm.map_or_else(|| format!("Confirm {label}"), str::to_owned),
+            armed_label: format!("Confirm {label}"),
             arm,
         }
     }
@@ -1165,7 +1163,7 @@ mod tests {
         for expected in [
             "x-data=\"armedAction\"",
             "data-action-id=\"users-1-test\"",
-            "data-armed-label=\"Refund this user?\"",
+            "data-armed-label=\"Confirm Refund\"",
             "aria-pressed",
             "@focusout=\"cancel()\"",
             "@click.outside=\"cancel()\"",

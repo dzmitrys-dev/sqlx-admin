@@ -67,8 +67,10 @@ document.addEventListener("alpine:init", () => {
     current: null,
     announcement: "",
     arm(id, label) {
+      // The label may already be a question; never announce "happy?."
+      const text = String(label).replace(/[.?!\s]+$/, "");
       this.current = id;
-      this.announcement = `${label}. Press again to confirm, Escape to cancel.`;
+      this.announcement = `${text}. Press again to confirm, Escape to cancel.`;
     },
     cancel() {
       this.current = null;
