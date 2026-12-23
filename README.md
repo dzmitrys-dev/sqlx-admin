@@ -132,8 +132,8 @@ and column is resolved inside `sqlx-admin-core`.
 
 ## Project status
 
-**Released: `v0.1.0`.** The first release ships the complete read/write admin panel for
-PostgreSQL on both frameworks:
+**Released: `v0.2.0`.** The panel is complete for both frameworks, and `v0.2.0`
+adds the extensibility surface:
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -143,8 +143,10 @@ PostgreSQL on both frameworks:
 | 4 | CRUD write paths, CSRF, read-only, masking | Released |
 | 5 | Security guardrails and the audit trail | Released |
 | 6 | Umbrella facade, derive macro, demos and `v0.1.0` | Released |
+| 7 | Extensibility: view toolkit, widgets and charts, write API, bulk actions, field renderers | Released |
 
-All five crates are on crates.io at `0.1.0`. Star or watch the repository for the next release.
+The five crates are published on crates.io at `0.1.0`; the repository release is
+`v0.2.0`. Star or watch the repository for the next release.
 
 ## Development
 

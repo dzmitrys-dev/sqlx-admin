@@ -14,7 +14,7 @@ authors.workspace = true
 [dependencies]
 actix-web = { workspace = true, features = ["macros"] }
 sqlx = { workspace = true, features = ["runtime-tokio", "postgres"] }
-sqlx-admin = { path = "../../crates/sqlx-admin", version = "0.1.1", features = ["actix"] }
+sqlx-admin = { path = "../../crates/sqlx-admin", version = "0.2.0", features = ["actix"] }
 
 [lints]
 workspace = true

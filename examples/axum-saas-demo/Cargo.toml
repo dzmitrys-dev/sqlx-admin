@@ -14,7 +14,7 @@ authors.workspace = true
 [dependencies]
 axum.workspace = true
 sqlx = { workspace = true, features = ["runtime-tokio", "postgres"] }
-sqlx-admin = { path = "../../crates/sqlx-admin", version = "0.1.1", features = ["axum"] }
+sqlx-admin = { path = "../../crates/sqlx-admin", version = "0.2.0", features = ["axum"] }
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
 
 [lints]
