@@ -69,6 +69,14 @@ pub enum Route {
         /// The registered action name.
         action: String,
     },
+    /// `/{table}/actions/{action}` - one registered bulk action over the
+    /// selected rows of a table.
+    BulkAction {
+        /// The table the selected rows belong to.
+        table: String,
+        /// The registered action name.
+        action: String,
+    },
     /// `/audit-logs` - the audit viewer.
     AuditLogs,
     /// `/schema/refresh` - re-introspect the database schema.
@@ -389,6 +397,62 @@ mod tests {
         );
         assert_eq!(parse_error("/users/42/actions"), ParseError::NotFound);
         assert_eq!(parse_error("/users/42/actions/a/b"), ParseError::NotFound);
+    }
+
+    #[test]
+    fn bulk_action_route_parses() {
+        assert_eq!(
+            route("/users/actions/archive"),
+            Some(Route::BulkAction {
+                table: "users".to_owned(),
+                action: "archive".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn the_actions_segment_is_reserved_before_edit_and_delete() {
+        // `/users/actions/edit` is the bulk action `edit`, not the edit form of
+        // the record whose primary key is the literal `actions`.
+        assert_eq!(
+            route("/users/actions/edit"),
+            Some(Route::BulkAction {
+                table: "users".to_owned(),
+                action: "edit".to_owned(),
+            })
+        );
+        assert_eq!(
+            route("/users/42/edit"),
+            Some(Route::Edit {
+                table: "users".to_owned(),
+                pk: "42".to_owned(),
+            })
+        );
+        assert_eq!(
+            route("/users/actions"),
+            Some(Route::Row {
+                table: "users".to_owned(),
+                pk: "actions".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn bulk_action_is_post_only() {
+        let bulk = Route::BulkAction {
+            table: "users".to_owned(),
+            action: "archive".to_owned(),
+        };
+        assert!(bulk.allows(&Method::POST));
+        assert!(!bulk.allows(&Method::GET));
+    }
+
+    #[test]
+    fn a_trailing_slash_on_the_bulk_path_redirects() {
+        assert_eq!(
+            redirect("/users/actions/archive/").as_deref(),
+            Some("/users/actions/archive")
+        );
     }
 
     #[test]
