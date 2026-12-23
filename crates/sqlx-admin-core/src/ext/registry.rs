@@ -120,14 +120,20 @@ impl TemplateEntry {
     /// `factory` runs for every render and receives the request-scoped
     /// [`RenderContext`], so the template always renders current values.
     #[must_use]
-    pub fn new<T, F>(name: impl Into<String>, _factory: F) -> Self
+    pub fn new<T, F>(name: impl Into<String>, factory: F) -> Self
     where
         T: askama::Template + 'static,
         F: Fn(&RenderContext) -> T + Send + Sync + 'static,
     {
         Self {
             name: name.into(),
-            render: Handler::new(Arc::new(|_: &RenderContext| Ok(String::new()))),
+            render: Handler::new(Arc::new(move |context: &RenderContext| {
+                factory(context)
+                    .render()
+                    .map_err(|error| AdminError::Internal {
+                        message: format!("template rendering failed: {error}"),
+                    })
+            })),
         }
     }
 
