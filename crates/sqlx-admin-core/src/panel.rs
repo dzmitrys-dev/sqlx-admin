@@ -444,6 +444,73 @@ impl AdminPanel {
                     );
                     return registered.run(context).await;
                 }
+                if let Route::BulkAction { table, action } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let Some(info) = graph.table(table) else {
+                        return crate::ui::templates::error_page(
+                            &self.config,
+                            &graph,
+                            &AdminError::NotFound { path },
+                            crate::ui::templates::ErrorContext::Record,
+                            csrf.token(),
+                        );
+                    };
+                    let Some(registered) = self.config.bulk_action_named(info.id().name(), action)
+                    else {
+                        return Err(AdminError::NotFound { path });
+                    };
+                    // The route allows POST only, so a GET never reaches here;
+                    // the gate is read-only first, then CSRF (T-07-10).
+                    self.authorize_mutation(&request)?;
+                    let body = std::str::from_utf8(&request.body_bytes).map_err(|_| {
+                        AdminError::BadRequest {
+                            message: "the request body is not UTF-8".to_owned(),
+                        }
+                    })?;
+                    let pairs = serde_urlencoded::from_str::<Vec<(String, String)>>(body).map_err(
+                        |error| AdminError::BadRequest {
+                            message: format!(
+                                "the request body is not a urlencoded pair list: {error}"
+                            ),
+                        },
+                    )?;
+                    // Every selected key is decoded and arity-checked against
+                    // the graph-owned table before the handler sees it
+                    // (T-07-11); duplicates collapse into their first position.
+                    let mut keys: Vec<crate::query::PrimaryKey> = Vec::new();
+                    for (_, value) in pairs.iter().filter(|(name, _)| name == "pk") {
+                        let key = crate::query::PrimaryKey::decode(value)?;
+                        if !keys.contains(&key) {
+                            keys.push(key);
+                        }
+                    }
+                    if keys.is_empty() {
+                        return Err(AdminError::BadRequest {
+                            message: "select at least one row".to_owned(),
+                        });
+                    }
+                    let expected = info.primary_key().len();
+                    if let Some(key) = keys.iter().find(|key| key.len() != expected) {
+                        return Err(AdminError::BadRequest {
+                            message: format!(
+                                "primary key for {} expects {expected} component(s), got {}",
+                                info.id().name(),
+                                key.len()
+                            ),
+                        });
+                    }
+                    let context = crate::ext::BulkActionContext::new(
+                        self.config.clone(),
+                        graph.clone(),
+                        self.pool.clone(),
+                        info.clone(),
+                        keys,
+                        action.clone(),
+                        csrf.token().to_owned(),
+                        request,
+                    );
+                    return registered.run(context).await;
+                }
                 if let Route::New { table } = &route {
                     let graph = self.schema_snapshot()?;
                     let Some(info) = graph.table(table) else {
@@ -733,13 +800,14 @@ mod tests {
     use super::AdminPanel;
     use crate::{
         config::AdminConfig,
+        csrf::{CSRF_COOKIE, CsrfContext},
         error::AdminError,
         request::AdminRequest,
         response::ResponseBody,
         route::{ParsedPath, Route, parse_path},
     };
     use http::{
-        HeaderMap, Method, StatusCode,
+        HeaderMap, HeaderValue, Method, StatusCode,
         header::{ALLOW, CONTENT_TYPE, LOCATION},
     };
 
@@ -1274,6 +1342,195 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.headers.get(LOCATION).unwrap(), "/users");
+    }
+
+    /// A valid `(cookie value, signed token)` pair for `panel`.
+    fn csrf_pair(panel: &AdminPanel) -> (String, String) {
+        let context = CsrfContext::from_request(panel.config(), &[]).expect("issues a token");
+        let set_cookie = context
+            .set_cookie()
+            .expect("a fresh context sets the cookie");
+        let value = set_cookie
+            .strip_prefix("sqlx_admin_csrf=")
+            .and_then(|rest| rest.split(';').next())
+            .expect("the cookie carries its value")
+            .to_owned();
+        (value, context.token().to_owned())
+    }
+
+    /// A POST to `path` carrying a valid CSRF pair and `body` fields.
+    fn bulk_request(panel: &AdminPanel, path: &str, body: &str) -> AdminRequest {
+        let (cookie, token) = csrf_pair(panel);
+        let mut request = request(Method::POST, path);
+        request.cookies = vec![(CSRF_COOKIE.to_owned(), cookie)];
+        request.headers.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("application/x-www-form-urlencoded"),
+        );
+        request.body_bytes = if body.is_empty() {
+            format!("_csrf={token}")
+        } else {
+            format!("_csrf={token}&{body}")
+        }
+        .into_bytes();
+        request
+    }
+
+    /// An empty key recorder for a bulk handler.
+    fn recorder() -> std::sync::Arc<std::sync::Mutex<Vec<String>>> {
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new()))
+    }
+
+    /// A panel owning `public.users` with one `archive` bulk action that
+    /// records the keys it received.
+    fn bulk_panel(
+        config: AdminConfig,
+        seen: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    ) -> AdminPanel {
+        use crate::ext::BulkAction;
+
+        panel_with_table_config(config.bulk_action(BulkAction::new(
+            "users",
+            "archive",
+            "Archive",
+            move |ctx| {
+                let seen = std::sync::Arc::clone(&seen);
+                async move {
+                    *seen.lock().expect("the recorder is not poisoned") = ctx
+                        .keys()
+                        .iter()
+                        .map(crate::query::PrimaryKey::encode)
+                        .collect();
+                    Ok(ctx.redirect_to_list())
+                }
+            },
+        )))
+    }
+
+    #[tokio::test]
+    async fn bulk_action_without_csrf_is_rejected() {
+        let seen = recorder();
+        let panel = bulk_panel(AdminConfig::default(), std::sync::Arc::clone(&seen));
+        let error = panel
+            .handle(request(Method::POST, "/users/actions/archive"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::CsrfInvalid), "{error:?}");
+        assert!(seen.lock().expect("not poisoned").is_empty());
+    }
+
+    #[tokio::test]
+    async fn bulk_action_runs_with_every_selected_key_in_submission_order() {
+        let seen = recorder();
+        let panel = bulk_panel(AdminConfig::default(), std::sync::Arc::clone(&seen));
+        let response = panel
+            .handle(bulk_request(&panel, "/users/actions/archive", "pk=2&pk=1"))
+            .await
+            .expect("the action runs");
+        assert_eq!(response.status, StatusCode::SEE_OTHER);
+        assert_eq!(
+            *seen.lock().expect("not poisoned"),
+            ["2".to_owned(), "1".to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn bulk_action_dedupes_a_key_into_its_first_position() {
+        let seen = recorder();
+        let panel = bulk_panel(AdminConfig::default(), std::sync::Arc::clone(&seen));
+        panel
+            .handle(bulk_request(
+                &panel,
+                "/users/actions/archive",
+                "pk=1&pk=2&pk=1",
+            ))
+            .await
+            .expect("the action runs");
+        assert_eq!(
+            *seen.lock().expect("not poisoned"),
+            ["1".to_owned(), "2".to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn bulk_action_is_rejected_in_read_only_mode() {
+        let seen = recorder();
+        let panel = bulk_panel(
+            AdminConfig::default().read_only(true),
+            std::sync::Arc::clone(&seen),
+        );
+        let error = panel
+            .handle(bulk_request(&panel, "/users/actions/archive", "pk=1"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::ReadOnly), "{error:?}");
+        assert!(seen.lock().expect("not poisoned").is_empty());
+    }
+
+    #[tokio::test]
+    async fn bulk_action_route_rejects_get_with_allow_post() {
+        let error = panel_with_table()
+            .handle(request(Method::GET, "/users/actions/archive"))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, AdminError::MethodNotAllowed { allowed } if allowed.as_slice() == [Method::POST]),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unregistered_bulk_action_is_404() {
+        let error = panel_with_table()
+            .handle(request(Method::POST, "/users/actions/nope"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::NotFound { .. }), "{error:?}");
+    }
+
+    #[tokio::test]
+    async fn a_bulk_action_on_an_unknown_table_renders_not_found() {
+        let response = panel()
+            .handle(request(Method::POST, "/nope/actions/archive"))
+            .await
+            .expect("the error page renders");
+        assert_eq!(response.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn an_undecodable_bulk_key_is_a_typed_400() {
+        let panel = bulk_panel(AdminConfig::default(), recorder());
+        let error = panel
+            .handle(bulk_request(&panel, "/users/actions/archive", "pk=100%25"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::BadRequest { .. }), "{error:?}");
+    }
+
+    #[tokio::test]
+    async fn an_arity_mismatch_is_a_typed_400_naming_the_expected_count() {
+        let panel = bulk_panel(AdminConfig::default(), recorder());
+        let error = panel
+            .handle(bulk_request(&panel, "/users/actions/archive", "pk=1~2"))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, AdminError::BadRequest { message } if message.contains("expects 1")),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_empty_bulk_selection_is_a_typed_400() {
+        let panel = bulk_panel(AdminConfig::default(), recorder());
+        let error = panel
+            .handle(bulk_request(&panel, "/users/actions/archive", ""))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, AdminError::BadRequest { message } if message == "select at least one row"),
+            "{error:?}"
+        );
     }
 
     #[tokio::test]

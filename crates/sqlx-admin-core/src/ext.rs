@@ -75,6 +75,8 @@ pub type BoxedFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 type ViewFn = dyn Fn(ViewContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
 type ActionFn = dyn Fn(ActionContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
+type BulkActionFn =
+    dyn Fn(BulkActionContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
 
 /// A shared handler behind an extension registration.
 ///
@@ -863,6 +865,411 @@ impl ActionContext {
     }
 }
 
+/// One custom action over the rows selected on a table's list page.
+///
+/// A bulk action is always a `POST` mutation: the list page submits every
+/// selected primary key through its CSRF-checked bulk form, and read-only mode
+/// both hides it from the UI and rejects it in the dispatcher.
+#[derive(Clone, PartialEq, Eq)]
+pub struct BulkAction {
+    table: String,
+    name: String,
+    label: String,
+    style: ActionStyle,
+    confirm: Option<String>,
+    handler: Handler<BulkActionFn>,
+}
+
+impl fmt::Debug for BulkAction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BulkAction")
+            .field("table", &self.table)
+            .field("name", &self.name)
+            .field("label", &self.label)
+            .field("style", &self.style)
+            .field("confirm", &self.confirm)
+            .finish_non_exhaustive()
+    }
+}
+
+impl BulkAction {
+    /// Registers a bulk action named `name` (one URL segment) on `table`.
+    ///
+    /// `handler` runs for every `POST` to `{base_path}/{table}/actions/{name}`
+    /// and receives the selected rows' decoded primary keys.
+    #[must_use]
+    pub fn new<F, Fut>(
+        table: impl Into<String>,
+        name: impl Into<String>,
+        label: impl Into<String>,
+        handler: F,
+    ) -> Self
+    where
+        F: Fn(BulkActionContext) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<AdminResponse, AdminError>> + Send + 'static,
+    {
+        Self {
+            table: table.into(),
+            name: name.into(),
+            label: label.into(),
+            style: ActionStyle::Neutral,
+            confirm: None,
+            handler: Handler::new(Arc::new(move |ctx| Box::pin(handler(ctx)))),
+        }
+    }
+
+    /// Renders the action in the danger color.
+    #[must_use]
+    pub fn danger(mut self) -> Self {
+        self.style = ActionStyle::Danger;
+        self
+    }
+
+    /// Asks the browser to confirm before the action runs.
+    #[must_use]
+    pub fn confirm(mut self, message: impl Into<String>) -> Self {
+        self.confirm = Some(message.into());
+        self
+    }
+
+    /// The table this action belongs to.
+    #[must_use]
+    pub fn table(&self) -> &str {
+        &self.table
+    }
+
+    /// The URL segment this action is registered under.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The button label.
+    #[must_use]
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// The button style.
+    #[must_use]
+    pub fn style(&self) -> ActionStyle {
+        self.style
+    }
+
+    /// The confirmation message, when one was configured.
+    #[must_use]
+    pub fn confirm_message(&self) -> Option<&str> {
+        self.confirm.as_deref()
+    }
+
+    /// Runs the handler.
+    pub(crate) async fn run(&self, ctx: BulkActionContext) -> Result<AdminResponse, AdminError> {
+        (self.handler)(ctx).await
+    }
+}
+
+/// Everything a bulk action handler receives.
+///
+/// The context owns its data (the pool is a cheap handle clone) and carries
+/// every selected primary key already decoded and arity-checked against the
+/// table, in submission order with duplicates removed. It is [`Clone`] for the
+/// same reason [`ActionContext`] is: a handler can keep the context while
+/// handing a copy's data to [`BulkActionContext::write`]'s closure.
+#[derive(Clone)]
+pub struct BulkActionContext {
+    /// The panel configuration at dispatch time.
+    config: AdminConfig,
+    /// A snapshot of the schema graph (cloned, never a held guard).
+    graph: SchemaGraph,
+    /// The database pool, when the panel is connected.
+    pool: Option<PgPool>,
+    /// The relation the selected rows belong to.
+    table: TableInfo,
+    /// The selected primary keys, decoded and in submission order.
+    keys: Vec<PrimaryKey>,
+    /// The registered action name.
+    action: String,
+    /// The signed CSRF token of this request.
+    csrf_token: String,
+    /// The request that reached the action.
+    request: AdminRequest,
+}
+
+impl BulkActionContext {
+    /// Builds the context from already-resolved panel state.
+    #[allow(clippy::too_many_arguments)] // one call site; a builder would add noise
+    pub(crate) fn new(
+        config: AdminConfig,
+        graph: SchemaGraph,
+        pool: Option<PgPool>,
+        table: TableInfo,
+        keys: Vec<PrimaryKey>,
+        action: String,
+        csrf_token: String,
+        request: AdminRequest,
+    ) -> Self {
+        Self {
+            config,
+            graph,
+            pool,
+            table,
+            keys,
+            action,
+            csrf_token,
+            request,
+        }
+    }
+
+    /// The panel configuration.
+    #[must_use]
+    pub fn config(&self) -> &AdminConfig {
+        &self.config
+    }
+
+    /// The schema graph snapshot the action may read.
+    #[must_use]
+    pub fn graph(&self) -> &SchemaGraph {
+        &self.graph
+    }
+
+    /// The database pool, when the panel is connected.
+    #[must_use]
+    pub fn pool(&self) -> Option<&PgPool> {
+        self.pool.as_ref()
+    }
+
+    /// The relation the selected rows belong to.
+    #[must_use]
+    pub fn table(&self) -> &TableInfo {
+        &self.table
+    }
+
+    /// The selected primary keys, decoded, arity-checked and in submission
+    /// order.
+    #[must_use]
+    pub fn keys(&self) -> &[PrimaryKey] {
+        &self.keys
+    }
+
+    /// The registered action name.
+    #[must_use]
+    pub fn action(&self) -> &str {
+        &self.action
+    }
+
+    /// The signed CSRF token of this request.
+    #[must_use]
+    pub fn csrf_token(&self) -> &str {
+        &self.csrf_token
+    }
+
+    /// The request that reached the action.
+    #[must_use]
+    pub fn request(&self) -> &AdminRequest {
+        &self.request
+    }
+
+    /// The authenticated principal, when the embedding app provided one.
+    #[must_use]
+    pub fn actor(&self) -> Option<&AdminActor> {
+        self.request.actor.as_ref()
+    }
+
+    /// The mount prefix, for building links.
+    #[must_use]
+    pub fn base_path(&self) -> &str {
+        self.config.base_path_value()
+    }
+
+    /// Runs `f` in one managed transaction: commits on `Ok`, rolls back on
+    /// `Err` (the error is returned unchanged).
+    ///
+    /// The closure must box its future because it borrows the transaction:
+    /// `ctx.write(|tx| Box::pin(async move { ... })).await?`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::ReadOnly`] in read-only mode,
+    /// [`AdminError::MethodNotAllowed`] when the request is not a `POST`,
+    /// [`AdminError::Internal`] when the panel has no database pool, and the
+    /// closure's error (after the rollback) or a commit error.
+    pub async fn write<T, F>(&self, f: F) -> Result<T, AdminError>
+    where
+        F: for<'c> FnOnce(
+                &'c mut sqlx::Transaction<'static, sqlx::Postgres>,
+            ) -> BoxedFuture<'c, Result<T, AdminError>>
+            + Send,
+        T: Send,
+    {
+        self.authorize_write()?;
+        write_in_transaction(&self.config, self.pool.as_ref(), f).await
+    }
+
+    /// Runs `f` with an owned transaction, leaving commit and rollback to the
+    /// closure.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same gate errors as [`BulkActionContext::write`], plus
+    /// whatever the closure returns.
+    pub async fn write_owned<T, F, Fut>(&self, f: F) -> Result<T, AdminError>
+    where
+        F: FnOnce(sqlx::Transaction<'static, sqlx::Postgres>) -> Fut + Send,
+        Fut: Future<Output = Result<T, AdminError>> + Send,
+    {
+        self.authorize_write()?;
+        write_owned_in_transaction(&self.config, self.pool.as_ref(), f).await
+    }
+
+    /// Writes one audit row for `action` about `key` inside the caller's
+    /// transaction.
+    ///
+    /// The actor comes from the request and masked columns are redacted from
+    /// `before`/`after`, so a handler can neither forge the actor nor leak a
+    /// masked value into the audit trail.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same gate errors as [`BulkActionContext::write`], plus the
+    /// database error of the insert.
+    pub async fn audit(
+        &self,
+        transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        key: &PrimaryKey,
+        action: &'static str,
+        before: Option<serde_json::Value>,
+        after: Option<serde_json::Value>,
+    ) -> Result<(), AdminError> {
+        self.authorize_write()?;
+        audit_in_transaction(
+            transaction,
+            &self.table,
+            key,
+            action,
+            before,
+            after,
+            self.actor(),
+            self.config.masked_columns_value(),
+        )
+        .await
+    }
+
+    /// Creates one record and returns its primary key.
+    ///
+    /// Runs the same gates as [`BulkActionContext::write`] and the built-in
+    /// masked-column rule, then delegates to the audited write path, so the
+    /// audit row commits with the insert.
+    ///
+    /// # Errors
+    ///
+    /// Returns the gate errors as [`WriteError::Admin`], plus the insert's
+    /// constraint messages as [`WriteError::Constraint`].
+    pub async fn create(
+        &self,
+        fields: &[FormField],
+        values: &[FieldValue],
+    ) -> Result<PrimaryKey, WriteError> {
+        self.authorize_write()?;
+        reject_masked_write(&self.config, &self.table, fields, values)?;
+        let pool = self.required_pool()?;
+        let audit = self.audit_context();
+        crate::query::write::create_record(pool, &self.table, fields, values, &audit).await
+    }
+
+    /// Updates one record by primary key, auditing in the same transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns the gate errors as [`WriteError::Admin`],
+    /// [`AdminError::NotFound`] when the record does not exist, and the
+    /// update's constraint messages as [`WriteError::Constraint`].
+    pub async fn update(
+        &self,
+        key: &PrimaryKey,
+        fields: &[FormField],
+        values: &[FieldValue],
+    ) -> Result<(), WriteError> {
+        self.authorize_write()?;
+        reject_masked_write(&self.config, &self.table, fields, values)?;
+        let pool = self.required_pool()?;
+        let audit = self.audit_context();
+        crate::query::write::update_record(pool, &self.table, key, fields, values, &audit).await
+    }
+
+    /// Deletes one record by primary key, auditing in the same transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns the gate errors, [`AdminError::NotFound`] when the record does
+    /// not exist, and the delete's database error.
+    pub async fn delete(&self, key: &PrimaryKey) -> Result<(), AdminError> {
+        self.authorize_write()?;
+        let pool = self.required_pool()?;
+        let audit = self.audit_context();
+        crate::query::write::delete_record(pool, &self.table, key, &audit).await
+    }
+
+    /// The empty create form of the acted-on relation.
+    #[must_use]
+    pub fn form_fields(&self) -> Vec<FormField> {
+        crate::form::create_form(&self.graph, &self.table)
+    }
+
+    /// Parses the submitted body into one tri-state value per field.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::BadRequest`] when the body is not a urlencoded
+    /// pair list.
+    pub fn parse_form(&self, fields: &[FormField]) -> Result<Vec<FieldValue>, AdminError> {
+        crate::form::parse_form(fields, &self.request.body_bytes)
+    }
+
+    /// A `303 See Other` back to the table's list page.
+    #[must_use]
+    pub fn redirect_to_list(&self) -> AdminResponse {
+        self.see_other(&format!(
+            "{}/{}",
+            self.config.base_path_value(),
+            self.table.id().name()
+        ))
+    }
+
+    /// A `303 See Other` to an arbitrary panel-relative or absolute location.
+    #[must_use]
+    pub fn see_other(&self, location: &str) -> AdminResponse {
+        let mut response = AdminResponse::redirect(location);
+        response.status = http::StatusCode::SEE_OTHER;
+        response
+    }
+
+    /// The write gate: read-only first, then the `POST` method.
+    fn authorize_write(&self) -> Result<(), AdminError> {
+        if self.config.read_only_value() {
+            return Err(AdminError::ReadOnly);
+        }
+        if self.request.method != Method::POST {
+            return Err(AdminError::MethodNotAllowed {
+                allowed: vec![Method::POST],
+            });
+        }
+        Ok(())
+    }
+
+    /// The pool a helper needs, with the documented no-database message.
+    fn required_pool(&self) -> Result<&PgPool, AdminError> {
+        self.pool.as_ref().ok_or_else(no_database)
+    }
+
+    /// The audit inputs every typed write shares.
+    fn audit_context(&self) -> crate::query::audit::AuditContext<'_> {
+        crate::query::audit::AuditContext {
+            actor: self.actor(),
+            masked: self.config.masked_columns_value(),
+        }
+    }
+}
+
 /// The no-database error every connection-requiring helper returns.
 fn no_database() -> AdminError {
     AdminError::Internal {
@@ -979,7 +1386,7 @@ pub(crate) async fn audit_in_transaction(
 
 #[cfg(test)]
 mod tests {
-    use super::{ActionContext, ActionMethod, ActionStyle, CustomView, RowAction};
+    use super::{ActionContext, ActionMethod, ActionStyle, BulkAction, CustomView, RowAction};
     use crate::config::AdminConfig;
     use crate::error::AdminError;
     use crate::request::AdminRequest;
@@ -1027,6 +1434,25 @@ mod tests {
         assert_eq!(armed.method(), ActionMethod::Post);
         assert_eq!(armed.style(), ActionStyle::Danger);
         assert_eq!(armed.confirm_message(), Some("Sure?"));
+    }
+
+    #[test]
+    fn a_bulk_action_defaults_to_a_neutral_action() {
+        let action = BulkAction::new("orders", "archive", "Archive", |ctx| async move {
+            Ok(ctx.redirect_to_list())
+        });
+        assert_eq!(action.table(), "orders");
+        assert_eq!(action.name(), "archive");
+        assert_eq!(action.label(), "Archive");
+        assert_eq!(action.style(), ActionStyle::Neutral);
+        assert_eq!(action.confirm_message(), None);
+
+        let armed = action.danger().confirm("Archive the selected orders?");
+        assert_eq!(armed.style(), ActionStyle::Danger);
+        assert_eq!(
+            armed.confirm_message(),
+            Some("Archive the selected orders?")
+        );
     }
 
     #[test]

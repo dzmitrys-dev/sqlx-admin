@@ -2,7 +2,7 @@
 
 use uuid::Uuid;
 
-use crate::ext::{CustomView, RowAction, TemplateEntry, Widget};
+use crate::ext::{BulkAction, CustomView, RowAction, TemplateEntry, Widget};
 
 /// Configuration for one [`AdminPanel`](crate::AdminPanel).
 ///
@@ -22,6 +22,7 @@ pub struct AdminConfig {
     custom_views: Vec<CustomView>,
     home_view: Option<String>,
     row_actions: Vec<RowAction>,
+    bulk_actions: Vec<BulkAction>,
     templates: Vec<TemplateEntry>,
     widgets: Vec<Widget>,
 }
@@ -40,6 +41,7 @@ impl Default for AdminConfig {
             custom_views: Vec::new(),
             home_view: None,
             row_actions: Vec::new(),
+            bulk_actions: Vec::new(),
             templates: Vec::new(),
             widgets: Vec::new(),
         }
@@ -244,6 +246,48 @@ impl AdminConfig {
     #[must_use]
     pub fn row_action_named(&self, table: &str, name: &str) -> Option<&RowAction> {
         self.row_actions
+            .iter()
+            .find(|action| action.table() == table && action.name() == name)
+    }
+
+    /// Registers a bulk action on its table.
+    #[must_use]
+    pub fn bulk_action(mut self, action: BulkAction) -> Self {
+        self.bulk_actions.push(action);
+        self
+    }
+
+    /// The registered bulk actions, in registration order.
+    #[must_use]
+    pub fn bulk_actions_value(&self) -> &[BulkAction] {
+        &self.bulk_actions
+    }
+
+    /// The bulk actions registered on `table`.
+    pub fn bulk_actions_for<'a>(
+        &'a self,
+        table: &'a str,
+    ) -> impl Iterator<Item = &'a BulkAction> + 'a {
+        self.bulk_actions
+            .iter()
+            .filter(move |action| action.table() == table)
+    }
+
+    /// The bulk actions on `table` that can run under this configuration:
+    /// every bulk action is a `POST` mutation, so read-only mode hides all of
+    /// them.
+    pub fn visible_bulk_actions_for<'a>(
+        &'a self,
+        table: &'a str,
+    ) -> impl Iterator<Item = &'a BulkAction> + 'a {
+        self.bulk_actions_for(table)
+            .filter(|_| !self.read_only_value())
+    }
+
+    /// Finds one bulk action by table and URL segment.
+    #[must_use]
+    pub fn bulk_action_named(&self, table: &str, name: &str) -> Option<&BulkAction> {
+        self.bulk_actions
             .iter()
             .find(|action| action.table() == table && action.name() == name)
     }
@@ -480,6 +524,35 @@ mod tests {
             .map(RowAction::name)
             .collect();
         assert_eq!(visible, ["refund"]);
+    }
+
+    #[test]
+    fn bulk_actions_register_per_table() {
+        use crate::ext::BulkAction;
+
+        let action = |table: &str, name: &str| {
+            BulkAction::new(table, name, name, |ctx| async move {
+                Ok(ctx.redirect_to_list())
+            })
+        };
+        let config = AdminConfig::new()
+            .bulk_action(action("orders", "archive"))
+            .bulk_action(action("orders", "purge").danger().confirm("Purge?"))
+            .bulk_action(action("users", "ban"));
+        let names: Vec<&str> = config
+            .bulk_actions_for("orders")
+            .map(BulkAction::name)
+            .collect();
+        assert_eq!(names, ["archive", "purge"]);
+        assert!(config.bulk_action_named("orders", "archive").is_some());
+        assert!(config.bulk_action_named("orders", "ban").is_none());
+        assert_eq!(config.visible_bulk_actions_for("orders").count(), 2);
+
+        // Read-only hides every bulk action: all of them are POST mutations.
+        let read_only = AdminConfig::new()
+            .read_only(true)
+            .bulk_action(action("orders", "archive"));
+        assert_eq!(read_only.visible_bulk_actions_for("orders").count(), 0);
     }
 
     #[test]
