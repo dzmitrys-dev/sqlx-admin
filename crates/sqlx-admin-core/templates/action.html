@@ -1,8 +1,14 @@
+{% if action.arm %}
+<div class="action-arm" x-data="armedAction" data-action-id="{{ action.id }}" data-armed-label="{{ action.armed_label }}" data-idle-label="{{ action.label }}" @focusout="cancel()" @click.outside="cancel()" @keydown.escape.window="cancel()">
+{% endif %}
 {% if action.method == "post" %}
 <form class="action-form" method="post" action="{{ action.url }}"{% if let Some(confirm) = action.confirm %} onsubmit="return confirm('{{ confirm }}')"{% endif %}>
   <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-  <button type="submit" class="button button--small{% if action.danger %} button--danger{% endif %}">{{ action.label }}</button>
+  <button type="submit" class="button button--small{% if action.danger %} button--danger{% endif %}"{% if action.arm %} @click="tap($event)" :class="{ 'button--danger-armed': armed }" :aria-pressed="armed ? 'true' : 'false'"{% endif %}>{% if action.arm %}<span x-text="armed ? armedLabel : idleLabel">{{ action.label }}</span>{% else %}{{ action.label }}{% endif %}</button>
 </form>
 {% else %}
-<a class="button button--small{% if action.danger %} button--danger{% endif %}" href="{{ action.url }}"{% if let Some(confirm) = action.confirm %} onclick="return confirm('{{ confirm }}')"{% endif %}>{{ action.label }}</a>
+<a class="button button--small{% if action.danger %} button--danger{% endif %}" href="{{ action.url }}"{% if let Some(confirm) = action.confirm %} onclick="return confirm('{{ confirm }}')"{% endif %}{% if action.arm %} @click="tap($event)" :class="{ 'button--danger-armed': armed }" :aria-pressed="armed ? 'true' : 'false'"{% endif %}>{% if action.arm %}<span x-text="armed ? armedLabel : idleLabel">{{ action.label }}</span>{% else %}{{ action.label }}{% endif %}</a>
+{% endif %}
+{% if action.arm %}
+</div>
 {% endif %}

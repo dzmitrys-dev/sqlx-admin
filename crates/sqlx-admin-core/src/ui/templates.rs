@@ -60,6 +60,12 @@ pub(crate) struct ActionView {
     pub(crate) confirm: Option<String>,
     /// Whether the button renders in the danger color.
     pub(crate) danger: bool,
+    /// A stable id for this rendered button, shared with the arm store.
+    pub(crate) id: String,
+    /// The label shown while the button is armed.
+    pub(crate) armed_label: String,
+    /// Whether the button takes part in the two-tap arm.
+    pub(crate) arm: bool,
 }
 
 impl ActionView {
@@ -77,6 +83,11 @@ impl ActionView {
                 url: key.action_href(config.base_path_value(), table.id().name(), action.name()),
                 confirm: action.confirm_message().map(str::to_owned),
                 danger: action.style() == crate::ext::ActionStyle::Danger,
+                id: format!("{}-{}-{}", table.id().name(), key.encode(), action.name()),
+                armed_label: action
+                    .confirm_message()
+                    .map_or_else(|| format!("Confirm {}", action.label()), str::to_owned),
+                arm: action.style() == crate::ext::ActionStyle::Danger,
             })
             .collect()
     }
@@ -882,6 +893,9 @@ mod tests {
                         url: "/users/1/actions/inspect".to_owned(),
                         confirm: None,
                         danger: false,
+                        id: "users-1-inspect".to_owned(),
+                        armed_label: "Confirm Inspect".to_owned(),
+                        arm: false,
                     },
                     ActionView {
                         label: "Refund".to_owned(),
@@ -889,6 +903,9 @@ mod tests {
                         url: "/users/1/actions/refund".to_owned(),
                         confirm: Some("Refund this user?".to_owned()),
                         danger: true,
+                        id: "users-1-refund".to_owned(),
+                        armed_label: "Refund this user?".to_owned(),
+                        arm: true,
                     },
                 ],
             }],

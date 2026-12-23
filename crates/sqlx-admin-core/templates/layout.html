@@ -73,6 +73,7 @@
       <main id="main" tabindex="-1">
         {% block content %}{% endblock %}
       </main>
+      <span class="sr-only" role="status" x-text="$store.armedAction.announcement"></span>
     </div>
   </div>
   {% block scripts %}{% endblock %}
