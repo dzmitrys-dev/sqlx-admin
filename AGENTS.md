@@ -168,24 +168,45 @@ same pull request**:
 
 ## UI work
 
-All UI/UX work - admin panel templates, the docs site, demo pages, design tokens, accessibility
-reviews - goes through the **ui-ux-pro-max** skill:
+**Every piece of interface work goes through both design references - no exceptions.** This
+covers any component or page, in the product UI, the docs site or the demos, and it applies to
+*editing* as much as to new work: changing a template, a style, a token, a label, an
+interaction, an icon or an accessibility detail is UI work.
 
-<https://github.com/nextlevelbuilder/ui-ux-pro-max-skill>
+1. **ui-ux-pro-max** - the design intelligence skill:
 
-Install it in the project with one of:
+   <https://github.com/nextlevelbuilder/ui-ux-pro-max-skill>
 
-```shell
-npx ui-ux-pro-max-cli init --ai claude
-# or, inside Claude Code:
-# /plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill
-# /plugin install ui-ux-pro-max@ui-ux-pro-max-skill
-```
+   Install it in the project with one of:
 
-Use it to choose style, palette, typography and to run its pre-delivery checklist (contrast 4.5:1,
-visible focus states, 44x44 touch targets, `prefers-reduced-motion`, responsive checks at
-375/768/1024/1440 px). Record durable design decisions in `docs/frontend.md`. Do not hand-roll a
-new visual language for the product UI or the docs site.
+   ```shell
+   npx ui-ux-pro-max-cli init --ai claude
+   # or, inside Claude Code:
+   # /plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill
+   # /plugin install ui-ux-pro-max@ui-ux-pro-max-skill
+   ```
+
+   Use it to choose style, palette, typography and to run its pre-delivery checklist (contrast
+   4.5:1, visible focus states, 44x44 touch targets, `prefers-reduced-motion`, responsive checks
+   at 375/768/1024/1440 px).
+
+2. **Open UI** - the interaction reference collection:
+
+   <https://github.com/21ar/open-ui>
+
+   Read `AI.md`, look the relevant interaction up in `guides/index.json`, and study at least two
+   matching examples (their recording and `DESIGN.md`). Identify the trigger, what stays
+   anchored and how the transition settles, then adapt the pattern to this project's components
+   and tokens.
+
+Finish the job: an interface change is done only when the result is polished to perfection -
+every state (hover, focus, active, disabled, loading, empty, error), light and dark themes,
+touch and keyboard and reduced motion, at every breakpoint. If something cannot be verified
+here (a real device, a screen reader, haptics), say so explicitly instead of claiming it.
+
+Record durable design decisions in `docs/frontend.md` and interaction rules in
+`docs/interactions.md`. Do not hand-roll a new visual language for the product UI or the docs
+site.
 
 ## Code style
 
