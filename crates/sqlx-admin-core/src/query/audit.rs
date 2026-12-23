@@ -97,6 +97,62 @@ pub(crate) async fn record_audit(
     Ok(())
 }
 
+/// Inserts one audit row in `transaction` on behalf of an extension handler.
+///
+/// The actor and the masked columns come from `context` (the request and the
+/// panel config), never from the handler's arguments, and masked columns are
+/// redacted from the stored JSON.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Database`] when the INSERT fails; the caller's
+/// transaction then rolls back.
+// The signature mirrors the documented extension API; every argument is a
+// distinct fact a handler supplies.
+#[allow(clippy::too_many_arguments)]
+pub async fn record_audit_entry(
+    transaction: &mut Transaction<'_, Postgres>,
+    table: &TableInfo,
+    key: &PrimaryKey,
+    action: &'static str,
+    before: Option<Value>,
+    after: Option<Value>,
+    context: &AuditContext<'_>,
+) -> Result<(), AdminError> {
+    record_audit(
+        transaction,
+        AuditRecord {
+            table,
+            key,
+            action,
+            before: redact_masked(before, table, context.masked),
+            after: redact_masked(after, table, context.masked),
+            actor: context.actor,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// Replaces every masked column of one JSON image with the mask placeholder.
+fn redact_masked(
+    image: Option<Value>,
+    table: &TableInfo,
+    masked: &[(String, String)],
+) -> Option<Value> {
+    let mut value = image?;
+    if let Value::Object(object) = &mut value {
+        for (masked_table, masked_column) in masked {
+            if masked_table == table.id().name()
+                && let Some(slot) = object.get_mut(masked_column)
+            {
+                *slot = Value::String(crate::mask::MASK.to_owned());
+            }
+        }
+    }
+    Some(value)
+}
+
 /// One audit row as the viewer shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuditEntry {

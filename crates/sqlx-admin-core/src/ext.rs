@@ -44,6 +44,7 @@ pub mod widget;
 
 use std::{fmt, future::Future, ops::Deref, pin::Pin, sync::Arc};
 
+use http::Method;
 use sqlx::PgPool;
 
 use crate::{
@@ -643,9 +644,10 @@ impl ActionContext {
     /// # Errors
     ///
     /// Returns [`AdminError::ReadOnly`] in read-only mode,
-    /// [`AdminError::MethodNotAllowed`] when the action is not a `POST`, and
-    /// [`AdminError::Internal`] when the panel has no database pool.
-    pub async fn write<T, F>(&self, _f: F) -> Result<T, AdminError>
+    /// [`AdminError::MethodNotAllowed`] when the action is not a `POST`,
+    /// [`AdminError::Internal`] when the panel has no database pool, and the
+    /// closure's error (after the rollback) or a commit error.
+    pub async fn write<T, F>(&self, f: F) -> Result<T, AdminError>
     where
         F: for<'c> FnOnce(
                 &'c mut sqlx::Transaction<'static, sqlx::Postgres>,
@@ -653,30 +655,75 @@ impl ActionContext {
             + Send,
         T: Send,
     {
-        // RED skeleton: the gates and the transaction land in the GREEN commit.
-        std::future::ready(()).await;
-        Err(AdminError::Internal {
-            message: "the write helper is not implemented".to_owned(),
-        })
+        self.authorize_write()?;
+        write_in_transaction(&self.config, self.pool.as_ref(), f).await
     }
 
-    /// Runs `f` with an owned transaction and the same gates as
-    /// [`ActionContext::write`], leaving commit and rollback to the closure.
+    /// Runs `f` with an owned transaction, leaving commit and rollback to the
+    /// closure.
+    ///
+    /// This is the manual-commit escape hatch: a closure that returns `Ok`
+    /// without committing still rolls back when the transaction drops.
     ///
     /// # Errors
     ///
     /// Returns the same gate errors as [`ActionContext::write`], plus
     /// whatever the closure returns.
-    pub async fn write_owned<T, F, Fut>(&self, _f: F) -> Result<T, AdminError>
+    pub async fn write_owned<T, F, Fut>(&self, f: F) -> Result<T, AdminError>
     where
         F: FnOnce(sqlx::Transaction<'static, sqlx::Postgres>) -> Fut + Send,
         Fut: Future<Output = Result<T, AdminError>> + Send,
     {
-        // RED skeleton: the gates and the transaction land in the GREEN commit.
-        std::future::ready(()).await;
-        Err(AdminError::Internal {
-            message: "the write helper is not implemented".to_owned(),
-        })
+        self.authorize_write()?;
+        write_owned_in_transaction(&self.config, self.pool.as_ref(), f).await
+    }
+
+    /// Writes one audit row for `action` inside the caller's transaction.
+    ///
+    /// The actor comes from the request and masked columns are redacted from
+    /// `before`/`after`, so a handler can neither forge the actor nor leak a
+    /// masked value into the audit trail.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same gate errors as [`ActionContext::write`], plus the
+    /// database error of the insert.
+    pub async fn audit(
+        &self,
+        transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        action: &'static str,
+        before: Option<serde_json::Value>,
+        after: Option<serde_json::Value>,
+    ) -> Result<(), AdminError> {
+        self.authorize_write()?;
+        audit_in_transaction(
+            transaction,
+            &self.table,
+            &self.key,
+            action,
+            before,
+            after,
+            self.actor(),
+            self.config.masked_columns_value(),
+        )
+        .await
+    }
+
+    /// The write gate: read-only first, then the `POST` method.
+    ///
+    /// A `GET` action never passed the dispatcher's CSRF gate, so it must
+    /// never reach a mutation helper. The raw [`ActionContext::pool`] stays
+    /// the documented escape hatch for developers who own their SQL.
+    fn authorize_write(&self) -> Result<(), AdminError> {
+        if self.config.read_only_value() {
+            return Err(AdminError::ReadOnly);
+        }
+        if self.request.method != Method::POST {
+            return Err(AdminError::MethodNotAllowed {
+                allowed: vec![Method::POST],
+            });
+        }
+        Ok(())
     }
 
     /// A `303 See Other` back to the table's list page.
@@ -706,6 +753,92 @@ impl ActionContext {
         response.status = http::StatusCode::SEE_OTHER;
         response
     }
+}
+
+/// The no-database error every connection-requiring helper returns.
+fn no_database() -> AdminError {
+    AdminError::Internal {
+        message: "the panel is not connected to a database".to_owned(),
+    }
+}
+
+/// Runs `f` in one transaction: commits on `Ok`, rolls back on `Err`.
+///
+/// The read-only gate runs before anything else, so no transaction is ever
+/// opened on a read-only panel.
+pub(crate) async fn write_in_transaction<T, F>(
+    config: &AdminConfig,
+    pool: Option<&PgPool>,
+    f: F,
+) -> Result<T, AdminError>
+where
+    F: for<'c> FnOnce(
+            &'c mut sqlx::Transaction<'static, sqlx::Postgres>,
+        ) -> BoxedFuture<'c, Result<T, AdminError>>
+        + Send,
+    T: Send,
+{
+    if config.read_only_value() {
+        return Err(AdminError::ReadOnly);
+    }
+    let pool = pool.ok_or_else(no_database)?;
+    let mut transaction = pool.begin().await?;
+    match f(&mut transaction).await {
+        Ok(value) => {
+            transaction.commit().await?;
+            Ok(value)
+        },
+        Err(error) => {
+            transaction.rollback().await?;
+            Err(error)
+        },
+    }
+}
+
+/// Runs `f` with an owned transaction and the same gates as
+/// [`write_in_transaction`], leaving commit and rollback to the closure.
+pub(crate) async fn write_owned_in_transaction<T, F, Fut>(
+    config: &AdminConfig,
+    pool: Option<&PgPool>,
+    f: F,
+) -> Result<T, AdminError>
+where
+    F: FnOnce(sqlx::Transaction<'static, sqlx::Postgres>) -> Fut + Send,
+    Fut: Future<Output = Result<T, AdminError>> + Send,
+{
+    if config.read_only_value() {
+        return Err(AdminError::ReadOnly);
+    }
+    let pool = pool.ok_or_else(no_database)?;
+    let transaction = pool.begin().await?;
+    f(transaction).await
+}
+
+/// Writes one attributed audit row inside `transaction`.
+// The signature is the documented extension API; bundling it would hide the
+// inputs a handler must supply.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn audit_in_transaction(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    table: &TableInfo,
+    key: &PrimaryKey,
+    action: &'static str,
+    before: Option<serde_json::Value>,
+    after: Option<serde_json::Value>,
+    actor: Option<&AdminActor>,
+    masked: &[(String, String)],
+) -> Result<(), AdminError> {
+    let context = crate::query::audit::AuditContext { actor, masked };
+    crate::query::audit::record_audit_entry(
+        transaction,
+        table,
+        key,
+        action,
+        before,
+        after,
+        &context,
+    )
+    .await
 }
 
 #[cfg(test)]
