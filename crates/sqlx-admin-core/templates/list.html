@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block title %}{{ table_name }} - sqlx-admin{% endblock %}
 {% block content %}
-<div class="list-page" x-data="dataTable">
+<div class="list-page" x-data="dataTable" x-init="refreshBulk()">
   {% if let Some(error) = error %}
   <div class="banner banner-error" role="alert">
     <p>Invalid query parameter</p>
@@ -67,11 +67,25 @@
       </template>
     </ul>
   </form>
+  {% if has_bulk %}
+  <form id="bulk-form" class="toolbar" method="post" action="{% if let Some(first) = bulk_actions.first() %}{{ first.url }}{% endif %}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <span class="muted" role="status" x-text="bulkLabel">Select rows to run an action</span>
+    <div class="toolbar-actions">
+      {% for action in bulk_actions %}
+      <button type="submit" class="button button--small{% if action.danger %} button--danger{% endif %}" formaction="{{ action.url }}" data-bulk-action="{{ action.name }}"{% if let Some(confirm) = action.confirm %} onclick="return confirm('{{ confirm }}')"{% endif %} :disabled="bulkCount === 0">{{ action.label }}</button>
+      {% endfor %}
+    </div>
+  </form>
+  {% endif %}
   <div class="table-wrap">
     <table>
       <caption>{{ table_name }}</caption>
       <thead>
         <tr>
+          {% if has_bulk %}
+          <th scope="col"><input type="checkbox" data-bulk-all aria-label="Select all rows" @change="toggleAll($event)"></th>
+          {% endif %}
           {% for header in headers %}
           <th scope="col" aria-sort="{{ header.aria_sort }}">
             <button type="submit" form="list-form" name="sort" value="{{ header.name }}" aria-label="Sort by {{ header.name }}" @click.prevent="setSort($event)">{{ header.name }}</button>
@@ -85,6 +99,13 @@
       <tbody>
         {% for row in rows %}
         <tr>
+          {% if has_bulk %}
+          <td>
+            {% if let Some(key) = row.key %}
+            <input type="checkbox" name="pk" value="{{ key }}" form="bulk-form" aria-label="Select row" @change="refreshBulk()">
+            {% endif %}
+          </td>
+          {% endif %}
           {% for cell in row.cells %}
           <td{% if cell.is_null %} class="null" title="SQL NULL"{% else %} title="{{ cell.text }}"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
           {% endfor %}

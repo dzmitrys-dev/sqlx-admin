@@ -16,8 +16,8 @@ use crate::{
     },
     response::AdminResponse,
     ui::templates::{
-        ActionView, CellLink, CellView, ColumnHeader, ListPage, Pagination, RowView, nav_items,
-        render,
+        ActionView, BulkActionView, CellLink, CellView, ColumnHeader, ListPage, Pagination,
+        RowView, nav_items, render,
     },
 };
 
@@ -106,8 +106,13 @@ pub async fn list_page(
         let mut cells = values.into_iter().map(CellView::from).collect::<Vec<_>>();
         let key = row_primary_key(table, &cells);
         attach_pk_link(config, table, &mut cells);
+        let key_text = key.as_ref().map(PrimaryKey::encode);
         let actions = key.map_or_else(Vec::new, |key| ActionView::for_row(config, table, &key));
-        decoded.push(RowView { cells, actions });
+        decoded.push(RowView {
+            key: key_text,
+            cells,
+            actions,
+        });
     }
     let has_actions = !table.primary_key().is_empty()
         && config
@@ -145,6 +150,7 @@ pub async fn list_page(
         }
     });
 
+    let bulk_actions = BulkActionView::for_table(config, table);
     render(ListPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
@@ -159,6 +165,8 @@ pub async fn list_page(
             .collect(),
         rows: decoded,
         has_actions,
+        has_bulk: !bulk_actions.is_empty(),
+        bulk_actions,
         empty_body,
         count_line: count_line(count, mode),
         search_value: search_is_useful(config, table)
@@ -251,6 +259,8 @@ pub fn list_error_page(
             .collect(),
         rows: Vec::new(),
         has_actions: false,
+        bulk_actions: Vec::new(),
+        has_bulk: false,
         empty_body: None,
         count_line: String::new(),
         search_value: search_is_useful(config, table).then_some(submitted.search),

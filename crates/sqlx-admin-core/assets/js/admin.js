@@ -245,6 +245,30 @@ document.addEventListener("alpine:init", () => {
     get hasFilters() {
       return this.filters.length > 0;
     },
+    bulkCount: 0,
+    get bulkLabel() {
+      if (this.bulkCount === 0) {
+        return "Select rows to run an action";
+      }
+      return this.bulkCount === 1 ? "1 row selected" : `${this.bulkCount} rows selected`;
+    },
+    // The checkboxes own the external bulk form by id, so this only mirrors
+    // their state into the bar and the select-all box (both enhancements).
+    refreshBulk() {
+      const boxes = Array.from(document.querySelectorAll('input[name="pk"]'));
+      this.bulkCount = boxes.filter((box) => box.checked).length;
+      const all = document.querySelector("[data-bulk-all]");
+      if (all) {
+        all.checked = boxes.length > 0 && this.bulkCount === boxes.length;
+        all.indeterminate = this.bulkCount > 0 && this.bulkCount < boxes.length;
+      }
+    },
+    toggleAll(event) {
+      for (const box of document.querySelectorAll('input[name="pk"]')) {
+        box.checked = event.target.checked;
+      }
+      this.refreshBulk();
+    },
     toggleFilters() {
       this.showFilters = !this.showFilters;
     },

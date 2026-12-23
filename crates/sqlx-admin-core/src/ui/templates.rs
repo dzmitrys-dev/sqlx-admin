@@ -94,8 +94,47 @@ impl ActionView {
     }
 }
 
+/// One bulk action button of a list page.
+pub(crate) struct BulkActionView {
+    /// The URL segment the action is registered under.
+    pub(crate) name: String,
+    /// The button label.
+    pub(crate) label: String,
+    /// The URL the button submits to.
+    pub(crate) url: String,
+    /// Whether the button renders in the danger color.
+    pub(crate) danger: bool,
+    /// An optional browser confirmation message.
+    pub(crate) confirm: Option<String>,
+}
+
+impl BulkActionView {
+    /// The visible bulk actions of `table`, in registration order.
+    ///
+    /// Read-only mode hides every bulk action: each one is a `POST` mutation.
+    pub(crate) fn for_table(config: &AdminConfig, table: &TableInfo) -> Vec<Self> {
+        config
+            .visible_bulk_actions_for(table.id().name())
+            .map(|action| Self {
+                name: action.name().to_owned(),
+                label: action.label().to_owned(),
+                url: format!(
+                    "{}/{}/actions/{}",
+                    config.base_path_value(),
+                    table.id().name(),
+                    action.name()
+                ),
+                danger: action.style() == crate::ext::ActionStyle::Danger,
+                confirm: action.confirm_message().map(str::to_owned),
+            })
+            .collect()
+    }
+}
+
 /// One list row: its cells and its action buttons.
 pub(crate) struct RowView {
+    /// The encoded primary key, `None` when the row has no primary key.
+    pub(crate) key: Option<String>,
     /// The decoded cells in catalog order.
     pub(crate) cells: Vec<CellView>,
     /// The action buttons registered for this row (empty without a key).
@@ -216,6 +255,11 @@ pub(crate) struct ColumnHeader {
 }
 
 /// The list page: one relation's rows as a grid.
+//
+// The booleans are independent template conditions (`writable`, `has_actions`,
+// `has_bulk`, `nav_is_empty`); folding them into an enum would only move the
+// branching into the template.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Template)]
 #[template(path = "list.html")]
 pub(crate) struct ListPage {
@@ -239,6 +283,10 @@ pub(crate) struct ListPage {
     pub(crate) rows: Vec<RowView>,
     /// Whether the table has registered row actions (renders the column).
     pub(crate) has_actions: bool,
+    /// The visible bulk actions; empty renders no selection column.
+    pub(crate) bulk_actions: Vec<BulkActionView>,
+    /// Whether the selection column and the bulk form render.
+    pub(crate) has_bulk: bool,
     /// The empty-state sentence, present only when the page returned no row.
     pub(crate) empty_body: Option<String>,
     /// The count line above the grid.
@@ -821,11 +869,14 @@ mod tests {
             rows: rows
                 .into_iter()
                 .map(|cells| super::RowView {
+                    key: None,
                     cells,
                     actions: Vec::new(),
                 })
                 .collect(),
             has_actions: false,
+            bulk_actions: Vec::new(),
+            has_bulk: false,
             empty_body: None,
             count_line: "1 row".to_owned(),
             search_value: Some(String::new()),
@@ -1004,6 +1055,7 @@ mod tests {
         let page = ListPage {
             has_actions: true,
             rows: vec![RowView {
+                key: Some("1".to_owned()),
                 cells: vec![cell("1")],
                 actions: vec![
                     ActionView {
@@ -1047,6 +1099,7 @@ mod tests {
         let page = ListPage {
             has_actions: true,
             rows: vec![super::RowView {
+                key: Some("1".to_owned()),
                 cells: vec![cell("1")],
                 actions,
             }],
@@ -1119,6 +1172,81 @@ mod tests {
         assert!(!html.contains("<script>alert(1)</script>"), "{html}");
         assert!(!html.contains(hostile), "{html}");
         assert!(html.contains("&#60;script&#62;"), "{html}");
+    }
+
+    /// One bulk action view with the URL the list page builds.
+    fn bulk(name: &str, label: &str, danger: bool, confirm: Option<&str>) -> super::BulkActionView {
+        super::BulkActionView {
+            name: name.to_owned(),
+            label: label.to_owned(),
+            url: format!("/users/actions/{name}"),
+            danger,
+            confirm: confirm.map(str::to_owned),
+        }
+    }
+
+    /// One list row carrying an optional encoded key.
+    fn keyed_row(key: Option<&str>) -> super::RowView {
+        super::RowView {
+            key: key.map(str::to_owned),
+            cells: vec![cell("1")],
+            actions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn bulk_actions_render_the_selection_column_the_csrf_form_and_one_button_each() {
+        let page = ListPage {
+            has_bulk: true,
+            bulk_actions: vec![
+                bulk("archive", "Archive", false, None),
+                bulk("purge", "Purge", true, Some("Purge the selected rows?")),
+            ],
+            rows: vec![keyed_row(Some("1")), keyed_row(Some("2"))],
+            ..list_page(Vec::new())
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(html.contains(r#"id="bulk-form""#), "{html}");
+        assert!(html.contains(r#"name="_csrf""#), "{html}");
+        assert!(html.contains(r#"form="bulk-form""#), "{html}");
+        assert!(
+            html.contains(r#"formaction="/users/actions/archive""#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"formaction="/users/actions/purge""#),
+            "{html}"
+        );
+        assert!(html.contains("button--danger"), "{html}");
+        assert!(html.contains("Purge the selected rows?"), "{html}");
+        assert_eq!(html.matches(r#"name="pk""#).count(), 2, "{html}");
+        assert!(html.contains(r#"aria-label="Select all rows""#), "{html}");
+        assert!(html.contains(r#"role="status""#), "{html}");
+    }
+
+    #[test]
+    fn without_bulk_actions_no_selection_column_renders() {
+        let page = ListPage {
+            rows: vec![keyed_row(Some("1"))],
+            ..list_page(Vec::new())
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(!html.contains(r#"id="bulk-form""#), "{html}");
+        assert!(!html.contains(r#"name="pk""#), "{html}");
+        assert!(!html.contains("Select all rows"), "{html}");
+    }
+
+    #[test]
+    fn an_unkeyed_row_renders_no_checkbox() {
+        let page = ListPage {
+            has_bulk: true,
+            bulk_actions: vec![bulk("archive", "Archive", false, None)],
+            rows: vec![keyed_row(None)],
+            ..list_page(Vec::new())
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(html.contains(r#"id="bulk-form""#), "{html}");
+        assert!(!html.contains(r#"name="pk""#), "{html}");
     }
 
     #[test]
@@ -1309,6 +1437,7 @@ mod tests {
         let page = ListPage {
             columns: vec!["name".to_owned()],
             rows: vec![super::RowView {
+                key: Some("1".to_owned()),
                 cells: vec![cell("<script>alert(1)</script>")],
                 actions: Vec::new(),
             }],
