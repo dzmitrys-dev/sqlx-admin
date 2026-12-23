@@ -20,6 +20,8 @@
 
 **Overall: 17/24**
 
+> **Re-reviewed after `cceae5a`/`0907825`** — all six findings addressed and re-measured; updated score **24/24**. See [Re-review](#re-review-after-cceae5a) at the end.
+
 ---
 
 ## Top 3 Priority Fixes
@@ -113,3 +115,42 @@ Not applicable: no `components.json` (no shadcn in this Rust/Askama project), so
 - `docs/frontend.md`, `docs/interactions.md` (design and interaction records)
 - `examples/axum-saas-demo/src/main.rs` (demo registrations)
 - Live rendering: axum demo at `http://localhost:3000/admin` (dashboard, users list, user detail, Insights, new-user form) at 375/768/1440 px in both themes, plus scripted interaction states (arm, disarm, single-armed, select-all, focus).
+
+---
+
+## Re-review after cceae5a
+
+**Checked:** 2026-12-23 · `cceae5a fix(ui): polish the phase 07 surfaces from the UI review` + `0907825 chore(core): drop the stale dead-code allow on FieldRenderer::run` · fresh build of the demo, re-measured in headless Chrome · `cargo test -p sqlx-admin-core --lib` (257 passed) and `npm run lint` green.
+**Re-renders:** `rereview-dashboard-1440.png`, `rereview-dashboard-768.png`, `rereview-list-light.png`, `rereview-list-mobile.png`, `rereview-armed-light.png` in `.planning/ui-reviews/07-20261223-122841/`.
+
+### Verified fixed
+
+| Finding | Measured now | Was |
+|---------|--------------|-----|
+| Widget grid placement + 1440 shrink-wrap | Side widget at x=1032, 368 px wide, `margin-inline: 0` at 1440; 373 px at 1439; 293 px at 1200; 421 px at 1600 — always in the narrow column, always filling it | 114 px card centered with 311 px auto margins; side section in the 2fr track |
+| Checkbox touch target | `.select-cell` label 44×44 px at 375 px with touch (header and rows); 24×24 px on fine pointers | 14×14 px hit area |
+| Light-theme danger contrast | `#d1242f` on white = **5.24:1** (dark theme unchanged at 6.94:1) | 3.91:1 |
+| Armed label / announcement | "Confirm Promote"; announcement "Confirm Promote. Press again to confirm, Escape to cancel." (no "?.") | confirm question as label; "happy?. Press again…" |
+| Row checkbox labels | `aria-label="Select row 1"` (per key) | identical "Select row" |
+| Dual live announcements on Delete | visible hint now `aria-hidden="true"`; the sr-only store region is the single announcement | two `role="status"` regions |
+| Approximate counter | renders exact "3" with no "approximate" note when `reltuples <= 0` | "0 / approximate" beside 3 rows |
+| Demo badge semantics | `ok` renders neutral; only `sad` is danger | `ok` rendered danger |
+
+### Still standing (not defects, unchanged notes)
+
+- The chart kit is still not exercised by any demo registration, so chart visuals remain source-reviewed only (`role="img"` + `<title>` + data table verified in code).
+- The dashboard header's "0 views" next to a custom Insights view is pre-existing "views" = PostgreSQL views wording, outside this phase.
+- Interaction captures remain off by config; interaction evidence came from scripted headless Chrome, not the gated capture path.
+
+### Updated pillar scores
+
+| Pillar | Score | Change |
+|--------|-------|--------|
+| 1. Copywriting | 4/4 | 3 → 4 (all reported copy nits fixed) |
+| 2. Visuals | 4/4 | 2 → 4 (widget grid verified at 1200/1439/1440/1600, both themes) |
+| 3. Color | 4/4 | 3 → 4 (light danger 5.24:1) |
+| 4. Typography | 4/4 | unchanged |
+| 5. Spacing | 4/4 | 2 → 4 (auto margins gone, hit areas sized) |
+| 6. Experience Design | 4/4 | 3 → 4 (single announcement, 44 px targets) |
+
+**Updated overall: 24/24.**
