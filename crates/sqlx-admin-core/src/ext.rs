@@ -521,7 +521,11 @@ impl RowAction {
 /// Everything a row action handler receives.
 ///
 /// The context owns its data (the pool is a cheap handle clone), so a handler
-/// can move it into an `async move` block without lifetime parameters.
+/// can move it into an `async move` block without lifetime parameters. It is
+/// [`Clone`] so a handler can keep the context while handing a copy to
+/// [`ActionContext::write`]'s closure to write an audit row inside the
+/// transaction.
+#[derive(Clone)]
 pub struct ActionContext {
     /// The panel configuration at dispatch time.
     config: AdminConfig,
