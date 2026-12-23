@@ -48,4 +48,4 @@ Source** to **GitHub Actions**.
 - Markdown sources are linted: run `npm run lint:md` (or `scripts/lint.sh`) before committing.
 - UI changes go through the
   [ui-ux-pro-max skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill).
-- Flip `pre_release` in `_config.yml` to `false` when v0.1.0 ships.
+- `pre_release` in `_config.yml` controls the banner; it is off for shipped releases.

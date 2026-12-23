@@ -3,7 +3,7 @@
 **Drop-in, zero-config Admin UI for Rust (Axum & Actix-web + SQLx).**
 **Single binary, zero Node.js, safe by default.**
 
-[![status: v0.1.0](https://img.shields.io/badge/status-v0.1.0-22c55e?style=flat-square)](#project-status)
+[![status: v0.2.0](https://img.shields.io/badge/status-v0.2.0-22c55e?style=flat-square)](#project-status)
 [![rust: 1.94+](https://img.shields.io/badge/rust-1.94%2B-dea584?style=flat-square)](https://www.rust-lang.org)
 [![database: PostgreSQL](https://img.shields.io/badge/database-PostgreSQL-4169e1?style=flat-square)](https://www.postgresql.org)
 [![Axum 0.8](https://img.shields.io/badge/axum-0.8-0f172a?style=flat-square)](https://github.com/tokio-rs/axum)
@@ -54,8 +54,9 @@ let server = actix_web::HttpServer::new(move || actix_web::App::new()
     .service(admin.into_actix_scope("/admin")));
 ```
 
-The mount prefix is up to you (`/admin`, `/internal/db`, ...) - the panel adapts. The crates are
-published at **v0.1.0** on crates.io; see [Project status](#project-status).
+The mount prefix is up to you (`/admin`, `/internal/db`, ...) - the panel adapts. The latest
+release is **v0.2.0** on GitHub; crates.io carries `0.1.0` until the next publication. See
+[Project status](#project-status).
 
 ## What you get
 

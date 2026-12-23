@@ -105,9 +105,9 @@ adapters, one of them has leaked logic that belongs in core.
 ## Roadmap
 
 The roadmap lives in `.planning/ROADMAP.md` and the requirements in
-`.planning/REQUIREMENTS.md` (GSD artifacts). The `v0.1.0` release covers phases 1-6; phase 7 adds
-the extensibility API (custom views, dashboards and row actions), and the v2 backlog is listed in
-the requirements file.
+`.planning/REQUIREMENTS.md` (GSD artifacts). The `v0.2.0` release covers phases 1-7, including the
+extensibility API (custom views, dashboards, bulk actions, field renderers and row actions); the
+v2 backlog is listed in the requirements file.
 
 Open an issue before starting a large change.
 

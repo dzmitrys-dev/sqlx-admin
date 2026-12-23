@@ -17,8 +17,8 @@ timezone: UTC
 markdown: kramdown
 highlighter: rouge
 
-# Pre-release banner; flip to false when v0.1.0 ships.
-pre_release: true
+# Pre-release banner; off for shipped releases.
+pre_release: false
 
 plugins:
   - jekyll-relative-links

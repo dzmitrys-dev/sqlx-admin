@@ -37,8 +37,9 @@ PostgreSQL records.
 
 ## Status
 
-Released: `v0.1.0` is on crates.io (core, macros, both adapters and the umbrella). See
-[Development](development.md) for the toolchain and the roadmap history.
+Released: `v0.2.0` on GitHub; crates.io carries `0.1.0` (core, macros, both adapters and the
+umbrella) until the next publication. See [Development](development.md) for the toolchain and
+the roadmap history.
 
 ## Next steps
 
