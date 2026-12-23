@@ -26,8 +26,9 @@
   {% endfor %}
 </dl>
 <p><a href="{{ back_href }}">Back to {{ table_name }}</a></p>
-{% if writable %}
+{% if writable || !actions.is_empty() %}
 <div class="record-actions" x-data="recordActions" @keydown.escape.window="cancel()">
+  {% if writable %}
   {% if let Some(href) = edit_href %}
   <a class="button" href="{{ href }}">Edit</a>
   {% endif %}
@@ -55,6 +56,10 @@
     </form>
   </noscript>
   {% endif %}
+  {% endif %}
+  {% for action in actions %}
+  {% include "action.html" %}
+  {% endfor %}
 </div>
 {% endif %}
 {% endblock %}

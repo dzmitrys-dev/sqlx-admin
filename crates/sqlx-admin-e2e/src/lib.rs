@@ -82,9 +82,10 @@ pub fn mount_prefixes() -> [&'static str; 4] {
 ///
 /// Eight routes, an encoded slash, a query, a wrong method, a route that
 /// accepts POST, three non-canonical redirects, a malformed escape, an
-/// unknown path, HEAD and OPTIONS. No expected answer is ever hardcoded here:
-/// [`core_response`] is the oracle, and both frameworks run this table
-/// unchanged - no case is filtered, skipped or reordered per adapter.
+/// unknown path, the custom-view and row-action routes, HEAD and OPTIONS. No
+/// expected answer is ever hardcoded here: [`core_response`] is the oracle,
+/// and both frameworks run this table unchanged - no case is filtered,
+/// skipped or reordered per adapter.
 #[must_use]
 pub fn cases() -> Vec<Case> {
     vec![
@@ -111,6 +112,9 @@ pub fn cases() -> Vec<Case> {
         // A malformed escape (400) and an unknown path (404).
         get("/users/%ZZ"),
         get("/nope/x/y/z"),
+        // The extension routes parse in core even with nothing registered.
+        get("/views/reports"),
+        get("/users/42/actions/inspect"),
         // HEAD is checked like GET; OPTIONS is 405 with the Allow list.
         head("/users"),
         options("/"),

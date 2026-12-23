@@ -16,7 +16,10 @@
 use std::net::SocketAddr;
 
 use sqlx::PgPool;
-use sqlx_admin::{AdminConfig, AdminPanel, AdminPanelAxumExt};
+use sqlx_admin::{
+    AdminConfig, AdminError, AdminPanel, AdminPanelAxumExt,
+    ext::{CustomView, RowAction},
+};
 
 /// The enum type must exist before the tables that use it are parsed.
 const ENSURE_ENUM: &str = "
@@ -70,7 +73,55 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     sqlx::raw_sql(sqlx::AssertSqlSafe(SEED))
         .execute(&pool)
         .await?;
-    let panel = AdminPanel::connect(AdminConfig::new().base_path("/admin"), pool).await?;
+    let config = AdminConfig::new()
+        .base_path("/admin")
+        // A custom page in the sidebar: it queries the pool and renders HTML.
+        .custom_view(CustomView::new("insights", "Insights", |ctx| async move {
+            let Some(pool) = ctx.pool() else {
+                return ctx.page("<p class=\"muted\">No database connection.</p>");
+            };
+            let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
+                .fetch_one(pool)
+                .await?;
+            let orders: i64 = sqlx::query_scalar("SELECT count(*) FROM orders")
+                .fetch_one(pool)
+                .await?;
+            let base = ctx.base_path();
+            let body = format!(
+                "<p class=\"summary\">{users} users, {orders} orders</p>\
+                 <ul class=\"table-index\">\
+                   <li><a href=\"{base}/users\">users</a> <span class=\"muted\">{users} rows</span></li>\
+                   <li><a href=\"{base}/orders\">orders</a> <span class=\"muted\">{orders} rows</span></li>\
+                 </ul>"
+            );
+            ctx.page(&body)
+        }))
+        // A row action: a CSRF-checked POST that mutates and redirects back.
+        .row_action(
+            RowAction::new("users", "promote", "Promote", |ctx| async move {
+                let Some(pool) = ctx.pool() else {
+                    return Err(AdminError::Internal {
+                        message: "the demo panel has no pool".to_owned(),
+                    });
+                };
+                let Some(part) = ctx.primary_key().parts().first() else {
+                    return Err(AdminError::BadRequest {
+                        message: "missing primary key".to_owned(),
+                    });
+                };
+                let id: i64 = part.parse().map_err(|_| AdminError::BadRequest {
+                    message: "the user id is not a number".to_owned(),
+                })?;
+                sqlx::query("UPDATE users SET feeling = 'happy' WHERE id = $1")
+                    .bind(id)
+                    .execute(pool)
+                    .await?;
+                Ok(ctx.redirect_to_row())
+            })
+            .post()
+            .confirm("Mark this user as happy?"),
+        );
+    let panel = AdminPanel::connect(config, pool).await?;
     let app = panel.into_axum_router("/admin");
     let address = SocketAddr::from(([127, 0, 0, 1], 3000));
     let listener = tokio::net::TcpListener::bind(address).await?;

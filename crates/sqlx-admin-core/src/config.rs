@@ -2,6 +2,8 @@
 
 use uuid::Uuid;
 
+use crate::ext::{CustomView, RowAction};
+
 /// Configuration for one [`AdminPanel`](crate::AdminPanel).
 ///
 /// The panel is usually mounted under a base path (for example `/admin`).
@@ -17,6 +19,9 @@ pub struct AdminConfig {
     masked_columns: Vec<(String, String)>,
     include_tables: Vec<String>,
     exclude_tables: Vec<String>,
+    custom_views: Vec<CustomView>,
+    home_view: Option<String>,
+    row_actions: Vec<RowAction>,
 }
 
 impl Default for AdminConfig {
@@ -30,6 +35,9 @@ impl Default for AdminConfig {
             masked_columns: Vec::new(),
             include_tables: Vec::new(),
             exclude_tables: Vec::new(),
+            custom_views: Vec::new(),
+            home_view: None,
+            row_actions: Vec::new(),
         }
     }
 }
@@ -158,6 +166,82 @@ impl AdminConfig {
     #[must_use]
     pub fn excluded_tables_value(&self) -> &[String] {
         &self.exclude_tables
+    }
+
+    /// Registers a custom view, reachable at `{base_path}/views/{name}` and
+    /// listed in the sidebar unless it is hidden.
+    #[must_use]
+    pub fn custom_view(mut self, view: CustomView) -> Self {
+        self.custom_views.push(view);
+        self
+    }
+
+    /// The registered custom views, in registration order.
+    #[must_use]
+    pub fn custom_views_value(&self) -> &[CustomView] {
+        &self.custom_views
+    }
+
+    /// Finds a registered custom view by its URL segment.
+    #[must_use]
+    pub fn custom_view_named(&self, name: &str) -> Option<&CustomView> {
+        self.custom_views.iter().find(|view| view.name() == name)
+    }
+
+    /// Renders this custom view as the dashboard at `/`.
+    ///
+    /// A name that is not registered falls back to the built-in dashboard.
+    #[must_use]
+    pub fn home_view(mut self, name: impl Into<String>) -> Self {
+        self.home_view = Some(name.into());
+        self
+    }
+
+    /// The custom view configured as the dashboard, when any.
+    #[must_use]
+    pub fn home_view_value(&self) -> Option<&str> {
+        self.home_view.as_deref()
+    }
+
+    /// Registers a row action on its table.
+    #[must_use]
+    pub fn row_action(mut self, action: RowAction) -> Self {
+        self.row_actions.push(action);
+        self
+    }
+
+    /// The registered row actions, in registration order.
+    #[must_use]
+    pub fn row_actions_value(&self) -> &[RowAction] {
+        &self.row_actions
+    }
+
+    /// The actions registered on `table`.
+    pub fn row_actions_for<'a>(
+        &'a self,
+        table: &'a str,
+    ) -> impl Iterator<Item = &'a RowAction> + 'a {
+        self.row_actions
+            .iter()
+            .filter(move |action| action.table() == table)
+    }
+
+    /// The actions on `table` that can run under this configuration:
+    /// read-only mode hides `POST` actions the dispatcher would reject.
+    pub fn visible_row_actions_for<'a>(
+        &'a self,
+        table: &'a str,
+    ) -> impl Iterator<Item = &'a RowAction> + 'a {
+        self.row_actions_for(table)
+            .filter(|action| !self.read_only || action.method() == crate::ext::ActionMethod::Get)
+    }
+
+    /// Finds one action by table and URL segment.
+    #[must_use]
+    pub fn row_action_named(&self, table: &str, name: &str) -> Option<&RowAction> {
+        self.row_actions
+            .iter()
+            .find(|action| action.table() == table && action.name() == name)
     }
 
     /// Sets the mount base path, for example `/admin`.
@@ -289,5 +373,68 @@ mod tests {
         assert_eq!(config.strip_mount("/administrator"), None);
         assert_eq!(config.strip_mount("/adminx/users"), None);
         assert_eq!(config.strip_mount("/users"), None);
+    }
+
+    #[test]
+    fn custom_views_register_in_order() {
+        use crate::ext::CustomView;
+
+        let view = |name: &str| {
+            let name = name.to_owned();
+            CustomView::new(name.clone(), name.clone(), move |ctx| {
+                let name = name.clone();
+                async move { ctx.page(&format!("<p>{name}</p>")) }
+            })
+        };
+        let config = AdminConfig::new()
+            .custom_view(view("reports"))
+            .custom_view(view("settings").hide_from_nav());
+        let names: Vec<&str> = config
+            .custom_views_value()
+            .iter()
+            .map(CustomView::name)
+            .collect();
+        assert_eq!(names, ["reports", "settings"]);
+        assert!(config.custom_view_named("reports").is_some());
+        assert!(!config.custom_view_named("settings").unwrap().is_in_nav());
+        assert!(config.custom_view_named("missing").is_none());
+        assert_eq!(config.home_view_value(), None);
+        assert_eq!(
+            config.home_view("reports").home_view_value(),
+            Some("reports")
+        );
+    }
+
+    #[test]
+    fn row_actions_register_per_table() {
+        use crate::ext::RowAction;
+
+        let action = |table: &str, name: &str| {
+            RowAction::new(table, name, name, |ctx| async move {
+                Ok(ctx.redirect_to_list())
+            })
+        };
+        let config = AdminConfig::new()
+            .row_action(action("orders", "refund"))
+            .row_action(action("orders", "ship"))
+            .row_action(action("users", "ban"));
+        let names: Vec<&str> = config
+            .row_actions_for("orders")
+            .map(RowAction::name)
+            .collect();
+        assert_eq!(names, ["refund", "ship"]);
+        assert!(config.row_action_named("orders", "refund").is_some());
+        assert!(config.row_action_named("orders", "ban").is_none());
+
+        let read_only = AdminConfig::new()
+            .read_only(true)
+            .row_action(action("orders", "refund"))
+            .row_action(action("orders", "inspect").post());
+        // Read-only hides POST actions from the UI but keeps GET ones.
+        let visible: Vec<&str> = read_only
+            .visible_row_actions_for("orders")
+            .map(RowAction::name)
+            .collect();
+        assert_eq!(visible, ["refund"]);
     }
 }

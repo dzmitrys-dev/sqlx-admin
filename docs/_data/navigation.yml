@@ -23,6 +23,9 @@
     - id: interactions
       title: Interaction disciplines
       url: /interactions.html
+    - id: extensibility
+      title: Extensibility
+      url: /extensibility.html
 - title: Reference
   items:
     - id: architecture

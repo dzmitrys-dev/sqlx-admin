@@ -1,0 +1,669 @@
+//! Extension points: custom views, dashboards and row actions.
+//!
+//! Every registration takes an async closure, so an extension needs no trait
+//! impl and no new type per page:
+//!
+//! ```rust
+//! use http::StatusCode;
+//! use sqlx_admin_core::{AdminConfig, AdminResponse, ext::CustomView};
+//!
+//! let config = AdminConfig::default().custom_view(CustomView::new(
+//!     "reports",
+//!     "Reports",
+//!     |_ctx| async move { Ok(AdminResponse::html(StatusCode::OK, "<h1>Reports</h1>")) },
+//! ));
+//! ```
+//!
+//! A registered view is reachable at `{base_path}/views/{name}` and appears in
+//! the sidebar unless it is hidden. [`AdminConfig::home_view`] turns one into
+//! the dashboard at `/`.
+//!
+//! Row actions attach to a table and render as buttons in the last column of
+//! its list page and next to the record actions on its detail page:
+//!
+//! ```rust
+//! use http::StatusCode;
+//! use sqlx_admin_core::{AdminConfig, ext::RowAction};
+//!
+//! let config = AdminConfig::default().row_action(
+//!     RowAction::new("orders", "refund", "Refund", |ctx| async move {
+//!         Ok(ctx.redirect_to_row())
+//!     })
+//!     .post()
+//!     .danger()
+//!     .confirm("Refund this order?"),
+//! );
+//! ```
+//!
+//! [`AdminConfig::home_view`]: crate::AdminConfig::home_view
+
+use std::{fmt, future::Future, ops::Deref, pin::Pin, sync::Arc};
+
+use sqlx::PgPool;
+
+use crate::{
+    config::AdminConfig,
+    error::AdminError,
+    introspect::TableInfo,
+    query::PrimaryKey,
+    request::{AdminActor, AdminRequest},
+    response::AdminResponse,
+    ui::templates::NavItem,
+};
+
+/// A boxed, owned future returned by an extension handler.
+pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+type ViewFn = dyn Fn(ViewContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
+type ActionFn = dyn Fn(ActionContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
+
+/// A shared handler behind an extension registration.
+///
+/// Equality is pointer identity: a clone of a registration equals the
+/// original, and two separately registered handlers are never equal. That
+/// keeps [`AdminConfig`] comparable without trying to compare closures.
+pub(crate) struct Handler<T: ?Sized>(Arc<T>);
+
+impl<T: ?Sized> Handler<T> {
+    fn new(value: Arc<T>) -> Self {
+        Self(value)
+    }
+}
+
+impl<T: ?Sized> Clone for Handler<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T: ?Sized> PartialEq for Handler<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl<T: ?Sized> Eq for Handler<T> {}
+
+impl<T: ?Sized> fmt::Debug for Handler<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("<handler>")
+    }
+}
+
+impl<T: ?Sized> Deref for Handler<T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+/// A custom page rendered by the panel.
+///
+/// The handler receives an owned [`ViewContext`]; return
+/// [`ViewContext::page`] to render content inside the standard admin shell, or
+/// build any [`AdminResponse`] yourself for full control.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CustomView {
+    name: String,
+    title: String,
+    in_nav: bool,
+    handler: Handler<ViewFn>,
+}
+
+impl fmt::Debug for CustomView {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CustomView")
+            .field("name", &self.name)
+            .field("title", &self.title)
+            .field("in_nav", &self.in_nav)
+            .finish_non_exhaustive()
+    }
+}
+
+impl CustomView {
+    /// Registers a view named `name` (one URL segment) with a nav title.
+    ///
+    /// `handler` runs for every request to `{base_path}/views/{name}`.
+    #[must_use]
+    pub fn new<F, Fut>(name: impl Into<String>, title: impl Into<String>, handler: F) -> Self
+    where
+        F: Fn(ViewContext) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<AdminResponse, AdminError>> + Send + 'static,
+    {
+        Self {
+            name: name.into(),
+            title: title.into(),
+            in_nav: true,
+            handler: Handler::new(Arc::new(move |ctx| Box::pin(handler(ctx)))),
+        }
+    }
+
+    /// Keeps this view out of the sidebar; it stays reachable by URL.
+    #[must_use]
+    pub fn hide_from_nav(mut self) -> Self {
+        self.in_nav = false;
+        self
+    }
+
+    /// The URL segment this view is registered under.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The nav and page title.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// Whether the sidebar lists this view.
+    #[must_use]
+    pub fn is_in_nav(&self) -> bool {
+        self.in_nav
+    }
+
+    /// The path of this view relative to the mount point.
+    #[must_use]
+    pub fn path(&self) -> String {
+        format!("/views/{}", self.name)
+    }
+
+    /// Runs the handler.
+    pub(crate) async fn run(&self, ctx: ViewContext) -> Result<AdminResponse, AdminError> {
+        (self.handler)(ctx).await
+    }
+}
+
+/// Everything a custom view handler receives.
+///
+/// The context owns its data, so a handler can freely move it into an
+/// `async move` block.
+pub struct ViewContext {
+    /// The request that reached the view.
+    request: AdminRequest,
+    /// The database pool, when the panel is connected.
+    pool: Option<PgPool>,
+    /// The mount prefix.
+    base_path: String,
+    /// The signed CSRF token of this request.
+    csrf_token: String,
+    /// Sidebar entries, with this view already marked active.
+    nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    nav_is_empty: bool,
+    /// The registered title of this view.
+    title: String,
+}
+
+impl ViewContext {
+    /// Builds the context from already-resolved panel state.
+    #[allow(clippy::too_many_arguments)] // one call site; a builder would add noise
+    pub(crate) fn new(
+        request: AdminRequest,
+        pool: Option<PgPool>,
+        base_path: String,
+        csrf_token: String,
+        nav_items: Vec<NavItem>,
+        nav_is_empty: bool,
+        title: String,
+    ) -> Self {
+        Self {
+            request,
+            pool,
+            base_path,
+            csrf_token,
+            nav_items,
+            nav_is_empty,
+            title,
+        }
+    }
+
+    /// The request that reached the view.
+    #[must_use]
+    pub fn request(&self) -> &AdminRequest {
+        &self.request
+    }
+
+    /// The authenticated principal, when the embedding app provided one.
+    #[must_use]
+    pub fn actor(&self) -> Option<&AdminActor> {
+        self.request.actor.as_ref()
+    }
+
+    /// The database pool, when the panel is connected.
+    #[must_use]
+    pub fn pool(&self) -> Option<&PgPool> {
+        self.pool.as_ref()
+    }
+
+    /// The mount prefix, for building links.
+    #[must_use]
+    pub fn base_path(&self) -> &str {
+        &self.base_path
+    }
+
+    /// The signed CSRF token, for forms rendered by the view.
+    #[must_use]
+    pub fn csrf_token(&self) -> &str {
+        &self.csrf_token
+    }
+
+    /// The registered title of this view.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// Renders `content` inside the standard admin shell (sidebar included).
+    ///
+    /// `content` is developer-authored HTML and is inserted as-is; never build
+    /// it from unescaped user input.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::Internal`] when the template cannot render.
+    pub fn page(&self, content: &str) -> Result<AdminResponse, AdminError> {
+        crate::ui::templates::custom_page(
+            &self.base_path,
+            &self.csrf_token,
+            self.nav_items.clone(),
+            self.nav_is_empty,
+            &self.title,
+            content,
+        )
+    }
+}
+
+/// The HTTP method a row action answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ActionMethod {
+    /// A plain link; it never changes data.
+    #[default]
+    Get,
+    /// A CSRF-checked form post; use it for mutations.
+    Post,
+}
+
+impl ActionMethod {
+    /// The method as an uppercase HTTP name.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Get => "GET",
+            Self::Post => "POST",
+        }
+    }
+
+    /// The method in lowercase, as the HTML templates compare it.
+    #[must_use]
+    pub(crate) fn as_lower(self) -> &'static str {
+        match self {
+            Self::Get => "get",
+            Self::Post => "post",
+        }
+    }
+}
+
+/// How prominent a row action renders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ActionStyle {
+    /// A neutral button.
+    #[default]
+    Neutral,
+    /// A destructive button in the danger color.
+    Danger,
+}
+
+/// One custom action attached to a table's rows.
+///
+/// Actions render in the last column of the list page and beside the record
+/// actions on the detail page. A `GET` action is a link; a `POST` action is a
+/// form carrying the CSRF token, so it works without JavaScript.
+#[derive(Clone, PartialEq, Eq)]
+pub struct RowAction {
+    table: String,
+    name: String,
+    label: String,
+    method: ActionMethod,
+    style: ActionStyle,
+    confirm: Option<String>,
+    handler: Handler<ActionFn>,
+}
+
+impl fmt::Debug for RowAction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RowAction")
+            .field("table", &self.table)
+            .field("name", &self.name)
+            .field("label", &self.label)
+            .field("method", &self.method)
+            .field("style", &self.style)
+            .field("confirm", &self.confirm)
+            .finish_non_exhaustive()
+    }
+}
+
+impl RowAction {
+    /// Registers an action named `name` (one URL segment) on `table`.
+    ///
+    /// The default is a `GET` link; call [`RowAction::post`] for a mutation.
+    #[must_use]
+    pub fn new<F, Fut>(
+        table: impl Into<String>,
+        name: impl Into<String>,
+        label: impl Into<String>,
+        handler: F,
+    ) -> Self
+    where
+        F: Fn(ActionContext) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<AdminResponse, AdminError>> + Send + 'static,
+    {
+        Self {
+            table: table.into(),
+            name: name.into(),
+            label: label.into(),
+            method: ActionMethod::Get,
+            style: ActionStyle::Neutral,
+            confirm: None,
+            handler: Handler::new(Arc::new(move |ctx| Box::pin(handler(ctx)))),
+        }
+    }
+
+    /// Makes the action a CSRF-checked `POST` mutation.
+    #[must_use]
+    pub fn post(mut self) -> Self {
+        self.method = ActionMethod::Post;
+        self
+    }
+
+    /// Renders the action in the danger color.
+    #[must_use]
+    pub fn danger(mut self) -> Self {
+        self.style = ActionStyle::Danger;
+        self
+    }
+
+    /// Asks the browser to confirm before the action runs.
+    #[must_use]
+    pub fn confirm(mut self, message: impl Into<String>) -> Self {
+        self.confirm = Some(message.into());
+        self
+    }
+
+    /// The table this action belongs to.
+    #[must_use]
+    pub fn table(&self) -> &str {
+        &self.table
+    }
+
+    /// The URL segment this action is registered under.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The button label.
+    #[must_use]
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// The HTTP method the action answers.
+    #[must_use]
+    pub fn method(&self) -> ActionMethod {
+        self.method
+    }
+
+    /// The button style.
+    #[must_use]
+    pub fn style(&self) -> ActionStyle {
+        self.style
+    }
+
+    /// The confirmation message, when one was configured.
+    #[must_use]
+    pub fn confirm_message(&self) -> Option<&str> {
+        self.confirm.as_deref()
+    }
+
+    /// Runs the handler.
+    pub(crate) async fn run(&self, ctx: ActionContext) -> Result<AdminResponse, AdminError> {
+        (self.handler)(ctx).await
+    }
+}
+
+/// Everything a row action handler receives.
+///
+/// The context owns its data (the pool is a cheap handle clone), so a handler
+/// can move it into an `async move` block without lifetime parameters.
+pub struct ActionContext {
+    /// The panel configuration at dispatch time.
+    config: AdminConfig,
+    /// The database pool, when the panel is connected.
+    pool: Option<PgPool>,
+    /// The relation the acted-on row belongs to.
+    table: TableInfo,
+    /// The decoded primary key of the row.
+    key: PrimaryKey,
+    /// The raw primary-key segment from the path.
+    pk_segment: String,
+    /// The registered action name.
+    action: String,
+    /// The signed CSRF token of this request.
+    csrf_token: String,
+    /// The request that reached the action.
+    request: AdminRequest,
+}
+
+impl ActionContext {
+    /// Builds the context from already-resolved panel state.
+    #[allow(clippy::too_many_arguments)] // one call site; a builder would add noise
+    pub(crate) fn new(
+        config: AdminConfig,
+        pool: Option<PgPool>,
+        table: TableInfo,
+        key: PrimaryKey,
+        pk_segment: String,
+        action: String,
+        csrf_token: String,
+        request: AdminRequest,
+    ) -> Self {
+        Self {
+            config,
+            pool,
+            table,
+            key,
+            pk_segment,
+            action,
+            csrf_token,
+            request,
+        }
+    }
+
+    /// The panel configuration.
+    #[must_use]
+    pub fn config(&self) -> &AdminConfig {
+        &self.config
+    }
+
+    /// The database pool, when the panel is connected.
+    #[must_use]
+    pub fn pool(&self) -> Option<&PgPool> {
+        self.pool.as_ref()
+    }
+
+    /// The relation the row belongs to.
+    #[must_use]
+    pub fn table(&self) -> &TableInfo {
+        &self.table
+    }
+
+    /// The decoded primary key of the row.
+    #[must_use]
+    pub fn primary_key(&self) -> &PrimaryKey {
+        &self.key
+    }
+
+    /// The raw primary-key segment from the path.
+    #[must_use]
+    pub fn pk_segment(&self) -> &str {
+        &self.pk_segment
+    }
+
+    /// The registered action name.
+    #[must_use]
+    pub fn action(&self) -> &str {
+        &self.action
+    }
+
+    /// The request that reached the action.
+    #[must_use]
+    pub fn request(&self) -> &AdminRequest {
+        &self.request
+    }
+
+    /// The authenticated principal, when the embedding app provided one.
+    #[must_use]
+    pub fn actor(&self) -> Option<&AdminActor> {
+        self.request.actor.as_ref()
+    }
+
+    /// The mount prefix, for building links.
+    #[must_use]
+    pub fn base_path(&self) -> &str {
+        self.config.base_path_value()
+    }
+
+    /// The signed CSRF token, for forms rendered by the handler.
+    #[must_use]
+    pub fn csrf_token(&self) -> &str {
+        &self.csrf_token
+    }
+
+    /// A `303 See Other` back to the table's list page.
+    #[must_use]
+    pub fn redirect_to_list(&self) -> AdminResponse {
+        self.see_other(&format!(
+            "{}/{}",
+            self.config.base_path_value(),
+            self.table.id().name()
+        ))
+    }
+
+    /// A `303 See Other` back to the row's detail page.
+    #[must_use]
+    pub fn redirect_to_row(&self) -> AdminResponse {
+        self.see_other(
+            &self
+                .key
+                .href(self.config.base_path_value(), self.table.id().name()),
+        )
+    }
+
+    /// A `303 See Other` to an arbitrary panel-relative or absolute location.
+    #[must_use]
+    pub fn see_other(&self, location: &str) -> AdminResponse {
+        let mut response = AdminResponse::redirect(location);
+        response.status = http::StatusCode::SEE_OTHER;
+        response
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ActionMethod, ActionStyle, CustomView, RowAction};
+    use crate::config::AdminConfig;
+    use crate::error::AdminError;
+    use crate::request::AdminRequest;
+    use crate::response::AdminResponse;
+    use http::{Method, StatusCode};
+
+    fn request(path: &str) -> AdminRequest {
+        AdminRequest::new(
+            Method::GET,
+            path,
+            None,
+            http::HeaderMap::new(),
+            Vec::new(),
+            None,
+        )
+    }
+
+    #[test]
+    fn a_custom_view_defaults_to_the_nav() {
+        let view = CustomView::new(
+            "reports",
+            "Reports",
+            |ctx| async move { ctx.page("<p>hi</p>") },
+        );
+        assert_eq!(view.name(), "reports");
+        assert_eq!(view.title(), "Reports");
+        assert!(view.is_in_nav());
+        assert_eq!(view.path(), "/views/reports");
+        assert!(!view.clone().hide_from_nav().is_in_nav());
+    }
+
+    #[test]
+    fn a_row_action_defaults_to_a_neutral_get() {
+        let action = RowAction::new("orders", "refund", "Refund", |ctx| async move {
+            Ok(ctx.redirect_to_list())
+        });
+        assert_eq!(action.table(), "orders");
+        assert_eq!(action.name(), "refund");
+        assert_eq!(action.label(), "Refund");
+        assert_eq!(action.method(), ActionMethod::Get);
+        assert_eq!(action.style(), ActionStyle::Neutral);
+        assert_eq!(action.confirm_message(), None);
+
+        let armed = action.post().danger().confirm("Sure?");
+        assert_eq!(armed.method(), ActionMethod::Post);
+        assert_eq!(armed.style(), ActionStyle::Danger);
+        assert_eq!(armed.confirm_message(), Some("Sure?"));
+    }
+
+    #[test]
+    fn method_names_render_in_both_cases() {
+        assert_eq!(ActionMethod::Get.as_str(), "GET");
+        assert_eq!(ActionMethod::Post.as_str(), "POST");
+        assert_eq!(ActionMethod::Post.as_lower(), "post");
+    }
+
+    #[tokio::test]
+    async fn a_view_handler_runs_with_its_context() {
+        let view = CustomView::new("reports", "Reports", |ctx| async move {
+            assert_eq!(ctx.title(), "Reports");
+            assert_eq!(ctx.base_path(), "/admin");
+            assert!(ctx.pool().is_none());
+            assert_eq!(ctx.request().path, "/views/reports");
+            Ok(AdminResponse::html(StatusCode::OK, "<p>custom</p>"))
+        });
+        let config = AdminConfig::default().base_path("/admin");
+        let ctx = super::ViewContext::new(
+            request("/views/reports"),
+            None,
+            config.base_path_value().to_owned(),
+            "token".to_owned(),
+            Vec::new(),
+            true,
+            "Reports".to_owned(),
+        );
+        let response = view.run(ctx).await.expect("the handler succeeds");
+        assert_eq!(response.status, StatusCode::OK);
+    }
+
+    #[test]
+    fn handler_identity_is_the_registration_not_the_closure() {
+        let make = || {
+            CustomView::new("x", "X", |_ctx| async move {
+                Err(AdminError::Internal {
+                    message: "unused".to_owned(),
+                })
+            })
+        };
+        let one = make();
+        assert_eq!(one, one.clone());
+        assert_ne!(one, make());
+    }
+}

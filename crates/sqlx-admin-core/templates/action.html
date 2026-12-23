@@ -1,0 +1,8 @@
+{% if action.method == "post" %}
+<form class="action-form" method="post" action="{{ action.url }}"{% if let Some(confirm) = action.confirm %} onsubmit="return confirm('{{ confirm }}')"{% endif %}>
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <button type="submit" class="button button--small{% if action.danger %} button--danger{% endif %}">{{ action.label }}</button>
+</form>
+{% else %}
+<a class="button button--small{% if action.danger %} button--danger{% endif %}" href="{{ action.url }}"{% if let Some(confirm) = action.confirm %} onclick="return confirm('{{ confirm }}')"{% endif %}>{{ action.label }}</a>
+{% endif %}

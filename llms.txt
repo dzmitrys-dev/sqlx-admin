@@ -54,7 +54,9 @@ guidelines always come first.
 - [Configuration](configuration.html): Builder options, table config and query parameters.
 - [Security](security.html): Identifier allowlisting, CSRF, masking, read-only mode and audit log.
 - [Frontend & UI](frontend.html): Zero-build Askama + Alpine.js UI and design rules.
-- [Interaction disciplines](interactions.html): Trigger, anchor and settle rules for every UI surface.- [Architecture](architecture.html): Crate boundaries, request flow, schema introspection and type mapping.
+- [Interaction disciplines](interactions.html): Trigger, anchor and settle rules for every UI surface.
+- [Extensibility](extensibility.html): Custom views, dashboards and row actions with async closures.
+- [Architecture](architecture.html): Crate boundaries, request flow, schema introspection and type mapping.
 - [Development](development.html): Toolchain, commands and dual-framework verification.
 - [Contributing](contributing.html): Documentation contract, UI workflow and commit conventions.
 

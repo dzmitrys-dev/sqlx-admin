@@ -16,14 +16,17 @@ use crate::{
 };
 
 /// One sidebar navigation entry.
+#[derive(Clone)]
 pub(crate) struct NavItem {
-    /// Relation name as the catalog reports it.
+    /// Entry name as the catalog reports it (or the view title).
     pub(crate) name: String,
     /// URL relative to the mount, base path included.
     pub(crate) href: String,
     /// Whether the relation is a view (or materialized view).
     pub(crate) is_view: bool,
-    /// Whether this entry is the page's own relation.
+    /// Whether this entry is a registered custom view.
+    pub(crate) is_custom: bool,
+    /// Whether this entry is the page's own relation or view.
     pub(crate) is_active: bool,
 }
 
@@ -45,6 +48,48 @@ pub(crate) struct CellLink {
     pub(crate) label: String,
 }
 
+/// One custom row-action button.
+pub(crate) struct ActionView {
+    /// The button label.
+    pub(crate) label: String,
+    /// `get` renders a link, `post` a CSRF-checked form.
+    pub(crate) method: &'static str,
+    /// The action URL.
+    pub(crate) url: String,
+    /// An optional browser confirmation message.
+    pub(crate) confirm: Option<String>,
+    /// Whether the button renders in the danger color.
+    pub(crate) danger: bool,
+}
+
+impl ActionView {
+    /// The action buttons of one row, from the table's registered actions.
+    pub(crate) fn for_row(
+        config: &AdminConfig,
+        table: &TableInfo,
+        key: &crate::query::PrimaryKey,
+    ) -> Vec<Self> {
+        config
+            .row_actions_for(table.id().name())
+            .map(|action| Self {
+                label: action.label().to_owned(),
+                method: action.method().as_lower(),
+                url: key.action_href(config.base_path_value(), table.id().name(), action.name()),
+                confirm: action.confirm_message().map(str::to_owned),
+                danger: action.style() == crate::ext::ActionStyle::Danger,
+            })
+            .collect()
+    }
+}
+
+/// One list row: its cells and its action buttons.
+pub(crate) struct RowView {
+    /// The decoded cells in catalog order.
+    pub(crate) cells: Vec<CellView>,
+    /// The action buttons registered for this row (empty without a key).
+    pub(crate) actions: Vec<ActionView>,
+}
+
 impl From<crate::query::Cell> for CellView {
     fn from(cell: crate::query::Cell) -> Self {
         let is_null = matches!(cell, crate::query::Cell::Null);
@@ -56,13 +101,14 @@ impl From<crate::query::Cell> for CellView {
     }
 }
 
-/// Sidebar entries for `graph`, marking `active` as the current relation.
+/// Sidebar entries for `graph`, marking the active relation or custom view.
 pub(crate) fn nav_items(
     config: &AdminConfig,
     graph: &SchemaGraph,
-    active: Option<&str>,
+    active_table: Option<&str>,
+    active_view: Option<&str>,
 ) -> Vec<NavItem> {
-    graph
+    let mut items: Vec<NavItem> = graph
         .tables()
         .map(|table| NavItem {
             name: table.id().name().to_owned(),
@@ -71,9 +117,24 @@ pub(crate) fn nav_items(
                 table.kind(),
                 RelationKind::View | RelationKind::MaterializedView
             ),
-            is_active: active.is_some_and(|name| name == table.id().name()),
+            is_custom: false,
+            is_active: active_table.is_some_and(|name| name == table.id().name()),
         })
-        .collect()
+        .collect();
+    items.extend(
+        config
+            .custom_views_value()
+            .iter()
+            .filter(|view| view.is_in_nav())
+            .map(|view| NavItem {
+                name: view.title().to_owned(),
+                href: format!("{}{}", config.base_path_value(), view.path()),
+                is_view: false,
+                is_custom: true,
+                is_active: active_view == Some(view.name()),
+            }),
+    );
+    items
 }
 
 /// The page shell: head, sidebar and main content block.
@@ -88,6 +149,50 @@ pub(crate) struct LayoutPage {
     pub(crate) nav_items: Vec<NavItem>,
     /// Whether the sidebar has no entries at all.
     pub(crate) nav_is_empty: bool,
+}
+
+/// A custom view rendered inside the standard shell.
+#[derive(Template)]
+#[template(path = "custom.html")]
+pub(crate) struct CustomPage {
+    /// The mount prefix every URL is built from.
+    pub(crate) base_path: String,
+    /// The signed CSRF token for the meta tag.
+    pub(crate) csrf_token: String,
+    /// Sidebar entries in graph order.
+    pub(crate) nav_items: Vec<NavItem>,
+    /// Whether the sidebar has no entries at all.
+    pub(crate) nav_is_empty: bool,
+    /// The page title.
+    pub(crate) title: String,
+    /// Developer-authored HTML content, inserted unescaped.
+    pub(crate) content: String,
+}
+
+/// Renders a custom view's content inside the standard admin shell.
+///
+/// `content` is trusted developer HTML (the view handler owns it); it is the
+/// one place the templates deliberately bypass escaping.
+///
+/// # Errors
+///
+/// Returns [`AdminError::Internal`] when the template cannot render.
+pub(crate) fn custom_page(
+    base_path: &str,
+    csrf_token: &str,
+    nav_items: Vec<NavItem>,
+    nav_is_empty: bool,
+    title: &str,
+    content: &str,
+) -> Result<AdminResponse, AdminError> {
+    render(CustomPage {
+        base_path: base_path.to_owned(),
+        csrf_token: csrf_token.to_owned(),
+        nav_items,
+        nav_is_empty,
+        title: title.to_owned(),
+        content: content.to_owned(),
+    })
 }
 
 /// One sortable column header.
@@ -118,8 +223,10 @@ pub(crate) struct ListPage {
     pub(crate) headers: Vec<ColumnHeader>,
     /// Column names for the filter picker.
     pub(crate) columns: Vec<String>,
-    /// Decoded rows in query order.
-    pub(crate) rows: Vec<Vec<CellView>>,
+    /// Decoded rows in query order, each with its action buttons.
+    pub(crate) rows: Vec<RowView>,
+    /// Whether the table has registered row actions (renders the column).
+    pub(crate) has_actions: bool,
     /// The empty-state sentence, present only when the page returned no row.
     pub(crate) empty_body: Option<String>,
     /// The count line above the grid.
@@ -133,10 +240,8 @@ pub(crate) struct ListPage {
     pub(crate) dir_value: &'static str,
     /// The effective page size.
     pub(crate) per_page: u32,
-    /// Whether the request carried filters (drives `Clear filters`).
-    pub(crate) has_filters: bool,
-    /// Link to the unfiltered list.
-    pub(crate) clear_href: String,
+    /// Link to the unfiltered list, present only when filters are active.
+    pub(crate) clear_href: Option<String>,
     /// The 400 banner message when the submitted query did not parse.
     pub(crate) error: Option<String>,
     /// Link back to the first page when the requested page is past the end.
@@ -228,7 +333,7 @@ pub(crate) fn dashboard_page(
     render(DashboardPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, None),
+        nav_items: nav_items(config, graph, None, None),
         nav_is_empty: graph.is_empty(),
         table_count,
         view_count,
@@ -281,6 +386,8 @@ pub(crate) struct DetailPage {
     pub(crate) primary_key: String,
     /// The record's fields in catalog order.
     pub(crate) fields: Vec<DetailField>,
+    /// Custom row actions registered for this table.
+    pub(crate) actions: Vec<ActionView>,
     /// Link back to the relation's list page.
     pub(crate) back_href: String,
 }
@@ -450,7 +557,7 @@ pub(crate) fn form_page(
     render(FormPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: request.csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, Some(table.id().name())),
+        nav_items: nav_items(config, graph, Some(table.id().name()), None),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
         heading: request.heading.to_owned(),
@@ -499,7 +606,7 @@ pub(crate) fn audit_page(
     render(AuditPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, None),
+        nav_items: nav_items(config, graph, None, None),
         nav_is_empty: graph.is_empty(),
         entries,
         table_filter,
@@ -601,7 +708,7 @@ pub(crate) fn error_page(
     let mut response = render(ErrorPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, None),
+        nav_items: nav_items(config, graph, None, None),
         nav_is_empty: graph.is_empty(),
         status: error.status_code().as_u16(),
         kind,
@@ -631,6 +738,7 @@ mod tests {
             name: name.to_owned(),
             href: format!("/{name}"),
             is_view,
+            is_custom: false,
             is_active: false,
         }
     }
@@ -655,15 +763,21 @@ mod tests {
             table_name: "users".to_owned(),
             headers: Vec::new(),
             columns: Vec::new(),
-            rows,
+            rows: rows
+                .into_iter()
+                .map(|cells| super::RowView {
+                    cells,
+                    actions: Vec::new(),
+                })
+                .collect(),
+            has_actions: false,
             empty_body: None,
             count_line: "1 row".to_owned(),
             search_value: Some(String::new()),
             sort_value: String::new(),
             dir_value: "asc",
             per_page: 25,
-            has_filters: false,
-            clear_href: "/users".to_owned(),
+            clear_href: None,
             error: None,
             writable: true,
             back_href: None,
@@ -738,6 +852,7 @@ mod tests {
             name: "users".to_owned(),
             href: "/users".to_owned(),
             is_view: false,
+            is_custom: false,
             is_active: true,
         };
         let page = ListPage {
@@ -750,6 +865,64 @@ mod tests {
         assert!(html.contains("users"));
         assert!(html.contains("ada"));
         assert!(html.contains("aria-current=\"page\""));
+    }
+
+    #[test]
+    fn list_actions_render_as_links_and_csrf_forms() {
+        use super::{ActionView, RowView};
+
+        let page = ListPage {
+            has_actions: true,
+            rows: vec![RowView {
+                cells: vec![cell("1")],
+                actions: vec![
+                    ActionView {
+                        label: "Inspect".to_owned(),
+                        method: "get",
+                        url: "/users/1/actions/inspect".to_owned(),
+                        confirm: None,
+                        danger: false,
+                    },
+                    ActionView {
+                        label: "Refund".to_owned(),
+                        method: "post",
+                        url: "/users/1/actions/refund".to_owned(),
+                        confirm: Some("Refund this user?".to_owned()),
+                        danger: true,
+                    },
+                ],
+            }],
+            ..list_page(Vec::new())
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(html.contains(">Actions</th>"), "{html}");
+        assert!(html.contains("href=\"/users/1/actions/inspect\""), "{html}");
+        assert!(
+            html.contains("action=\"/users/1/actions/refund\""),
+            "{html}"
+        );
+        assert!(html.contains("name=\"_csrf\""), "{html}");
+        assert!(html.contains("button--danger"), "{html}");
+        assert!(html.contains("Refund this user?"), "{html}");
+    }
+
+    #[test]
+    fn a_custom_page_renders_inside_the_shell() {
+        let html = body_text(
+            super::custom_page(
+                "/admin",
+                "token",
+                vec![nav("users", false)],
+                false,
+                "Reports",
+                "<p>custom body</p>",
+            )
+            .expect("the custom page renders")
+            .body,
+        );
+        assert!(html.contains("<h1>Reports</h1>"), "{html}");
+        assert!(html.contains("<p>custom body</p>"), "{html}");
+        assert!(html.contains("href=\"/users\""), "{html}");
     }
 
     #[test]
@@ -880,6 +1053,7 @@ mod tests {
             relation_kind: "table",
             primary_key: "1".to_owned(),
             fields: Vec::new(),
+            actions: Vec::new(),
             back_href: "/users".to_owned(),
         }
     }
@@ -919,7 +1093,10 @@ mod tests {
     fn hostile_values_are_escaped() {
         let page = ListPage {
             columns: vec!["name".to_owned()],
-            rows: vec![vec![cell("<script>alert(1)</script>")]],
+            rows: vec![super::RowView {
+                cells: vec![cell("<script>alert(1)</script>")],
+                actions: Vec::new(),
+            }],
             ..list_page(Vec::new())
         };
         let html = body_text(render(page).expect("the list renders").body);

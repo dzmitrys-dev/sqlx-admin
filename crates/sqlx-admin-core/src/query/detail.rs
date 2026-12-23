@@ -8,7 +8,7 @@ use crate::{
     introspect::{ForeignKey, SchemaGraph, TableInfo},
     query::{Cell, SelectQuery, decode_row, parse_value, primary_key::PrimaryKey},
     response::AdminResponse,
-    ui::templates::{DetailField, DetailPage, nav_items, render},
+    ui::templates::{ActionView, DetailField, DetailPage, nav_items, render},
 };
 
 /// The request-derived inputs of one detail page.
@@ -106,12 +106,13 @@ pub async fn detail_page(
                 key.encode()
             )
         }),
-        nav_items: nav_items(config, graph, Some(table.id().name())),
+        nav_items: nav_items(config, graph, Some(table.id().name()), None),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
         relation_kind: table.kind().label(),
         primary_key: key.encode(),
         fields,
+        actions: ActionView::for_row(config, table, &key),
         back_href: format!("{}/{}", config.base_path_value(), table.id().name()),
     })
 }

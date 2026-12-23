@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- Extensibility API: `AdminConfig::custom_view` registers async-closure pages at
+  `/views/{name}` (listed in the sidebar), `home_view` turns one into the
+  dashboard at `/`, and `row_action` attaches GET links or CSRF-checked POST
+  mutations to a table's rows. Actions render in the list's trailing Actions
+  column and on the record page.
+- `ViewContext` (`page`, `pool`, `request`, `actor`, `base_path`, `csrf_token`)
+  and `ActionContext` (`primary_key`, `table`, `pool`, redirect helpers).
+
 ## 0.1.1 - 2026-12-22
 
 ### Added

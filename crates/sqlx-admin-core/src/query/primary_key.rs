@@ -78,6 +78,16 @@ impl PrimaryKey {
         let segment = percent_encoding::utf8_percent_encode(&encoded, PATH_SEGMENT);
         format!("{base_path}/{table}/{segment}")
     }
+
+    /// The URL of one row action on this record.
+    ///
+    /// The action name is one path segment and is percent-encoded like the
+    /// key, so a registered name may contain any character.
+    #[must_use]
+    pub fn action_href(&self, base_path: &str, table: &str, action: &str) -> String {
+        let segment = percent_encoding::utf8_percent_encode(action, PATH_SEGMENT);
+        format!("{}/actions/{segment}", self.href(base_path, table))
+    }
 }
 
 /// The primary key of one decoded row, when every key column is present and

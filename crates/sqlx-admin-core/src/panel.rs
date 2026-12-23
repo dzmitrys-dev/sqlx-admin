@@ -112,6 +112,26 @@ impl AdminPanel {
         self
     }
 
+    /// Runs one registered custom view with its owned context.
+    async fn run_custom_view(
+        &self,
+        view: &crate::ext::CustomView,
+        graph: &SchemaGraph,
+        request: AdminRequest,
+        csrf: &CsrfContext,
+    ) -> Result<AdminResponse, AdminError> {
+        let context = crate::ext::ViewContext::new(
+            request,
+            self.pool.clone(),
+            self.config.base_path_value().to_owned(),
+            csrf.token().to_owned(),
+            crate::ui::templates::nav_items(&self.config, graph, None, Some(view.name())),
+            graph.is_empty(),
+            view.title().to_owned(),
+        );
+        view.run(context).await
+    }
+
     /// Dispatches one owned request to its handler.
     ///
     /// The dispatcher is async because handlers perform database I/O (SQLx is
@@ -173,6 +193,11 @@ impl AdminPanel {
                 // not own is a 404 here, so it can never reach SQL.
                 if let Route::Dashboard = &route {
                     let graph = self.schema_snapshot()?;
+                    if let Some(name) = self.config.home_view_value()
+                        && let Some(view) = self.config.custom_view_named(name)
+                    {
+                        return self.run_custom_view(view, &graph, request, csrf).await;
+                    }
                     return crate::ui::templates::dashboard_page(
                         &self.config,
                         &graph,
@@ -182,6 +207,13 @@ impl AdminPanel {
                 }
                 if let Route::Asset { path } = &route {
                     return crate::ui::assets::serve_asset(path);
+                }
+                if let Route::CustomView { name } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let Some(view) = self.config.custom_view_named(name) else {
+                        return Err(AdminError::NotFound { path });
+                    };
+                    return self.run_custom_view(view, &graph, request, csrf).await;
                 }
                 if let Route::FkLookup { table } = &route {
                     let graph = self.schema_snapshot()?;
@@ -333,6 +365,46 @@ impl AdminPanel {
                         },
                     )
                     .await;
+                }
+                if let Route::RowAction { table, pk, action } = &route {
+                    let graph = self.schema_snapshot()?;
+                    let Some(info) = graph.table(table) else {
+                        return crate::ui::templates::error_page(
+                            &self.config,
+                            &graph,
+                            &AdminError::NotFound { path },
+                            crate::ui::templates::ErrorContext::Record,
+                            csrf.token(),
+                        );
+                    };
+                    let Some(registered) = self.config.row_action_named(info.id().name(), action)
+                    else {
+                        return Err(AdminError::NotFound { path });
+                    };
+                    let required = match registered.method() {
+                        crate::ext::ActionMethod::Get => Method::GET,
+                        crate::ext::ActionMethod::Post => Method::POST,
+                    };
+                    if effective != required {
+                        return Err(AdminError::MethodNotAllowed {
+                            allowed: vec![required],
+                        });
+                    }
+                    if required == Method::POST {
+                        self.authorize_mutation(&request)?;
+                    }
+                    let key = crate::query::PrimaryKey::decode(pk)?;
+                    let context = crate::ext::ActionContext::new(
+                        self.config.clone(),
+                        self.pool.clone(),
+                        info.clone(),
+                        key,
+                        pk.clone(),
+                        action.clone(),
+                        csrf.token().to_owned(),
+                        request,
+                    );
+                    return registered.run(context).await;
                 }
                 if let Route::New { table } = &route {
                     let graph = self.schema_snapshot()?;
@@ -676,7 +748,12 @@ mod tests {
 
     /// A panel whose graph owns one `public.users` relation.
     fn panel_with_table() -> AdminPanel {
-        let panel = AdminPanel::new(AdminConfig::default());
+        panel_with_table_config(AdminConfig::default())
+    }
+
+    /// A panel built from `config` whose graph owns one `public.users` relation.
+    fn panel_with_table_config(config: AdminConfig) -> AdminPanel {
+        let panel = AdminPanel::new(config);
         panel
             .schema
             .write()
@@ -801,6 +878,151 @@ mod tests {
             parse_path("/"),
             Ok(ParsedPath::Route(Route::Dashboard))
         ));
+    }
+
+    #[tokio::test]
+    async fn a_registered_custom_view_renders_in_the_shell() {
+        use crate::ext::CustomView;
+
+        let panel = AdminPanel::new(AdminConfig::default().custom_view(CustomView::new(
+            "reports",
+            "Reports",
+            |ctx| async move {
+                assert_eq!(ctx.title(), "Reports");
+                ctx.page("<p>custom body</p>")
+            },
+        )));
+        let response = panel
+            .handle(request(Method::GET, "/views/reports"))
+            .await
+            .expect("the view renders");
+        assert_eq!(response.status, StatusCode::OK);
+        assert!(
+            matches!(response.body, ResponseBody::Html(ref html) if html.contains("custom body") && html.contains("Reports")),
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unregistered_custom_view_is_404() {
+        let error = panel()
+            .handle(request(Method::GET, "/views/missing"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::NotFound { .. }));
+    }
+
+    #[tokio::test]
+    async fn the_home_view_replaces_the_dashboard() {
+        use crate::ext::CustomView;
+
+        let panel = AdminPanel::new(
+            AdminConfig::default()
+                .custom_view(CustomView::new("home", "Home", |ctx| async move {
+                    ctx.page("<p>my dashboard</p>")
+                }))
+                .home_view("home"),
+        );
+        let response = panel
+            .handle(request(Method::GET, "/"))
+            .await
+            .expect("the home view renders");
+        assert!(
+            matches!(response.body, ResponseBody::Html(ref html) if html.contains("my dashboard")),
+        );
+    }
+
+    #[tokio::test]
+    async fn a_missing_home_view_falls_back_to_the_dashboard() {
+        let panel = AdminPanel::new(AdminConfig::default().home_view("missing"));
+        let response = panel
+            .handle(request(Method::GET, "/"))
+            .await
+            .expect("the dashboard renders");
+        assert!(matches!(response.body, ResponseBody::Html(ref html) if html.contains("Admin")),);
+    }
+
+    #[tokio::test]
+    async fn a_get_row_action_runs_with_the_row_context() {
+        use crate::ext::RowAction;
+
+        let panel = panel_with_table_config(AdminConfig::default().row_action(RowAction::new(
+            "users",
+            "inspect",
+            "Inspect",
+            |ctx| async move {
+                assert_eq!(ctx.table().id().name(), "users");
+                assert_eq!(ctx.pk_segment(), "42");
+                assert_eq!(ctx.action(), "inspect");
+                assert_eq!(ctx.primary_key().encode(), "42");
+                assert!(ctx.pool().is_none());
+                Ok(ctx.redirect_to_row())
+            },
+        )));
+        let response = panel
+            .handle(request(Method::GET, "/users/42/actions/inspect"))
+            .await
+            .expect("the action runs");
+        assert_eq!(response.status, StatusCode::SEE_OTHER);
+        assert_eq!(response.headers.get(LOCATION).unwrap(), "/users/42");
+    }
+
+    #[tokio::test]
+    async fn a_post_row_action_needs_the_post_method() {
+        use crate::ext::RowAction;
+
+        let panel = panel_with_table_config(
+            AdminConfig::default().row_action(
+                RowAction::new("users", "refund", "Refund", |ctx| async move {
+                    Ok(ctx.redirect_to_list())
+                })
+                .post(),
+            ),
+        );
+        let error = panel
+            .handle(request(Method::GET, "/users/42/actions/refund"))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, AdminError::MethodNotAllowed { allowed } if allowed.as_slice() == [Method::POST]),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_post_row_action_requires_csrf() {
+        use crate::ext::RowAction;
+
+        let panel = panel_with_table_config(
+            AdminConfig::default().row_action(
+                RowAction::new("users", "refund", "Refund", |ctx| async move {
+                    Ok(ctx.redirect_to_list())
+                })
+                .post(),
+            ),
+        );
+        let error = panel
+            .handle(request(Method::POST, "/users/42/actions/refund"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::CsrfInvalid), "{error:?}");
+    }
+
+    #[tokio::test]
+    async fn an_unregistered_row_action_is_404() {
+        let error = panel_with_table()
+            .handle(request(Method::GET, "/users/42/actions/nope"))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AdminError::NotFound { .. }));
+    }
+
+    #[tokio::test]
+    async fn a_row_action_on_an_unknown_table_is_404() {
+        let response = panel()
+            .handle(request(Method::GET, "/nope/42/actions/x"))
+            .await
+            .expect("the error page renders");
+        assert_eq!(response.status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

@@ -2,12 +2,14 @@
 //!
 //! # Reserved names
 //!
-//! Matching is static-first: the first segment `assets`, `api`, `audit-logs`
-//! or `schema` always selects its static route, so those names can never be
-//! table names. `new` is reserved as the second segment (`/{table}/new`), so a
-//! record whose primary key is `new` is unreachable - list the table instead.
-//! Every other non-empty decoded segment is a table name in Phase 1; the
-//! `SchemaGraph` allowlist validates it in Phase 3.
+//! Matching is static-first: the first segment `assets`, `api`, `audit-logs`,
+//! `schema` or `views` always selects its static route, so those names can
+//! never be table names. `new` is reserved as the second segment
+//! (`/{table}/new`), so a record whose primary key is `new` is unreachable -
+//! list the table instead. `actions` is reserved as the third segment
+//! (`/{table}/{pk}/actions/{name}`), so it cannot be a fourth-segment literal
+//! of the row routes. Every other non-empty decoded segment is a table name;
+//! the `SchemaGraph` allowlist validates it.
 
 use http::Method;
 
@@ -53,6 +55,20 @@ pub enum Route {
         /// The table whose display column is searched.
         table: String,
     },
+    /// `/views/{name}` - one registered custom view.
+    CustomView {
+        /// The registered view name.
+        name: String,
+    },
+    /// `/{table}/{pk}/actions/{action}` - one registered row action.
+    RowAction {
+        /// The table the row belongs to.
+        table: String,
+        /// The primary-key segment, still plain percent-decoded text.
+        pk: String,
+        /// The registered action name.
+        action: String,
+    },
     /// `/audit-logs` - the audit viewer.
     AuditLogs,
     /// `/schema/refresh` - re-introspect the database schema.
@@ -69,7 +85,7 @@ impl Route {
     #[must_use]
     pub fn allowed_methods(&self) -> &'static [Method] {
         match self {
-            Self::SchemaRefresh | Self::New { .. } | Self::Row { .. } => {
+            Self::SchemaRefresh | Self::New { .. } | Self::Row { .. } | Self::RowAction { .. } => {
                 &[Method::GET, Method::POST]
             },
             Self::Delete { .. } => &[Method::POST],
@@ -185,6 +201,10 @@ pub fn parse_path(path: &str) -> Result<ParsedPath, ParseError> {
                 [refresh] if refresh == "refresh" => Route::SchemaRefresh,
                 _ => return Err(ParseError::NotFound),
             },
+            "views" => match rest {
+                [name] => Route::CustomView { name: name.clone() },
+                _ => return Err(ParseError::NotFound),
+            },
             table => match rest {
                 [] => Route::List {
                     table: table.to_owned(),
@@ -203,6 +223,11 @@ pub fn parse_path(path: &str) -> Result<ParsedPath, ParseError> {
                 [pk, delete] if delete == "delete" => Route::Delete {
                     table: table.to_owned(),
                     pk: pk.clone(),
+                },
+                [pk, actions, action] if actions == "actions" => Route::RowAction {
+                    table: table.to_owned(),
+                    pk: pk.clone(),
+                    action: action.clone(),
                 },
                 _ => return Err(ParseError::NotFound),
             },
@@ -324,6 +349,46 @@ mod tests {
                 pk: "42".to_owned(),
             })
         );
+    }
+
+    #[test]
+    fn custom_view_route_parses() {
+        assert_eq!(
+            route("/views/reports"),
+            Some(Route::CustomView {
+                name: "reports".to_owned(),
+            })
+        );
+        assert_eq!(
+            route("/views/my%20report"),
+            Some(Route::CustomView {
+                name: "my report".to_owned(),
+            })
+        );
+        assert_eq!(parse_error("/views"), ParseError::NotFound);
+        assert_eq!(parse_error("/views/a/b"), ParseError::NotFound);
+    }
+
+    #[test]
+    fn row_action_route_parses() {
+        assert_eq!(
+            route("/users/42/actions/refund"),
+            Some(Route::RowAction {
+                table: "users".to_owned(),
+                pk: "42".to_owned(),
+                action: "refund".to_owned(),
+            })
+        );
+        assert_eq!(
+            route("/users/1~2/actions/send%20mail"),
+            Some(Route::RowAction {
+                table: "users".to_owned(),
+                pk: "1~2".to_owned(),
+                action: "send mail".to_owned(),
+            })
+        );
+        assert_eq!(parse_error("/users/42/actions"), ParseError::NotFound);
+        assert_eq!(parse_error("/users/42/actions/a/b"), ParseError::NotFound);
     }
 
     #[test]

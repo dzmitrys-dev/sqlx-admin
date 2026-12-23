@@ -15,7 +15,10 @@ use crate::{
         primary_key::PrimaryKey,
     },
     response::AdminResponse,
-    ui::templates::{CellLink, CellView, ColumnHeader, ListPage, Pagination, nav_items, render},
+    ui::templates::{
+        ActionView, CellLink, CellView, ColumnHeader, ListPage, Pagination, RowView, nav_items,
+        render,
+    },
 };
 
 /// The empty-state body when filters or a search narrow the page.
@@ -101,9 +104,16 @@ pub async fn list_page(
         let mut values = decode_row(row)?;
         crate::mask::mask_cells(table, &mut values, config.masked_columns_value());
         let mut cells = values.into_iter().map(CellView::from).collect::<Vec<_>>();
+        let key = row_primary_key(table, &cells);
         attach_pk_link(config, table, &mut cells);
-        decoded.push(cells);
+        let actions = key.map_or_else(Vec::new, |key| ActionView::for_row(config, table, &key));
+        decoded.push(RowView { cells, actions });
     }
+    let has_actions = !table.primary_key().is_empty()
+        && config
+            .visible_row_actions_for(table.id().name())
+            .next()
+            .is_some();
     let filtered =
         params.search().is_some_and(|term| !term.is_empty()) || !params.filters().is_empty();
     let sort = sort_column(table, params)?;
@@ -112,7 +122,7 @@ pub async fn list_page(
     } else {
         decoded
             .last()
-            .and_then(|row| anchor_cursor(table, sort, row))
+            .and_then(|row| anchor_cursor(table, sort, &row.cells))
     };
     let paging = Paging::new(
         PageRequest {
@@ -138,7 +148,7 @@ pub async fn list_page(
     render(ListPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, Some(table.id().name())),
+        nav_items: nav_items(config, graph, Some(table.id().name()), None),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
         headers: headers(table, Some(sort.name()), params.dir()),
@@ -148,6 +158,7 @@ pub async fn list_page(
             .map(|column| column.name().to_owned())
             .collect(),
         rows: decoded,
+        has_actions,
         empty_body,
         count_line: count_line(count, mode),
         search_value: search_is_useful(config, table)
@@ -158,8 +169,8 @@ pub async fn list_page(
             SortDir::Desc => "desc",
         },
         per_page: params.per_page().get(),
-        has_filters: !params.filters().is_empty(),
-        clear_href: format!("{}/{}", config.base_path_value(), table.id().name()),
+        clear_href: (!params.filters().is_empty())
+            .then(|| format!("{}/{}", config.base_path_value(), table.id().name())),
         error: None,
         writable: !config.read_only_value(),
         pagination: paging.pagination(params.page().get(), count, mode),
@@ -225,7 +236,7 @@ pub fn list_error_page(
     let mut response = render(ListPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, Some(table.id().name())),
+        nav_items: nav_items(config, graph, Some(table.id().name()), None),
         nav_is_empty: graph.is_empty(),
         table_name: table.id().name().to_owned(),
         headers: headers(
@@ -239,14 +250,17 @@ pub fn list_error_page(
             .map(|column| column.name().to_owned())
             .collect(),
         rows: Vec::new(),
+        has_actions: false,
         empty_body: None,
         count_line: String::new(),
         search_value: search_is_useful(config, table).then_some(submitted.search),
         sort_value: submitted.sort,
         dir_value,
         per_page: submitted.per_page,
-        has_filters: raw_query.unwrap_or_default().contains("filter["),
-        clear_href: format!("{}/{}", config.base_path_value(), table.id().name()),
+        clear_href: raw_query
+            .unwrap_or_default()
+            .contains("filter[")
+            .then(|| format!("{}/{}", config.base_path_value(), table.id().name())),
         error: Some(error.public_message()),
         writable: !config.read_only_value(),
         back_href: None,
@@ -503,11 +517,32 @@ fn anchor_cursor(table: &TableInfo, sort: &ColumnInfo, row: &[CellView]) -> Opti
     Some(keyset::Anchor::new(sort_value, keys).encode())
 }
 
+/// The primary key of one decoded row, when every key column is present and
+/// not NULL.
+fn row_primary_key(table: &TableInfo, cells: &[CellView]) -> Option<PrimaryKey> {
+    let mut parts = Vec::with_capacity(table.primary_key().len());
+    for key in table.primary_key() {
+        let index = table
+            .columns()
+            .iter()
+            .position(|column| column.name() == key)?;
+        let cell = cells.get(index)?;
+        if cell.is_null {
+            return None;
+        }
+        parts.push(cell.text.clone());
+    }
+    Some(PrimaryKey::new(parts))
+}
+
 /// Links the first primary-key cell of one row to its detail page (D-10).
 ///
 /// The href comes from the codec, never from template concatenation; a row
 /// with a NULL key column stays unlinked.
 fn attach_pk_link(config: &AdminConfig, table: &TableInfo, cells: &mut [CellView]) {
+    let Some(key) = row_primary_key(table, cells) else {
+        return;
+    };
     let Some(first_key) = table.primary_key().first() else {
         return;
     };
@@ -518,24 +553,6 @@ fn attach_pk_link(config: &AdminConfig, table: &TableInfo, cells: &mut [CellView
     else {
         return;
     };
-    let mut parts = Vec::with_capacity(table.primary_key().len());
-    for key in table.primary_key() {
-        let Some(key_index) = table
-            .columns()
-            .iter()
-            .position(|column| column.name() == key)
-        else {
-            return;
-        };
-        let Some(cell) = cells.get(key_index) else {
-            return;
-        };
-        if cell.is_null {
-            return;
-        }
-        parts.push(cell.text.clone());
-    }
-    let key = PrimaryKey::new(parts);
     let label = format!("Open {} record {}", table.id().name(), key.encode());
     if let Some(cell) = cells.get_mut(index) {
         cell.link = Some(CellLink {

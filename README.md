@@ -78,6 +78,8 @@ published at **v0.1.0** on crates.io; see [Project status](#project-status).
   `/audit-logs`.
 - **Type-aware forms** - `uuid`, integers, decimals, booleans, text, timestamps, JSON/JSONB and
   enums map to the right HTML input with client-side validation.
+- **Extensible** - register custom views and dashboards with an async closure, and attach
+  row actions to any table; they render in the list's last column and on the record page.
 
 ## How it works
 

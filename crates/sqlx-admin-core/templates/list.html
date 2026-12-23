@@ -33,8 +33,8 @@
     <button type="button" class="button" @click="toggleFilters()">Add filter</button>
     <div class="toolbar-actions">
       <button type="submit" class="button button--primary" @click="applyFilters($event)">Apply filters</button>
-      {% if has_filters %}
-      <a class="button" href="{{ clear_href }}">Clear filters</a>
+      {% if let Some(href) = clear_href %}
+      <a class="button" href="{{ href }}">Clear filters</a>
       {% endif %}
       {% if writable %}
       <a class="button" href="{{ base_path }}/{{ table_name }}/new">New {{ table_name }}</a>
@@ -77,14 +77,26 @@
             <button type="submit" form="list-form" name="sort" value="{{ header.name }}" aria-label="Sort by {{ header.name }}" @click.prevent="setSort($event)">{{ header.name }}</button>
           </th>
           {% endfor %}
+          {% if has_actions %}
+          <th scope="col" class="actions-head">Actions</th>
+          {% endif %}
         </tr>
       </thead>
       <tbody>
         {% for row in rows %}
         <tr>
-          {% for cell in row %}
+          {% for cell in row.cells %}
           <td{% if cell.is_null %} class="null" title="SQL NULL"{% else %} title="{{ cell.text }}"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
           {% endfor %}
+          {% if has_actions %}
+          <td class="row-actions-cell">
+            <div class="row-actions">
+              {% for action in row.actions %}
+              {% include "action.html" %}
+              {% endfor %}
+            </div>
+          </td>
+          {% endif %}
         </tr>
         {% endfor %}
       </tbody>

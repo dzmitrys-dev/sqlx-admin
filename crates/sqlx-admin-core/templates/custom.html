@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }} - sqlx-admin{% endblock %}
+{% block content %}
+<header class="page-header">
+  <h1>{{ title }}</h1>
+</header>
+<section class="custom-view">
+{{ content|safe }}
+</section>
+{% endblock %}

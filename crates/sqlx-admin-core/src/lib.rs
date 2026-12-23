@@ -15,6 +15,7 @@
 pub mod config;
 pub mod csrf;
 pub mod error;
+pub mod ext;
 pub mod form;
 pub mod introspect;
 pub mod mask;
@@ -27,6 +28,7 @@ pub mod ui;
 
 pub use config::AdminConfig;
 pub use error::AdminError;
+pub use ext::{ActionContext, ActionMethod, ActionStyle, CustomView, RowAction, ViewContext};
 pub use panel::AdminPanel;
 pub use request::{AdminActor, AdminRequest};
 pub use response::{AdminResponse, ResponseBody};
