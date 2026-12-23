@@ -1321,7 +1321,6 @@ impl FieldRenderer {
     }
 
     /// Renders one cell of the owning table.
-    #[allow(dead_code)] // wired by the list/detail render paths in task 2
     pub(crate) fn run(&self, cell: &crate::query::Cell, table: &TableInfo) -> Html {
         (self.handler)(cell, table)
     }
