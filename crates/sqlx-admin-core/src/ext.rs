@@ -50,8 +50,9 @@ use sqlx::PgPool;
 use crate::{
     config::AdminConfig,
     error::AdminError,
+    form::{FieldValue, FormField},
     introspect::{SchemaGraph, TableInfo},
-    query::PrimaryKey,
+    query::{PrimaryKey, write::WriteError},
     request::{AdminActor, AdminRequest},
     response::AdminResponse,
     ui::templates::NavItem,
@@ -726,6 +727,109 @@ impl ActionContext {
         Ok(())
     }
 
+    /// Creates one record and returns its primary key.
+    ///
+    /// Runs the same gates as [`ActionContext::write`] and the built-in
+    /// masked-column rule, then delegates to the audited write path, so the
+    /// audit row commits with the insert.
+    ///
+    /// # Errors
+    ///
+    /// Returns the gate errors as [`WriteError::Admin`], plus the insert's
+    /// constraint messages as [`WriteError::Constraint`].
+    pub async fn create(
+        &self,
+        fields: &[FormField],
+        values: &[FieldValue],
+    ) -> Result<PrimaryKey, WriteError> {
+        self.authorize_write()?;
+        reject_masked_write(&self.config, &self.table, fields, values)?;
+        let pool = self.required_pool()?;
+        let audit = self.audit_context();
+        crate::query::write::create_record(pool, &self.table, fields, values, &audit).await
+    }
+
+    /// Updates one record by primary key, auditing in the same transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns the gate errors as [`WriteError::Admin`],
+    /// [`AdminError::NotFound`] when the record does not exist, and the
+    /// update's constraint messages as [`WriteError::Constraint`].
+    pub async fn update(
+        &self,
+        key: &PrimaryKey,
+        fields: &[FormField],
+        values: &[FieldValue],
+    ) -> Result<(), WriteError> {
+        self.authorize_write()?;
+        reject_masked_write(&self.config, &self.table, fields, values)?;
+        let pool = self.required_pool()?;
+        let audit = self.audit_context();
+        crate::query::write::update_record(pool, &self.table, key, fields, values, &audit).await
+    }
+
+    /// Deletes one record by primary key, auditing in the same transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns the gate errors, [`AdminError::NotFound`] when the record does
+    /// not exist, and the delete's database error.
+    pub async fn delete(&self, key: &PrimaryKey) -> Result<(), AdminError> {
+        self.authorize_write()?;
+        let pool = self.required_pool()?;
+        let audit = self.audit_context();
+        crate::query::write::delete_record(pool, &self.table, key, &audit).await
+    }
+
+    /// The empty create form of the acted-on relation.
+    #[must_use]
+    pub fn form_fields(&self) -> Vec<FormField> {
+        crate::form::create_form(&self.graph, &self.table)
+    }
+
+    /// The prefilled edit form of the acted-on record.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::Internal`] when the panel has no database pool,
+    /// and the typed errors of [`crate::form::edit_form`] (a bad key or a
+    /// missing record).
+    pub async fn record_fields(&self) -> Result<Vec<FormField>, AdminError> {
+        let pool = self.required_pool()?;
+        crate::form::edit_form(
+            pool,
+            &self.config,
+            &self.graph,
+            &self.table,
+            &self.pk_segment,
+        )
+        .await
+    }
+
+    /// Parses the submitted body into one tri-state value per field.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::BadRequest`] when the body is not a urlencoded
+    /// pair list.
+    pub fn parse_form(&self, fields: &[FormField]) -> Result<Vec<FieldValue>, AdminError> {
+        crate::form::parse_form(fields, &self.request.body_bytes)
+    }
+
+    /// The pool a helper needs, with the documented no-database message.
+    fn required_pool(&self) -> Result<&PgPool, AdminError> {
+        self.pool.as_ref().ok_or_else(no_database)
+    }
+
+    /// The audit inputs every typed write shares.
+    fn audit_context(&self) -> crate::query::audit::AuditContext<'_> {
+        crate::query::audit::AuditContext {
+            actor: self.actor(),
+            masked: self.config.masked_columns_value(),
+        }
+    }
+
     /// A `303 See Other` back to the table's list page.
     #[must_use]
     pub fn redirect_to_list(&self) -> AdminResponse {
@@ -760,6 +864,34 @@ fn no_database() -> AdminError {
     AdminError::Internal {
         message: "the panel is not connected to a database".to_owned(),
     }
+}
+
+/// Rejects a submitted write to a masked column before any SQL.
+///
+/// The single rule shared by the built-in CRUD pages and the extension write
+/// API: a [`FieldValue::Missing`] field is not a write, everything else to a
+/// masked column is [`AdminError::MaskedColumn`].
+pub(crate) fn reject_masked_write(
+    config: &AdminConfig,
+    table: &TableInfo,
+    fields: &[FormField],
+    values: &[FieldValue],
+) -> Result<(), AdminError> {
+    for (field, value) in fields.iter().zip(values) {
+        if matches!(value, FieldValue::Missing) {
+            continue;
+        }
+        let masked = config
+            .masked_columns_value()
+            .iter()
+            .any(|(masked_table, masked_column)| {
+                masked_table == table.id().name() && masked_column == field.name()
+            });
+        if masked {
+            return Err(AdminError::MaskedColumn);
+        }
+    }
+    Ok(())
 }
 
 /// Runs `f` in one transaction: commits on `Ok`, rolls back on `Err`.
@@ -988,6 +1120,11 @@ mod tests {
 
     /// An action context over `gadgets` reached by `method`.
     fn action_context(config: AdminConfig, method: Method) -> ActionContext {
+        action_context_with_body(config, method, b"")
+    }
+
+    /// An action context over `gadgets` reached by `method` with `body`.
+    fn action_context_with_body(config: AdminConfig, method: Method, body: &[u8]) -> ActionContext {
         let table = gadgets_table();
         let mut graph = crate::introspect::SchemaGraph::new();
         graph.insert_table(table.clone());
@@ -1004,11 +1141,22 @@ mod tests {
                 "/gadgets/1/actions/write",
                 None,
                 http::HeaderMap::new(),
-                Vec::new(),
+                body.to_vec(),
                 None,
             ),
             graph,
         )
+    }
+
+    /// A submission setting the masked `secret` column.
+    fn secret_submission(fields: &[crate::form::FormField]) -> Vec<crate::form::FieldValue> {
+        fields
+            .iter()
+            .map(|field| match field.name() {
+                "secret" => crate::form::FieldValue::Value("leak".to_owned()),
+                _ => crate::form::FieldValue::Missing,
+            })
+            .collect()
     }
 
     #[tokio::test]
@@ -1074,5 +1222,99 @@ mod tests {
     fn the_action_context_carries_the_schema_snapshot() {
         let context = action_context(AdminConfig::default(), Method::POST);
         assert!(context.graph().table("gadgets").is_some());
+    }
+
+    #[tokio::test]
+    async fn a_masked_column_write_is_rejected() {
+        let config =
+            AdminConfig::default().mask_columns(vec![("gadgets".to_owned(), "secret".to_owned())]);
+        let context = action_context(config, Method::POST);
+        let fields = context.form_fields();
+        let result = context.create(&fields, &secret_submission(&fields)).await;
+        assert!(
+            matches!(
+                &result,
+                Err(crate::query::write::WriteError::Admin(
+                    AdminError::MaskedColumn
+                ))
+            ),
+            "{result:?}"
+        );
+        // A missing masked field is not a write: the masked rule passes and
+        // the missing pool is the next error.
+        let missing = fields
+            .iter()
+            .map(|_| crate::form::FieldValue::Missing)
+            .collect::<Vec<_>>();
+        let result = context.create(&fields, &missing).await;
+        assert!(
+            matches!(
+                &result,
+                Err(crate::query::write::WriteError::Admin(
+                    AdminError::Internal { .. }
+                ))
+            ),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn read_only_wins_over_the_masked_gate() {
+        let config = AdminConfig::default()
+            .read_only(true)
+            .mask_columns(vec![("gadgets".to_owned(), "secret".to_owned())]);
+        let context = action_context(config, Method::POST);
+        let fields = context.form_fields();
+        let result = context.create(&fields, &secret_submission(&fields)).await;
+        assert!(
+            matches!(
+                &result,
+                Err(crate::query::write::WriteError::Admin(AdminError::ReadOnly))
+            ),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_get_action_cannot_create_before_the_masked_gate() {
+        let config =
+            AdminConfig::default().mask_columns(vec![("gadgets".to_owned(), "secret".to_owned())]);
+        let context = action_context(config, Method::GET);
+        let fields = context.form_fields();
+        let result = context.create(&fields, &secret_submission(&fields)).await;
+        assert!(
+            matches!(
+                &result,
+                Err(crate::query::write::WriteError::Admin(
+                    AdminError::MethodNotAllowed { .. }
+                ))
+            ),
+            "{result:?}"
+        );
+    }
+
+    #[test]
+    fn form_fields_names_every_column_of_the_relation() {
+        let context = action_context(AdminConfig::default(), Method::POST);
+        let names: Vec<String> = context
+            .form_fields()
+            .iter()
+            .map(|field| field.name().to_owned())
+            .collect();
+        assert_eq!(names, ["id", "name", "secret"]);
+    }
+
+    #[test]
+    fn parse_form_reads_the_tri_state_values() {
+        let context =
+            action_context_with_body(AdminConfig::default(), Method::POST, b"f_name=x&n_secret=1");
+        let fields = context.form_fields();
+        let values = context.parse_form(&fields).expect("the body parses");
+        assert_eq!(values.first(), Some(&crate::form::FieldValue::Missing));
+        assert_eq!(
+            values.get(1),
+            Some(&crate::form::FieldValue::Value("x".to_owned()))
+        );
+        assert_eq!(values.get(2), Some(&crate::form::FieldValue::Null));
     }
 }

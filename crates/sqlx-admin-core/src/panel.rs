@@ -678,22 +678,7 @@ impl AdminPanel {
         fields: &[crate::form::FormField],
         values: &[crate::form::FieldValue],
     ) -> Result<(), AdminError> {
-        for (field, value) in fields.iter().zip(values) {
-            if matches!(value, crate::form::FieldValue::Missing) {
-                continue;
-            }
-            let masked =
-                self.config
-                    .masked_columns_value()
-                    .iter()
-                    .any(|(masked_table, masked_column)| {
-                        masked_table == table.id().name() && masked_column == field.name()
-                    });
-            if masked {
-                return Err(AdminError::MaskedColumn);
-            }
-        }
-        Ok(())
+        crate::ext::reject_masked_write(&self.config, table, fields, values)
     }
 
     /// Re-renders a form with the submitted values and constraint messages.
