@@ -18,6 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: CRUD Write Paths** - Type-aware forms, transactional mutations, CSRF and read-only enforcement. (completed 2026-12-21)
 - [x] **Phase 5: Security Guardrails & Audit** - Masking, table allow-lists, `AdminActor` and a transactional audit viewer. (completed 2026-12-21)
 - [ ] **Phase 6: Umbrella, Macros, Demos & v0.1.0 Release** - Feature-complete facade, derive macro, demos, docs and publication.
+- [ ] **Phase 7: Extensibility: custom views, dashboards and row actions**
 
 ## Phase Details
 
@@ -185,7 +186,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -195,3 +196,14 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 4. CRUD Write Paths | 8/8 | Complete    | 2026-12-21 |
 | 5. Security Guardrails & Audit | 4/4 | Complete    | 2026-12-21 |
 | 6. Umbrella, Macros, Demos & v0.1.0 Release | 4/4 | In Progress | - |
+| 7. Extensibility: custom views, dashboards and row actions | 0/0 | Not started | - |
+
+### Phase 7: Extensibility: custom views, dashboards and row actions
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 6
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 7 to break down)

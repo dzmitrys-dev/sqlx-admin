@@ -137,6 +137,10 @@ Recent decisions affecting current work:
 - [Phase 3]: Date layer migrated from chrono to time (sqlx time feature) to clear RUSTSEC-2026-0543; the SPEC.md pinned dependency line was updated with recorded maintainer approval
 - [Phase 3]: TestDb harness: unique schema per test from the process id plus an AtomicU64 counter, explicit DROP SCHEMA CASCADE teardown, and a clean skip (never a failure) without DATABASE_URL
 
+### Roadmap Evolution
+
+- Phase 7 added: Extensibility: custom views, dashboards and row actions
+
 ### Pending Todos
 
 None yet.
