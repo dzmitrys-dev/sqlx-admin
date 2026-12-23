@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: "Extensibility: custom views, dashboards and row actions"
 status: executing
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-12-23T08:24:17.390Z"
+stopped_at: Completed 07-03-PLAN.md
+last_updated: "2026-12-23T08:37:43.644Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 07 execution started
-state_head: 671590bdadb0bbf61b68e6daeb015a1685469aad
+state_head: ce66e03f2d3413c947b97e98ce64d746b6115f67
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 46
-  completed_plans: 41
+  completed_plans: 42
 milestone: null
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 07 (Extensibility: custom views, dashboards and row actions) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-12-23 — Phase 07 execution started
 
@@ -100,6 +100,7 @@ Progress: [████████░░] 83%
 | Phase 06 P04 | 20 min | 2 tasks | 14 files |
 | Phase 07 P01 | 15min | 3 tasks | 5 files |
 | Phase 07 P02 | 6min | 3 tasks | 8 files |
+| Phase 07 P03 | 10min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -141,6 +142,9 @@ Recent decisions affecting current work:
 - [Phase 07]: [Phase 07-01]: TemplateEntry stores a factory closure behind Handler identity; duplicate names keep the first registration (same rule as custom_view_named)
 - [Phase 07]: [Phase 07-01]: run_custom_view derives nav_is_empty from the nav entries, so custom views render their sidebar with an empty schema
 - [Phase 07]: 07-02: One armedAction Alpine store owns the single armed id (Delete included); labels reach the arm through data attributes so HTML escaping never doubles as JS escaping; .sr-only uses clip-path because clip is deprecated
+- [Phase 07]: 07-03: One ChartData generates both the SVG geometry and the data table, so a chart's visual and tabular forms cannot disagree
+- [Phase 07]: 07-03: Declarative widget counters validate the table through the SchemaGraph before touching the pool; a missing relation or pool renders a muted Html state, never an unwrap
+- [Phase 07]: 07-03: Widgets gather only after the home_view short-circuit from an owned schema snapshot; DashboardPage partitions them by slot in registration order and the table index stays below the grid
 
 ### Roadmap Evolution
 
@@ -166,6 +170,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T08:24:17.170Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-12-23T08:37:43.420Z
+Stopped at: Completed 07-03-PLAN.md
 Resume file: None
