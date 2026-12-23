@@ -50,6 +50,13 @@ impl fmt::Display for Html {
     }
 }
 
+impl From<Html> for String {
+    /// Extracts the markup, consuming the wrapper.
+    fn from(html: Html) -> Self {
+        html.0
+    }
+}
+
 /// How prominent a badge renders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BadgeTone {
@@ -62,20 +69,34 @@ pub enum BadgeTone {
 
 /// A titled card wrapping `body`.
 #[must_use]
-pub fn card(_title: impl fmt::Display, _body: Html) -> Html {
-    Html::raw("")
+pub fn card(title: impl fmt::Display, body: Html) -> Html {
+    let title = Html::text(title);
+    let body = String::from(body);
+    Html::raw(format!(
+        r#"<section class="card"><h2>{title}</h2>{body}</section>"#
+    ))
 }
 
 /// A badge with `label` in the color of `tone`.
 #[must_use]
-pub fn badge(_label: impl fmt::Display, _tone: BadgeTone) -> Html {
-    Html::raw("")
+pub fn badge(label: impl fmt::Display, tone: BadgeTone) -> Html {
+    let label = Html::text(label);
+    let class = match tone {
+        BadgeTone::Neutral => "badge",
+        BadgeTone::Danger => "badge badge-missing",
+    };
+    Html::raw(format!(r#"<span class="{class}">{label}</span>"#))
 }
 
-/// A toolbar row around `items`.
+/// A toolbar row around `items`, in order.
 #[must_use]
-pub fn toolbar(_items: Vec<Html>) -> Html {
-    Html::raw("")
+pub fn toolbar(items: Vec<Html>) -> Html {
+    let mut rendered = String::from(r#"<div class="toolbar">"#);
+    for item in items {
+        rendered.push_str(&item.to_string());
+    }
+    rendered.push_str("</div>");
+    Html::raw(rendered)
 }
 
 /// A section composer: titled sections plus bare fragments, in order.
@@ -92,14 +113,21 @@ impl Page {
     }
 
     /// Appends one titled section.
+    ///
+    /// The title is escaped on the way in; the body is inserted as given.
     #[must_use]
-    pub fn section(self, _title: impl fmt::Display, _body: Html) -> Self {
+    pub fn section(mut self, title: impl fmt::Display, body: Html) -> Self {
+        self.sections.push((Html::text(title).to_string(), body));
         self
     }
 
-    /// Appends one untitled fragment.
+    /// Appends one untitled fragment, rendered bare between the sections.
     #[must_use]
-    pub fn push(self, _body: Html) -> Self {
+    pub fn push(mut self, body: Html) -> Self {
+        // An empty title marks a bare fragment (a title is never empty HTML:
+        // `Html::text` of an empty string is still the empty string, so a
+        // section with an empty title renders bare too - documented behavior).
+        self.sections.push((String::new(), body));
         self
     }
 
@@ -107,8 +135,16 @@ impl Page {
     #[must_use]
     pub fn render(&self) -> Html {
         let mut rendered = String::new();
-        for (_, body) in &self.sections {
-            rendered.push_str(&body.to_string());
+        for (title, body) in &self.sections {
+            if title.is_empty() {
+                rendered.push_str(&body.to_string());
+            } else {
+                rendered.push_str(r#"<section class="card"><h2>"#);
+                rendered.push_str(title);
+                rendered.push_str("</h2>");
+                rendered.push_str(&body.to_string());
+                rendered.push_str("</section>");
+            }
         }
         Html::raw(rendered)
     }
@@ -116,11 +152,37 @@ impl Page {
 
 /// Renders one schema relation as a table.
 ///
+/// Column names and types cross into the markup through [`Html::text`], so a
+/// hostile catalog name stays inert.
+///
 /// # Errors
 ///
 /// Returns [`AdminError::NotFound`] when the graph does not own `table`.
-pub fn schema_table(_graph: &SchemaGraph, _table: &str) -> Result<Html, AdminError> {
-    Ok(Html::raw(""))
+pub fn schema_table(graph: &SchemaGraph, table: &str) -> Result<Html, AdminError> {
+    let info = graph.table(table).ok_or_else(|| AdminError::NotFound {
+        path: table.to_owned(),
+    })?;
+    let mut rendered = String::from(r#"<div class="table-wrap"><table><caption>"#);
+    rendered.push_str(&Html::text(info.id().name()).to_string());
+    rendered.push_str(
+        r#"</caption><thead><tr><th scope="col">Column</th><th scope="col">Type</th><th scope="col">Flags</th></tr></thead><tbody>"#,
+    );
+    for column in info.columns() {
+        rendered.push_str(r#"<tr><th scope="row">"#);
+        rendered.push_str(&Html::text(column.name()).to_string());
+        rendered.push_str("</th><td>");
+        rendered.push_str(&Html::text(column.data_type()).to_string());
+        rendered.push_str("</td><td>");
+        if !column.is_nullable() {
+            rendered.push_str(&badge("not null", BadgeTone::Danger).to_string());
+        }
+        if column.is_primary_key() {
+            rendered.push_str(&badge("pk", BadgeTone::Neutral).to_string());
+        }
+        rendered.push_str("</td></tr>");
+    }
+    rendered.push_str("</tbody></table></div>");
+    Ok(Html::raw(rendered))
 }
 
 #[cfg(test)]

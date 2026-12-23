@@ -290,9 +290,8 @@ impl ViewContext {
     /// # Errors
     ///
     /// Returns [`AdminError::Internal`] when the template cannot render.
-    #[allow(clippy::needless_pass_by_value)] // the fragment is short-lived: callers pass a fresh builder value
     pub fn page_html(&self, content: Html) -> Result<AdminResponse, AdminError> {
-        self.page(&content.to_string())
+        self.page(&String::from(content))
     }
 
     /// Renders one titled section inside the standard admin shell.
@@ -302,10 +301,10 @@ impl ViewContext {
     /// Returns [`AdminError::Internal`] when the template cannot render.
     pub fn section(
         &self,
-        _title: impl fmt::Display,
-        _body: Html,
+        title: impl fmt::Display,
+        body: Html,
     ) -> Result<AdminResponse, AdminError> {
-        self.page("")
+        self.page_html(kit::Page::new().section(title, body).render())
     }
 
     /// Renders `content` inside the standard admin shell (sidebar included).
