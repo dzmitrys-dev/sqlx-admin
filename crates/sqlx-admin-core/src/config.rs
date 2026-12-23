@@ -353,8 +353,9 @@ impl AdminConfig {
     /// never resolved, the same rule as [`AdminConfig::template_named`].
     #[must_use]
     pub fn field_renderer_for(&self, table: &str, column: &str) -> Option<&FieldRenderer> {
-        let _ = (table, column);
-        None
+        self.field_renderers
+            .iter()
+            .find(|renderer| renderer.table() == table && renderer.column() == column)
     }
 
     /// Sets the mount base path, for example `/admin`.

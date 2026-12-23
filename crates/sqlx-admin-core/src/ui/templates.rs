@@ -162,14 +162,19 @@ impl CellView {
     /// The default conversion stays the base: only a matching
     /// `(table, column)` registration replaces the cell's rendering, and the
     /// renderer receives the cell as given - call this after masking.
-    #[allow(dead_code)] // RED scaffold: the real lookup lands in the GREEN commit
+    #[allow(dead_code)] // wired by the list/detail render paths in task 2
     pub(crate) fn for_cell(
-        _config: &AdminConfig,
-        _table: &TableInfo,
-        _column: &str,
+        config: &AdminConfig,
+        table: &TableInfo,
+        column: &str,
         cell: crate::query::Cell,
     ) -> Self {
-        Self::from(cell)
+        let html = config
+            .field_renderer_for(table.id().name(), column)
+            .map(|renderer| renderer.run(&cell, table).to_string());
+        let mut view = Self::from(cell);
+        view.html = html;
+        view
     }
 }
 
