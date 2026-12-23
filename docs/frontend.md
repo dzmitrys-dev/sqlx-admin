@@ -29,7 +29,8 @@ No npm, webpack or Vite is required at build time or runtime.
 | `themeToggle` | Theme switch backed by `localStorage["sqlx-admin-theme"]` (the pre-paint script reads it first); keeps the visible label and `aria-label` in sync. |
 | `dataTable()` | List state (search, sort, direction, filters, rows per page) and URL sync via `history.replaceState`. |
 | `fkLookup` | Native datalist combobox fed by `/api/fk-lookup/{table}`. |
-| `recordActions` | Delete-to-confirm morph on the detail page (Snippets 022): arm, blur, commit, cancel. |
+| `armedAction` | Shared arm state for danger controls (Alpine store + per-button component): one armed control per page, label swap, announce, cancel. |
+| `recordActions` | Delete-to-confirm morph on the detail page (Snippets 022): arm, blur, commit, cancel - its armed state lives in the `armedAction` store. |
 
 The layout renders `<meta name="admin-base-path">` and
 `<meta name="csrf-token">`; every component reads them instead of hard-coding
@@ -112,6 +113,19 @@ is superseded.
   controls that grow to 44 px on coarse pointers.
 - **Interaction:** the URL is the list state, the theme persists in
   `localStorage["sqlx-admin-theme"]`, the sidebar is a drawer below 1024 px.
+- **Danger arm:** danger row actions and the record Delete share one
+  `armedAction` store, so at most one danger control is armed at a time. The
+  first tap arms in place (label swaps, `aria-pressed` follows, a
+  `button--danger-armed` pill appears), the second commits, and Escape, a click
+  outside or focus loss disarms. Tokens: `--destructive` for the armed text and
+  border, `color-mix(in srgb, var(--destructive) 14%, transparent)` for the
+  armed background, a 150 ms colour transition dropped under
+  `prefers-reduced-motion: reduce`, and `opacity: 0.6` while committing. The
+  label swap is announced once through a `role="status"` region hidden with the
+  `.sr-only` utility; the arm is inline, so it wraps inside the sticky actions
+  column at 375 px and needs no breakpoint-specific rule (checked at
+  375/768/1024/1440 px). Without JavaScript the native `confirm()` attributes
+  remain the fallback.
 - **Accessibility:** rendered contrast measured in the browser (dark 17.06:1
   body and 7.83:1 accent; light 17.06:1 body and 4.79:1 accent), a 2 px focus
   ring, the skip link, reduced motion and 44 px targets on touch devices.

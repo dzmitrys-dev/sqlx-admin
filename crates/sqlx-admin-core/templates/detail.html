@@ -27,7 +27,7 @@
 </dl>
 <p><a href="{{ back_href }}">Back to {{ table_name }}</a></p>
 {% if writable || !actions.is_empty() %}
-<div class="record-actions" x-data="recordActions" @keydown.escape.window="cancel()">
+<div class="record-actions" x-data="recordActions" @keydown.escape.window="cancel()" @click.outside="cancel()" @focusout="busy || cancel()">
   {% if writable %}
   {% if let Some(href) = edit_href %}
   <a class="button" href="{{ href }}">Edit</a>

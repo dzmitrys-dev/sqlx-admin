@@ -60,12 +60,76 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
+  // One danger control armed at a time across the page: row actions and the
+  // record Delete arm all read and write this store (D-06). No auto-timeout -
+  // the state resets on Escape, an outside click, focus loss or another arm.
+  Alpine.store("armedAction", {
+    current: null,
+    announcement: "",
+    arm(id, label) {
+      this.current = id;
+      this.announcement = `${label}. Press again to confirm, Escape to cancel.`;
+    },
+    cancel() {
+      this.current = null;
+      this.announcement = "";
+    },
+    isArmed(id) {
+      return this.current === id;
+    },
+  });
+
+  // One danger row action: the first tap arms it in place, the second falls
+  // through to the browser's default submit/navigate. The native confirm
+  // attributes are the no-JS path and are stripped once the arm takes over.
+  Alpine.data("armedAction", () => ({
+    id: "",
+    armedLabel: "",
+    idleLabel: "",
+    busy: false,
+    get armed() {
+      return this.$store.armedAction.isArmed(this.id);
+    },
+    init() {
+      this.id = this.$el.dataset.actionId || "";
+      this.armedLabel = this.$el.dataset.armedLabel || "Confirm";
+      this.idleLabel = this.$el.dataset.idleLabel || "";
+    },
+    tap(event) {
+      if (this.armed) {
+        if (this.busy) {
+          event.preventDefault();
+          return;
+        }
+        this.busy = true;
+        return;
+      }
+      event.preventDefault();
+      const control = event.target.closest("button, a");
+      if (control) {
+        control.removeAttribute("onclick");
+        control.closest("form")?.removeAttribute("onsubmit");
+      }
+      this.$store.armedAction.arm(this.id, this.armedLabel);
+    },
+    cancel() {
+      // Only the owner clears the store: an outside click on an unarmed
+      // wrapper must not disarm a different control.
+      if (this.armed) {
+        this.$store.armedAction.cancel();
+      }
+      this.busy = false;
+    },
+  }));
+
   Alpine.data("recordActions", () => ({
-    armed: false,
     busy: false,
     blur: 0,
     _token: 0,
     reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    get armed() {
+      return this.$store.armedAction.isArmed("record-delete");
+    },
     get blurStyle() {
       return `filter: blur(${this.blur}px)`;
     },
@@ -83,7 +147,7 @@ document.addEventListener("alpine:init", () => {
         if (token !== this._token) {
           return;
         }
-        this.armed = true;
+        this.$store.armedAction.arm("record-delete", "Delete");
         this.blur = 0;
         await this.wait(this.reduceMotion ? 0 : 100);
         if (token !== this._token) {
@@ -97,7 +161,9 @@ document.addEventListener("alpine:init", () => {
     },
     cancel() {
       this._token += 1;
-      this.armed = false;
+      if (this.armed) {
+        this.$store.armedAction.cancel();
+      }
       this.blur = 0;
       this.busy = false;
     },
