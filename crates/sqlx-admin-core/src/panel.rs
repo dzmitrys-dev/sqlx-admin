@@ -440,6 +440,7 @@ impl AdminPanel {
                         action.clone(),
                         csrf.token().to_owned(),
                         request,
+                        graph.clone(),
                     );
                     return registered.run(context).await;
                 }

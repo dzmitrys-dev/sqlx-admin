@@ -64,6 +64,13 @@ pub use widget::{Widget, WidgetContext, WidgetOutput, WidgetSize, WidgetSlot};
 /// A boxed, owned future returned by an extension handler.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
+/// A boxed future borrowing for `'a`: the closure form [`ActionContext::write`]
+/// accepts.
+///
+/// `sqlx::Transaction` is not `'static` in the closure argument, so the
+/// closure's future must borrow from it; this alias names that lifetime.
+pub type BoxedFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
 type ViewFn = dyn Fn(ViewContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
 type ActionFn = dyn Fn(ActionContext) -> BoxFuture<Result<AdminResponse, AdminError>> + Send + Sync;
 
@@ -530,6 +537,8 @@ pub struct ActionContext {
     csrf_token: String,
     /// The request that reached the action.
     request: AdminRequest,
+    /// A snapshot of the schema graph (cloned, never a held lock).
+    graph: SchemaGraph,
 }
 
 impl ActionContext {
@@ -544,6 +553,7 @@ impl ActionContext {
         action: String,
         csrf_token: String,
         request: AdminRequest,
+        graph: SchemaGraph,
     ) -> Self {
         Self {
             config,
@@ -554,6 +564,7 @@ impl ActionContext {
             action,
             csrf_token,
             request,
+            graph,
         }
     }
 
@@ -561,6 +572,12 @@ impl ActionContext {
     #[must_use]
     pub fn config(&self) -> &AdminConfig {
         &self.config
+    }
+
+    /// The schema graph snapshot the action may read.
+    #[must_use]
+    pub fn graph(&self) -> &SchemaGraph {
+        &self.graph
     }
 
     /// The database pool, when the panel is connected.
@@ -617,6 +634,51 @@ impl ActionContext {
         &self.csrf_token
     }
 
+    /// Runs `f` in one managed transaction: commits on `Ok`, rolls back on
+    /// `Err` (the error is returned unchanged).
+    ///
+    /// The closure must box its future because it borrows the transaction:
+    /// `ctx.write(|tx| Box::pin(async move { ... })).await?`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::ReadOnly`] in read-only mode,
+    /// [`AdminError::MethodNotAllowed`] when the action is not a `POST`, and
+    /// [`AdminError::Internal`] when the panel has no database pool.
+    pub async fn write<T, F>(&self, _f: F) -> Result<T, AdminError>
+    where
+        F: for<'c> FnOnce(
+                &'c mut sqlx::Transaction<'static, sqlx::Postgres>,
+            ) -> BoxedFuture<'c, Result<T, AdminError>>
+            + Send,
+        T: Send,
+    {
+        // RED skeleton: the gates and the transaction land in the GREEN commit.
+        std::future::ready(()).await;
+        Err(AdminError::Internal {
+            message: "the write helper is not implemented".to_owned(),
+        })
+    }
+
+    /// Runs `f` with an owned transaction and the same gates as
+    /// [`ActionContext::write`], leaving commit and rollback to the closure.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same gate errors as [`ActionContext::write`], plus
+    /// whatever the closure returns.
+    pub async fn write_owned<T, F, Fut>(&self, _f: F) -> Result<T, AdminError>
+    where
+        F: FnOnce(sqlx::Transaction<'static, sqlx::Postgres>) -> Fut + Send,
+        Fut: Future<Output = Result<T, AdminError>> + Send,
+    {
+        // RED skeleton: the gates and the transaction land in the GREEN commit.
+        std::future::ready(()).await;
+        Err(AdminError::Internal {
+            message: "the write helper is not implemented".to_owned(),
+        })
+    }
+
     /// A `303 See Other` back to the table's list page.
     #[must_use]
     pub fn redirect_to_list(&self) -> AdminResponse {
@@ -648,7 +710,7 @@ impl ActionContext {
 
 #[cfg(test)]
 mod tests {
-    use super::{ActionMethod, ActionStyle, CustomView, RowAction};
+    use super::{ActionContext, ActionMethod, ActionStyle, CustomView, RowAction};
     use crate::config::AdminConfig;
     use crate::error::AdminError;
     use crate::request::AdminRequest;
@@ -769,5 +831,115 @@ mod tests {
         let one = make();
         assert_eq!(one, one.clone());
         assert_ne!(one, make());
+    }
+
+    /// The acted-on relation: one primary key and a maskable column.
+    fn gadgets_table() -> crate::introspect::TableInfo {
+        crate::introspect::TableInfo::new(
+            crate::introspect::TableId::new("public", "gadgets"),
+            crate::introspect::RelationKind::Table,
+            vec![
+                crate::introspect::ColumnInfo::new("id", "bigint", "int8", false, None, true, None),
+                crate::introspect::ColumnInfo::new(
+                    "name", "text", "text", false, None, false, None,
+                ),
+                crate::introspect::ColumnInfo::new(
+                    "secret", "text", "text", true, None, false, None,
+                ),
+            ],
+            vec!["id".to_owned()],
+            Vec::new(),
+            None,
+        )
+    }
+
+    /// An action context over `gadgets` reached by `method`.
+    fn action_context(config: AdminConfig, method: Method) -> ActionContext {
+        let table = gadgets_table();
+        let mut graph = crate::introspect::SchemaGraph::new();
+        graph.insert_table(table.clone());
+        ActionContext::new(
+            config,
+            None,
+            table,
+            crate::query::PrimaryKey::new(vec!["1".to_owned()]),
+            "1".to_owned(),
+            "write".to_owned(),
+            "token".to_owned(),
+            AdminRequest::new(
+                method,
+                "/gadgets/1/actions/write",
+                None,
+                http::HeaderMap::new(),
+                Vec::new(),
+                None,
+            ),
+            graph,
+        )
+    }
+
+    #[tokio::test]
+    async fn write_is_read_only_before_it_needs_a_pool() {
+        let context = action_context(AdminConfig::default().read_only(true), Method::POST);
+        let result: Result<(), AdminError> =
+            context.write(|_tx| Box::pin(async move { Ok(()) })).await;
+        assert!(matches!(&result, Err(AdminError::ReadOnly)), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn write_refuses_a_get_action() {
+        let context = action_context(AdminConfig::default(), Method::GET);
+        let result: Result<(), AdminError> =
+            context.write(|_tx| Box::pin(async move { Ok(()) })).await;
+        assert!(
+            matches!(&result, Err(AdminError::MethodNotAllowed { allowed }) if allowed.as_slice() == [Method::POST]),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn read_only_wins_over_the_method_gate() {
+        let context = action_context(AdminConfig::default().read_only(true), Method::GET);
+        let result: Result<(), AdminError> =
+            context.write(|_tx| Box::pin(async move { Ok(()) })).await;
+        assert!(matches!(&result, Err(AdminError::ReadOnly)), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn write_without_a_pool_is_the_documented_internal_error() {
+        let context = action_context(AdminConfig::default(), Method::POST);
+        let result: Result<(), AdminError> =
+            context.write(|_tx| Box::pin(async move { Ok(()) })).await;
+        assert!(
+            matches!(&result, Err(AdminError::Internal { message }) if message == "the panel is not connected to a database"),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn write_owned_shares_the_gates() {
+        let context = action_context(AdminConfig::default(), Method::GET);
+        let result: Result<(), AdminError> = context.write_owned(|_tx| async move { Ok(()) }).await;
+        assert!(
+            matches!(&result, Err(AdminError::MethodNotAllowed { .. })),
+            "{result:?}"
+        );
+
+        let context = action_context(AdminConfig::default().read_only(true), Method::POST);
+        let result: Result<(), AdminError> = context.write_owned(|_tx| async move { Ok(()) }).await;
+        assert!(matches!(&result, Err(AdminError::ReadOnly)), "{result:?}");
+
+        let context = action_context(AdminConfig::default(), Method::POST);
+        let result: Result<(), AdminError> = context.write_owned(|_tx| async move { Ok(()) }).await;
+        assert!(
+            matches!(&result, Err(AdminError::Internal { message }) if message == "the panel is not connected to a database"),
+            "{result:?}"
+        );
+    }
+
+    #[test]
+    fn the_action_context_carries_the_schema_snapshot() {
+        let context = action_context(AdminConfig::default(), Method::POST);
+        assert!(context.graph().table("gadgets").is_some());
     }
 }
