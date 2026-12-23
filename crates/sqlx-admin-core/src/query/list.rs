@@ -103,7 +103,13 @@ pub async fn list_page(
     for row in &rows {
         let mut values = decode_row(row)?;
         crate::mask::mask_cells(table, &mut values, config.masked_columns_value());
-        let mut cells = values.into_iter().map(CellView::from).collect::<Vec<_>>();
+        // The renderer lookup runs after masking, so it never sees a masked
+        // column's real value.
+        let mut cells = values
+            .into_iter()
+            .zip(table.columns())
+            .map(|(cell, column)| CellView::for_cell(config, table, column.name(), cell))
+            .collect::<Vec<_>>();
         let key = row_primary_key(table, &cells);
         attach_pk_link(config, table, &mut cells);
         let key_text = key.as_ref().map(PrimaryKey::encode);

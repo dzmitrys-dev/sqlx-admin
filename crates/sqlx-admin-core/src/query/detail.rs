@@ -5,7 +5,7 @@ use sqlx::PgPool;
 use crate::{
     config::AdminConfig,
     error::AdminError,
-    introspect::{ForeignKey, SchemaGraph, TableInfo},
+    introspect::{ColumnInfo, ForeignKey, SchemaGraph, TableInfo},
     query::{Cell, SelectQuery, decode_row, parse_value, primary_key::PrimaryKey},
     response::AdminResponse,
     ui::templates::{ActionView, DetailField, DetailPage, nav_items, render},
@@ -62,23 +62,7 @@ pub async fn detail_page(
         .columns()
         .iter()
         .zip(&cells)
-        .map(|(column, cell)| {
-            let is_null = matches!(cell, Cell::Null);
-            let json = match cell {
-                Cell::Json(_) => serde_json::from_str::<serde_json::Value>(&cell.to_string())
-                    .ok()
-                    .and_then(|value| serde_json::to_string_pretty(&value).ok()),
-                _ => None,
-            };
-            DetailField {
-                name: column.name().to_owned(),
-                text: cell.to_string(),
-                is_null,
-                json,
-                href: None,
-                missing_parent: false,
-            }
-        })
+        .map(|(column, cell)| detail_field(config, table, column, cell))
         .collect();
 
     for foreign_key in table.foreign_keys() {
@@ -115,6 +99,36 @@ pub async fn detail_page(
         actions: ActionView::for_row(config, table, &key),
         back_href: format!("{}/{}", config.base_path_value(), table.id().name()),
     })
+}
+
+/// Builds one detail field from its already-masked cell.
+///
+/// The renderer lookup runs on the masked cell, so a renderer never sees a
+/// masked column's real value; `text`, `is_null` and `json` keep the default
+/// rendering for every field without a renderer.
+fn detail_field(
+    config: &AdminConfig,
+    table: &TableInfo,
+    column: &ColumnInfo,
+    cell: &Cell,
+) -> DetailField {
+    let json = match cell {
+        Cell::Json(_) => serde_json::from_str::<serde_json::Value>(&cell.to_string())
+            .ok()
+            .and_then(|value| serde_json::to_string_pretty(&value).ok()),
+        _ => None,
+    };
+    DetailField {
+        name: column.name().to_owned(),
+        text: cell.to_string(),
+        is_null: matches!(cell, Cell::Null),
+        json,
+        href: None,
+        missing_parent: false,
+        html: config
+            .field_renderer_for(table.id().name(), column.name())
+            .map(|renderer| renderer.run(cell, table).to_string()),
+    }
 }
 
 /// Fetches one record by primary key: the bound PK predicate and `LIMIT 1`
@@ -289,4 +303,58 @@ async fn resolve_parent(
         display
     };
     Ok(Some((text, PrimaryKey::new(key_parts))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::detail_field;
+    use crate::{
+        config::AdminConfig,
+        ext::{FieldRenderer, Html},
+        introspect::{ColumnInfo, RelationKind, TableId, TableInfo},
+        query::Cell,
+    };
+
+    /// One relation with a key and a maskable text column.
+    fn table() -> TableInfo {
+        TableInfo::new(
+            TableId::new("public", "users"),
+            RelationKind::Table,
+            vec![
+                ColumnInfo::new("id", "bigint", "int8", false, None, true, None),
+                ColumnInfo::new("secret", "text", "text", true, None, false, None),
+            ],
+            vec!["id".to_owned()],
+            Vec::new(),
+            None,
+        )
+    }
+
+    #[test]
+    fn field_renderer_builds_the_detail_html_from_the_masked_cell() {
+        let config = AdminConfig::new()
+            .mask_columns(vec![("users".to_owned(), "secret".to_owned())])
+            .field_renderer(FieldRenderer::new("users", "secret", |cell, _table| {
+                Html::text(format!("seen {cell}"))
+            }));
+        let table = table();
+        let column = table.column("secret").expect("the column is in the graph");
+        let mut masked = vec![Cell::Int(1), Cell::Text("sentinel".to_owned())];
+        crate::mask::mask_cells(&table, &mut masked, config.masked_columns_value());
+        let cell = masked.get(1).expect("the masked cell exists");
+        let field = detail_field(&config, &table, column, cell);
+        let html = field.html.expect("the renderer applies");
+        assert!(html.contains(crate::mask::MASK), "{html}");
+        assert!(!html.contains("sentinel"), "{html}");
+    }
+
+    #[test]
+    fn field_renderer_leaves_unregistered_detail_fields_unrendered() {
+        let config = AdminConfig::new();
+        let table = table();
+        let column = table.column("secret").expect("the column is in the graph");
+        let field = detail_field(&config, &table, column, &Cell::Text("ada".to_owned()));
+        assert_eq!(field.html, None);
+        assert_eq!(field.text, "ada");
+    }
 }

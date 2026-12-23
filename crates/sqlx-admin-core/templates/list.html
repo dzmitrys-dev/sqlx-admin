@@ -107,7 +107,7 @@
           </td>
           {% endif %}
           {% for cell in row.cells %}
-          <td{% if cell.is_null %} class="null" title="SQL NULL"{% else %} title="{{ cell.text }}"{% endif %}>{% if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+          <td{% if cell.is_null %} class="null" title="SQL NULL"{% else %} title="{{ cell.text }}"{% endif %}>{% if let Some(html) = cell.html %}{{ html|safe }}{% else if let Some(link) = cell.link %}<a href="{{ link.href }}" aria-label="{{ link.label }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
           {% endfor %}
           {% if has_actions %}
           <td class="row-actions-cell">

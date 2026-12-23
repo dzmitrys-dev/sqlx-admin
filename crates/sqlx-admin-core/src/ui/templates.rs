@@ -40,7 +40,6 @@ pub(crate) struct CellView {
     /// A link attached to this cell (the primary-key cell opens the record).
     pub(crate) link: Option<CellLink>,
     /// Custom renderer output for this cell, when one is registered.
-    #[allow(dead_code)] // RED scaffold: read by list.html in the GREEN commit
     pub(crate) html: Option<String>,
 }
 
@@ -162,7 +161,6 @@ impl CellView {
     /// The default conversion stays the base: only a matching
     /// `(table, column)` registration replaces the cell's rendering, and the
     /// renderer receives the cell as given - call this after masking.
-    #[allow(dead_code)] // wired by the list/detail render paths in task 2
     pub(crate) fn for_cell(
         config: &AdminConfig,
         table: &TableInfo,
@@ -485,6 +483,8 @@ pub(crate) struct DetailField {
     pub(crate) href: Option<String>,
     /// Whether an FK parent was expected but not found.
     pub(crate) missing_parent: bool,
+    /// Custom renderer output for this field, when one is registered.
+    pub(crate) html: Option<String>,
 }
 
 /// The detail page: one record as a definition list.
@@ -1548,5 +1548,106 @@ mod tests {
             crate::query::Cell::Text("x".to_owned()),
         );
         assert_eq!(raw.html.as_deref(), Some("<b>"));
+    }
+
+    #[test]
+    fn field_renderer_renders_the_custom_html_in_one_column_only() {
+        use crate::{
+            config::AdminConfig,
+            ext::{FieldRenderer, Html},
+        };
+        let config = AdminConfig::new().field_renderer(FieldRenderer::new(
+            "users",
+            "name",
+            |cell, _table| Html::raw(format!("<strong>{}</strong>", Html::text(cell))),
+        ));
+        let table = field_renderer_table();
+        let cells = vec![
+            super::CellView::for_cell(&config, &table, "id", crate::query::Cell::Int(1)),
+            super::CellView::for_cell(
+                &config,
+                &table,
+                "name",
+                crate::query::Cell::Text("ada".to_owned()),
+            ),
+        ];
+        let page = ListPage {
+            columns: vec!["id".to_owned(), "name".to_owned()],
+            rows: vec![super::RowView {
+                key: None,
+                cells,
+                actions: Vec::new(),
+            }],
+            ..list_page(Vec::new())
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(html.contains("<strong>ada</strong>"), "{html}");
+        // The non-matching column keeps the default rendering.
+        assert!(html.contains(">1</td>"), "{html}");
+        assert!(!html.contains("<strong>1</strong>"), "{html}");
+    }
+
+    #[test]
+    fn field_renderer_never_sees_a_masked_value() {
+        use crate::{
+            config::AdminConfig,
+            ext::{FieldRenderer, Html},
+        };
+        let config = AdminConfig::new()
+            .mask_columns(vec![("users".to_owned(), "name".to_owned())])
+            .field_renderer(FieldRenderer::new("users", "name", |cell, _table| {
+                Html::text(format!("rendered: {cell}"))
+            }));
+        let table = field_renderer_table();
+        let mut values = vec![
+            crate::query::Cell::Int(1),
+            crate::query::Cell::Text("sentinel".to_owned()),
+        ];
+        crate::mask::mask_cells(&table, &mut values, config.masked_columns_value());
+        let cells: Vec<super::CellView> = values
+            .into_iter()
+            .zip(table.columns())
+            .map(|(cell, column)| super::CellView::for_cell(&config, &table, column.name(), cell))
+            .collect();
+        let page = ListPage {
+            rows: vec![super::RowView {
+                key: None,
+                cells,
+                actions: Vec::new(),
+            }],
+            ..list_page(Vec::new())
+        };
+        let html = body_text(render(page).expect("the list renders").body);
+        assert!(html.contains(crate::mask::MASK), "{html}");
+        assert!(html.contains("rendered: "), "{html}");
+        assert!(!html.contains("sentinel"), "{html}");
+    }
+
+    #[test]
+    fn field_renderer_renders_a_detail_field_html_slot() {
+        let field =
+            |name: &str, text: &str, is_null: bool, html: Option<&str>| super::DetailField {
+                name: name.to_owned(),
+                text: text.to_owned(),
+                is_null,
+                json: None,
+                href: None,
+                missing_parent: false,
+                html: html.map(str::to_owned),
+            };
+        let page = super::DetailPage {
+            fields: vec![
+                field("name", "ada", false, Some("<strong>custom</strong>")),
+                field("email", "plain", false, None),
+                field("gone", "NULL", true, Some("<strong>never</strong>")),
+            ],
+            ..detail()
+        };
+        let html = body_text(render(page).expect("the detail renders").body);
+        assert!(html.contains("<strong>custom</strong>"), "{html}");
+        assert!(html.contains("plain"), "{html}");
+        // A NULL field keeps its NULL display: the renderer never hides it.
+        assert!(!html.contains("<strong>never</strong>"), "{html}");
+        assert!(html.contains(">NULL<"), "{html}");
     }
 }

@@ -17,7 +17,7 @@
     {% else if let Some(href) = field.href %}
     <a href="{{ href }}">{{ field.text }}</a>
     {% else %}
-    {{ field.text }}{% if field.missing_parent %} <span class="badge badge-missing">missing</span>{% endif %}
+    {% if let Some(html) = field.html %}{{ html|safe }}{% else %}{{ field.text }}{% endif %}{% if field.missing_parent %} <span class="badge badge-missing">missing</span>{% endif %}
     {% endif %}
     {% if let Some(json) = field.json %}
     <details><summary>Show JSON</summary><pre>{{ json }}</pre></details>
