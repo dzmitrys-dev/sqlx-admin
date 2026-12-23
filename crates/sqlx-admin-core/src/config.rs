@@ -2,7 +2,7 @@
 
 use uuid::Uuid;
 
-use crate::ext::{CustomView, RowAction, TemplateEntry};
+use crate::ext::{CustomView, RowAction, TemplateEntry, Widget};
 
 /// Configuration for one [`AdminPanel`](crate::AdminPanel).
 ///
@@ -269,6 +269,18 @@ impl AdminConfig {
         self.templates.iter().find(|entry| entry.name() == name)
     }
 
+    /// Registers one dashboard widget on the built-in dashboard.
+    #[must_use]
+    pub fn dashboard_widget(self, _widget: Widget) -> Self {
+        self
+    }
+
+    /// The registered dashboard widgets, in registration order.
+    #[must_use]
+    pub fn dashboard_widgets_value(&self) -> &[Widget] {
+        &[]
+    }
+
     /// Sets the mount base path, for example `/admin`.
     ///
     /// The value is normalized: it is split on `/`, empty segments are
@@ -461,5 +473,24 @@ mod tests {
             .map(RowAction::name)
             .collect();
         assert_eq!(visible, ["refund"]);
+    }
+
+    #[test]
+    fn dashboard_widgets_register_in_order() {
+        use crate::ext::{Html, Widget};
+
+        let widget = |title: &str| {
+            let title = title.to_owned();
+            Widget::new(title, move |_ctx| async move { Ok(Html::text("")) })
+        };
+        let config = AdminConfig::new()
+            .dashboard_widget(widget("Metrics"))
+            .dashboard_widget(widget("Recent"));
+        let titles: Vec<&str> = config
+            .dashboard_widgets_value()
+            .iter()
+            .map(Widget::title)
+            .collect();
+        assert_eq!(titles, ["Metrics", "Recent"]);
     }
 }

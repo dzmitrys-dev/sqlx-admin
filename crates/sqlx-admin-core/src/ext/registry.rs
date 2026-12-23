@@ -55,6 +55,20 @@ impl From<&ViewContext> for RenderContext {
     }
 }
 
+impl From<&super::WidgetContext> for RenderContext {
+    fn from(context: &super::WidgetContext) -> Self {
+        Self {
+            base_path: context.base_path().to_owned(),
+            csrf_token: context.csrf_token().to_owned(),
+            actor: context.actor().cloned(),
+            pool: context.pool().cloned(),
+            graph: context.graph().clone(),
+            config: context.config().clone(),
+            request: context.request().clone(),
+        }
+    }
+}
+
 impl RenderContext {
     /// The mount prefix, for building links.
     #[must_use]

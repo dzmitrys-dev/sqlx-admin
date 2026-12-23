@@ -139,6 +139,30 @@ impl AdminPanel {
         view.run(context).await
     }
 
+    /// Runs every registered dashboard widget in registration order.
+    ///
+    /// The schema graph is passed as an owned snapshot, so no read guard is
+    /// held while a widget handler awaits.
+    async fn gather_dashboard_widgets(
+        &self,
+        graph: &SchemaGraph,
+        request: &AdminRequest,
+        csrf: &CsrfContext,
+    ) -> Result<Vec<crate::ext::WidgetOutput>, AdminError> {
+        let mut widgets = Vec::new();
+        for widget in self.config.dashboard_widgets_value() {
+            let context = crate::ext::WidgetContext::new(
+                self.config.clone(),
+                graph.clone(),
+                self.pool.clone(),
+                request.clone(),
+                csrf.token().to_owned(),
+            );
+            widgets.push(widget.run(context).await?);
+        }
+        Ok(widgets)
+    }
+
     /// Dispatches one owned request to its handler.
     ///
     /// The dispatcher is async because handlers perform database I/O (SQLx is
@@ -205,6 +229,11 @@ impl AdminPanel {
                     {
                         return self.run_custom_view(view, &graph, request, csrf).await;
                     }
+                    // Widgets gather only after the home_view short-circuit:
+                    // a configured home view replaces the whole dashboard.
+                    let _widgets = self
+                        .gather_dashboard_widgets(&graph, &request, csrf)
+                        .await?;
                     return crate::ui::templates::dashboard_page(
                         &self.config,
                         &graph,
@@ -972,6 +1001,80 @@ mod tests {
             .await
             .expect("the dashboard renders");
         assert!(matches!(response.body, ResponseBody::Html(ref html) if html.contains("Admin")),);
+    }
+
+    #[tokio::test]
+    async fn dashboard_widgets_run_on_the_built_in_dashboard() {
+        use crate::ext::{Html, Widget};
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+
+        let ran = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&ran);
+        let panel = AdminPanel::new(AdminConfig::default().dashboard_widget(Widget::new(
+            "Metrics",
+            move |_ctx| {
+                let flag = Arc::clone(&flag);
+                async move {
+                    flag.store(true, Ordering::SeqCst);
+                    Ok(Html::text("metrics"))
+                }
+            },
+        )));
+        panel
+            .handle(request(Method::GET, "/"))
+            .await
+            .expect("the dashboard renders");
+        assert!(ran.load(Ordering::SeqCst), "the widget handler ran");
+    }
+
+    #[tokio::test]
+    async fn a_home_view_short_circuits_before_the_widgets() {
+        use crate::ext::{CustomView, Html, Widget};
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+
+        let ran = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&ran);
+        let panel = AdminPanel::new(
+            AdminConfig::default()
+                .custom_view(CustomView::new("home", "Home", |ctx| async move {
+                    ctx.page("<p>my dashboard</p>")
+                }))
+                .home_view("home")
+                .dashboard_widget(Widget::new("Metrics", move |_ctx| {
+                    let flag = Arc::clone(&flag);
+                    async move {
+                        flag.store(true, Ordering::SeqCst);
+                        Ok(Html::text("metrics"))
+                    }
+                })),
+        );
+        panel
+            .handle(request(Method::GET, "/"))
+            .await
+            .expect("the home view renders");
+        assert!(!ran.load(Ordering::SeqCst), "the home view wins");
+    }
+
+    #[tokio::test]
+    async fn a_widget_error_propagates_from_the_dashboard() {
+        use crate::ext::{Html, Widget};
+
+        let panel = AdminPanel::new(AdminConfig::default().dashboard_widget(Widget::new(
+            "Broken",
+            |_ctx| async move {
+                Err::<Html, AdminError>(AdminError::Internal {
+                    message: "widget boom".to_owned(),
+                })
+            },
+        )));
+        let error = panel.handle(request(Method::GET, "/")).await.unwrap_err();
+        assert!(matches!(&error, AdminError::Internal { .. }), "{error:?}");
     }
 
     #[tokio::test]

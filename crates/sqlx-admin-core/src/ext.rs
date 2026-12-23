@@ -40,6 +40,7 @@
 pub mod chart;
 pub mod kit;
 pub mod registry;
+pub mod widget;
 
 use std::{fmt, future::Future, ops::Deref, pin::Pin, sync::Arc};
 
@@ -58,6 +59,7 @@ use crate::{
 pub use chart::{ChartData, ChartKind, DataPoint};
 pub use kit::Html;
 pub use registry::{RenderContext, TemplateEntry};
+pub use widget::{Widget, WidgetContext, WidgetOutput, WidgetSize, WidgetSlot};
 
 /// A boxed, owned future returned by an extension handler.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
