@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: "Extensibility: custom views, dashboards and row actions"
 status: executing
-stopped_at: Completed 07-04-PLAN.md
-last_updated: "2026-12-23T08:49:46.076Z"
+stopped_at: Completed 07-05-PLAN.md
+last_updated: "2026-12-23T09:02:24Z"
 last_activity: 2026-12-23
-last_activity_desc: Phase 07 execution started
-state_head: 69503764c02b9dcb331a7c99302c4a81384ea062
+last_activity_desc: 07-05 bulk actions complete
+state_head: 0c375b11ef3849b0bd46e75870ae60b8dab6375d
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 46
-  completed_plans: 43
+  completed_plans: 44
 milestone: null
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 07 (Extensibility: custom views, dashboards and row actions) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
-Last activity: 2026-12-23 — Phase 07 execution started
+Last activity: 2026-12-23 — Completed 07-05 bulk actions
 
-Progress: [████████░░] 83%
+Progress: [█████████░] 96%
 
 ## Performance Metrics
 
@@ -102,6 +102,7 @@ Progress: [████████░░] 83%
 | Phase 07 P02 | 6min | 3 tasks | 8 files |
 | Phase 07 P03 | 10min | 3 tasks | 9 files |
 | Phase 07 P04 | 10min | 3 tasks | 4 files |
+| Phase 07 P05 | 10min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -148,6 +149,8 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-03: Widgets gather only after the home_view short-circuit from an owned schema snapshot; DashboardPage partitions them by slot in registration order and the table index stays below the grid
 - [Phase 07]: 07-04: ActionContext derives Clone so a handler can call ctx.audit inside ctx.write's closure (the closure cannot move the borrowed context); record_audit_entry redacts masked columns and the actor always comes from the request
 - [Phase 07]: 07-04: reject_masked_write is the one masked rule shared by the CRUD pages and the extension write API; typed action writes delegate to the audited query::write path
+- [Phase 07]: 07-05: the bulk form lives outside the table and every checkbox joins it with form=, so selection submits with the CSRF token without JavaScript; read-only hides every bulk action
+- [Phase 07]: 07-05: submitted keys are decoded, deduped in first position and arity-checked against the graph-owned table before the handler runs
 
 ### Roadmap Evolution
 
@@ -173,6 +176,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T08:49:45.830Z
-Stopped at: Completed 07-04-PLAN.md
+Last session: 2026-12-23T09:02:24Z
+Stopped at: Completed 07-05-PLAN.md
 Resume file: None
