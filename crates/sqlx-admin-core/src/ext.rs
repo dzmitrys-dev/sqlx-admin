@@ -37,6 +37,7 @@
 //!
 //! [`AdminConfig::home_view`]: crate::AdminConfig::home_view
 
+pub mod chart;
 pub mod kit;
 pub mod registry;
 
@@ -54,6 +55,7 @@ use crate::{
     ui::templates::NavItem,
 };
 
+pub use chart::{ChartData, ChartKind, DataPoint};
 pub use kit::Html;
 pub use registry::{RenderContext, TemplateEntry};
 
