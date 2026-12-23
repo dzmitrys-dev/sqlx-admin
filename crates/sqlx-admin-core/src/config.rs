@@ -2,7 +2,7 @@
 
 use uuid::Uuid;
 
-use crate::ext::{CustomView, RowAction};
+use crate::ext::{CustomView, RowAction, TemplateEntry};
 
 /// Configuration for one [`AdminPanel`](crate::AdminPanel).
 ///
@@ -22,6 +22,7 @@ pub struct AdminConfig {
     custom_views: Vec<CustomView>,
     home_view: Option<String>,
     row_actions: Vec<RowAction>,
+    templates: Vec<TemplateEntry>,
 }
 
 impl Default for AdminConfig {
@@ -38,6 +39,7 @@ impl Default for AdminConfig {
             custom_views: Vec::new(),
             home_view: None,
             row_actions: Vec::new(),
+            templates: Vec::new(),
         }
     }
 }
@@ -242,6 +244,29 @@ impl AdminConfig {
         self.row_actions
             .iter()
             .find(|action| action.table() == table && action.name() == name)
+    }
+
+    /// Registers a named Askama template a custom view can render.
+    #[must_use]
+    pub fn template(mut self, entry: TemplateEntry) -> Self {
+        self.templates.push(entry);
+        self
+    }
+
+    /// The registered templates, in registration order.
+    #[must_use]
+    pub fn templates_value(&self) -> &[TemplateEntry] {
+        &self.templates
+    }
+
+    /// Finds a registered template by name.
+    ///
+    /// First registration wins, the same rule as
+    /// [`AdminConfig::custom_view_named`]: a later duplicate is kept in the
+    /// list but never rendered by name.
+    #[must_use]
+    pub fn template_named(&self, name: &str) -> Option<&TemplateEntry> {
+        self.templates.iter().find(|entry| entry.name() == name)
     }
 
     /// Sets the mount base path, for example `/admin`.

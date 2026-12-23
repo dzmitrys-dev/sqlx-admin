@@ -38,6 +38,7 @@
 //! [`AdminConfig::home_view`]: crate::AdminConfig::home_view
 
 pub mod kit;
+pub mod registry;
 
 use std::{fmt, future::Future, ops::Deref, pin::Pin, sync::Arc};
 
@@ -54,6 +55,7 @@ use crate::{
 };
 
 pub use kit::Html;
+pub use registry::{RenderContext, TemplateEntry};
 
 /// A boxed, owned future returned by an extension handler.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -305,6 +307,24 @@ impl ViewContext {
         body: Html,
     ) -> Result<AdminResponse, AdminError> {
         self.page_html(kit::Page::new().section(title, body).render())
+    }
+
+    /// Renders the Askama template registered under `name` inside the admin
+    /// shell.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::Internal`] when no template is registered under
+    /// `name` or the template cannot render.
+    pub fn render_template(&self, name: &str) -> Result<AdminResponse, AdminError> {
+        let entry = self
+            .config
+            .template_named(name)
+            .ok_or_else(|| AdminError::Internal {
+                message: format!("no template registered under {name:?}"),
+            })?;
+        let context = RenderContext::from(self);
+        self.page(&entry.run(&context)?)
     }
 
     /// Renders `content` inside the standard admin shell (sidebar included).
