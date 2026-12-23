@@ -8,6 +8,31 @@
 {% if let Some(refresh) = refresh %}
 <p class="banner" role="status">Schema refreshed: {{ refresh.tables }} tables, {{ refresh.views }} views.</p>
 {% endif %}
+{% if !top_widgets.is_empty() || !main_widgets.is_empty() || !side_widgets.is_empty() %}
+<div class="dashboard-grid">
+  {% if !top_widgets.is_empty() %}
+  <div class="dashboard-widgets dashboard-widgets--top">
+    {% for widget in top_widgets %}
+    <section class="card widget widget--{{ widget.slot }} widget--{{ widget.size }}"><h2>{{ widget.title }}</h2>{{ widget.html|safe }}</section>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if !main_widgets.is_empty() %}
+  <div class="dashboard-widgets dashboard-widgets--main">
+    {% for widget in main_widgets %}
+    <section class="card widget widget--{{ widget.slot }} widget--{{ widget.size }}"><h2>{{ widget.title }}</h2>{{ widget.html|safe }}</section>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if !side_widgets.is_empty() %}
+  <div class="dashboard-widgets dashboard-widgets--side">
+    {% for widget in side_widgets %}
+    <section class="card widget widget--{{ widget.slot }} widget--{{ widget.size }}"><h2>{{ widget.title }}</h2>{{ widget.html|safe }}</section>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
 {% if relations.is_empty() %}
 <section class="empty-state">
   <h2>No tables in the allowed schemas.</h2>

@@ -10,6 +10,7 @@ use http::StatusCode;
 use crate::{
     config::AdminConfig,
     error::AdminError,
+    ext::widget::{WidgetOutput, WidgetSlot},
     form::{FieldMessage, FieldValue, FormField, Widget},
     introspect::{RelationKind, SchemaGraph, TableInfo},
     response::AdminResponse,
@@ -291,7 +292,19 @@ pub(crate) struct RefreshSummary {
     pub(crate) views: u64,
 }
 
-/// The dashboard: schema summary and table index.
+/// One widget rendered into the dashboard grid.
+pub(crate) struct WidgetView {
+    /// The widget title.
+    pub(crate) title: String,
+    /// The grid slot class (`top`, `main` or `side`).
+    pub(crate) slot: &'static str,
+    /// The grid width class (`small`, `medium` or `large`).
+    pub(crate) size: &'static str,
+    /// The rendered body: trusted kit output, inserted unescaped.
+    pub(crate) html: String,
+}
+
+/// The dashboard: schema summary, the widget grid and the table index.
 #[derive(Template)]
 #[template(path = "dashboard.html")]
 pub(crate) struct DashboardPage {
@@ -311,9 +324,19 @@ pub(crate) struct DashboardPage {
     pub(crate) relations: Vec<DashboardRelation>,
     /// The refresh banner, when the URL carried a parseable count.
     pub(crate) refresh: Option<RefreshSummary>,
+    /// Widgets placed in the full-width top row.
+    pub(crate) top_widgets: Vec<WidgetView>,
+    /// Widgets placed in the wide column.
+    pub(crate) main_widgets: Vec<WidgetView>,
+    /// Widgets placed in the narrow column.
+    pub(crate) side_widgets: Vec<WidgetView>,
 }
 
 /// Renders the dashboard for `graph`; `refreshed` is the `?refreshed=` count.
+///
+/// The widgets are partitioned by slot in registration order, so the grid is
+/// deterministic; an empty set leaves the page exactly as it was before
+/// widgets existed.
 ///
 /// # Errors
 ///
@@ -323,6 +346,7 @@ pub(crate) fn dashboard_page(
     graph: &SchemaGraph,
     refreshed: Option<u64>,
     csrf_token: &str,
+    widgets: Vec<WidgetOutput>,
 ) -> Result<AdminResponse, AdminError> {
     let view_count = graph
         .tables()
@@ -341,6 +365,23 @@ pub(crate) fn dashboard_page(
             column_count: table.columns().len(),
         })
         .collect();
+    let mut top_widgets = Vec::new();
+    let mut main_widgets = Vec::new();
+    let mut side_widgets = Vec::new();
+    for widget in widgets {
+        let slot = widget.slot();
+        let view = WidgetView {
+            title: widget.title().to_owned(),
+            slot: slot.as_str(),
+            size: widget.size().as_str(),
+            html: widget.html().to_string(),
+        };
+        match slot {
+            WidgetSlot::Top => top_widgets.push(view),
+            WidgetSlot::Main => main_widgets.push(view),
+            WidgetSlot::Side => side_widgets.push(view),
+        }
+    }
     render(DashboardPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
@@ -350,6 +391,9 @@ pub(crate) fn dashboard_page(
         view_count,
         relations,
         refresh: refreshed.map(|tables| RefreshSummary { tables, views }),
+        top_widgets,
+        main_widgets,
+        side_widgets,
     })
 }
 
@@ -834,7 +878,82 @@ mod tests {
             view_count: 0,
             relations: Vec::new(),
             refresh: None,
+            top_widgets: Vec::new(),
+            main_widgets: Vec::new(),
+            side_widgets: Vec::new(),
         }
+    }
+
+    /// One widget view with a distinctive body.
+    fn widget(title: &str, slot: &'static str, size: &'static str) -> super::WidgetView {
+        super::WidgetView {
+            title: title.to_owned(),
+            slot,
+            size,
+            html: format!("<p>{title} body</p>"),
+        }
+    }
+
+    #[test]
+    fn dashboard_widgets_render_in_their_slot_in_registration_order() {
+        let page = DashboardPage {
+            main_widgets: vec![
+                widget("First", "main", "medium"),
+                widget("Second", "main", "large"),
+            ],
+            side_widgets: vec![widget("Aside", "side", "small")],
+            ..dashboard()
+        };
+        let html = body_text(render(page).expect("the dashboard renders").body);
+        let main = html
+            .find("dashboard-widgets--main")
+            .expect("the main column renders");
+        let first = html.find("First").expect("the first widget renders");
+        let second = html.find("Second").expect("the second widget renders");
+        let side = html
+            .find("dashboard-widgets--side")
+            .expect("the side column renders");
+        let aside = html.find("Aside").expect("the side widget renders");
+        assert!(
+            main < first && first < second && second < side && side < aside,
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"class="card widget widget--main widget--large""#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"class="card widget widget--side widget--small""#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn the_dashboard_without_widgets_is_unchanged() {
+        let html = body_text(render(dashboard()).expect("the dashboard renders").body);
+        assert!(!html.contains("dashboard-grid"), "{html}");
+        assert!(html.contains("No tables in the allowed schemas."), "{html}");
+    }
+
+    #[test]
+    fn the_table_index_renders_below_the_widget_grid() {
+        let page = DashboardPage {
+            relations: vec![super::DashboardRelation {
+                name: "users".to_owned(),
+                href: "/users".to_owned(),
+                badge: "table",
+                column_count: 3,
+            }],
+            main_widgets: vec![widget("Metrics", "main", "medium")],
+            ..dashboard()
+        };
+        let html = body_text(render(page).expect("the dashboard renders").body);
+        let grid = html.find("dashboard-grid").expect("the grid renders");
+        let metrics = html.find("Metrics").expect("the widget renders");
+        let index = html
+            .find("<h2>Tables</h2>")
+            .expect("the table index renders");
+        assert!(grid < metrics && metrics < index, "{html}");
     }
 
     #[test]

@@ -231,7 +231,7 @@ impl AdminPanel {
                     }
                     // Widgets gather only after the home_view short-circuit:
                     // a configured home view replaces the whole dashboard.
-                    let _widgets = self
+                    let widgets = self
                         .gather_dashboard_widgets(&graph, &request, csrf)
                         .await?;
                     return crate::ui::templates::dashboard_page(
@@ -239,6 +239,7 @@ impl AdminPanel {
                         &graph,
                         refreshed_tables(query_string.as_deref()),
                         csrf.token(),
+                        widgets,
                     );
                 }
                 if let Route::Asset { path } = &route {
@@ -1075,6 +1076,24 @@ mod tests {
         )));
         let error = panel.handle(request(Method::GET, "/")).await.unwrap_err();
         assert!(matches!(&error, AdminError::Internal { .. }), "{error:?}");
+    }
+
+    #[tokio::test]
+    async fn a_dashboard_widget_renders_on_the_dashboard() {
+        use crate::ext::{Html, Widget};
+
+        let panel = AdminPanel::new(
+            AdminConfig::default().dashboard_widget(Widget::new("Metrics", |_ctx| async move {
+                Ok(Html::raw(r#"<p id="widget-body">42</p>"#))
+            })),
+        );
+        let response = panel
+            .handle(request(Method::GET, "/"))
+            .await
+            .expect("the dashboard renders");
+        assert!(
+            matches!(response.body, ResponseBody::Html(ref html) if html.contains(r#"<p id="widget-body">42</p>"#)),
+        );
     }
 
     #[tokio::test]
