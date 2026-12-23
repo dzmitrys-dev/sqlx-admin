@@ -73,7 +73,7 @@
     <span class="muted" role="status" x-text="bulkLabel">Select rows to run an action</span>
     <div class="toolbar-actions">
       {% for action in bulk_actions %}
-      <button type="submit" class="button button--small{% if action.danger %} button--danger{% endif %}" formaction="{{ action.url }}" data-bulk-action="{{ action.name }}"{% if let Some(confirm) = action.confirm %} onclick="return confirm('{{ confirm }}')"{% endif %} :disabled="bulkCount === 0">{{ action.label }}</button>
+      <button type="submit" class="button button--small{% if action.danger %} button--danger{% endif %}" formaction="{{ action.url }}" data-bulk-action="{{ action.name }}"{% if let Some(confirm) = action.confirm %} data-confirm="{{ confirm }}"{% endif %} :disabled="bulkCount === 0">{{ action.label }}</button>
       {% endfor %}
     </div>
   </form>

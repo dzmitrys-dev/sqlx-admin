@@ -107,11 +107,6 @@ document.addEventListener("alpine:init", () => {
         return;
       }
       event.preventDefault();
-      const control = event.target.closest("button, a");
-      if (control) {
-        control.removeAttribute("onclick");
-        control.closest("form")?.removeAttribute("onsubmit");
-      }
       this.$store.armedAction.arm(this.id, this.armedLabel);
     },
     cancel() {
@@ -340,4 +335,28 @@ document.addEventListener("alpine:init", () => {
       history.replaceState(null, "", url);
     },
   }));
+
+  // Confirmations without inline JS: the message rides a data attribute (an
+  // HTML-escaped value, never JavaScript source), so an apostrophe or a quote
+  // can neither break the handler nor become executable code. An armed danger
+  // control has already been confirmed by its second tap, so it is skipped.
+  const armedControl = (element) => {
+    const wrapper = element.closest("[data-action-id]");
+    const store = window.Alpine && window.Alpine.store("armedAction");
+    return Boolean(store && wrapper && store.isArmed(wrapper.dataset.actionId));
+  };
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    const button = event.submitter;
+    const message = (button && button.dataset.confirm) || form.dataset.confirm;
+    if (message && !armedControl(form) && !window.confirm(message)) {
+      event.preventDefault();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-confirm]");
+    if (link && !armedControl(link) && !window.confirm(link.dataset.confirm)) {
+      event.preventDefault();
+    }
+  });
 });

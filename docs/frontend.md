@@ -124,8 +124,9 @@ is superseded.
   label swap is announced once through a `role="status"` region hidden with the
   `.sr-only` utility; the arm is inline, so it wraps inside the sticky actions
   column at 375 px and needs no breakpoint-specific rule (checked at
-  375/768/1024/1440 px). Without JavaScript the native `confirm()` attributes
-  remain the fallback.
+  375/768/1024/1440 px). The confirmation is a JavaScript enhancement
+  (`data-confirm` read by a delegated listener, never inline JS); without
+  JavaScript the destructive control submits without a prompt (AR-07-01).
 - **Dashboard widget grid:** the dashboard is a two-column grid
   (`minmax(0, 2fr) minmax(0, 1fr)`). `WidgetSlot::Top` spans both columns as a
   full-width row above them, `Main` fills the wide column and `Side` the narrow

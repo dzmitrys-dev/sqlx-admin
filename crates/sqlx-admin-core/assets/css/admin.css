@@ -480,8 +480,8 @@ main {
 }
 
 .dashboard-widgets {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: 1rem;
   min-width: 0;
 }
@@ -505,6 +505,13 @@ main {
    the card to its content width. The grid already owns the width. */
 .dashboard-widgets .widget {
   margin-inline: 0;
+}
+
+/* Size is a grid span inside the slot: `Small` caps its track, `Medium`
+   fills one track, `Large` spans the whole row. */
+.widget--small {
+  max-width: 24rem;
+  justify-self: start;
 }
 
 .widget--large {
@@ -555,6 +562,12 @@ main {
 @media (max-width: 768px) {
   .dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The explicit placement must not create an implicit second column. */
+  .dashboard-widgets--main,
+  .dashboard-widgets--side {
+    grid-column: 1 / -1;
   }
 }
 

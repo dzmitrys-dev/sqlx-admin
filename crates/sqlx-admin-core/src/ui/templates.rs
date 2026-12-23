@@ -79,7 +79,7 @@ impl ActionView {
         key: &crate::query::PrimaryKey,
     ) -> Vec<Self> {
         config
-            .row_actions_for(table.id().name())
+            .visible_row_actions_for(table.id().name())
             .map(|action| Self {
                 label: action.label().to_owned(),
                 method: action.method().as_lower(),
@@ -122,7 +122,7 @@ impl BulkActionView {
                     "{}/{}/actions/{}",
                     config.base_path_value(),
                     table.id().name(),
-                    action.name()
+                    crate::query::primary_key::encode_segment(action.name())
                 ),
                 danger: action.style() == crate::ext::ActionStyle::Danger,
                 confirm: action.confirm_message().map(str::to_owned),
@@ -452,11 +452,12 @@ pub(crate) fn dashboard_page(
             WidgetSlot::Side => side_widgets.push(view),
         }
     }
+    let nav = nav_items(config, graph, None, None);
     render(DashboardPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, None, None),
-        nav_is_empty: graph.is_empty(),
+        nav_is_empty: nav.is_empty(),
+        nav_items: nav,
         table_count,
         view_count,
         relations,
@@ -730,11 +731,12 @@ pub(crate) fn audit_page(
     csrf_token: &str,
 ) -> Result<AdminResponse, AdminError> {
     let (table_filter, actor_filter, action_filter) = filters;
+    let nav = nav_items(config, graph, None, None);
     render(AuditPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, None, None),
-        nav_is_empty: graph.is_empty(),
+        nav_is_empty: nav.is_empty(),
+        nav_items: nav,
         entries,
         table_filter,
         actor_filter,
@@ -832,11 +834,12 @@ pub(crate) fn error_page(
     csrf_token: &str,
 ) -> Result<AdminResponse, AdminError> {
     let kind = ErrorKind::for_error(error, context);
+    let nav = nav_items(config, graph, None, None);
     let mut response = render(ErrorPage {
         base_path: config.base_path_value().to_owned(),
         csrf_token: csrf_token.to_owned(),
-        nav_items: nav_items(config, graph, None, None),
-        nav_is_empty: graph.is_empty(),
+        nav_is_empty: nav.is_empty(),
+        nav_items: nav,
         status: error.status_code().as_u16(),
         kind,
         message: error.public_message(),

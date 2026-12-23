@@ -213,14 +213,14 @@ Three registration shapes, all producing the same grid entry:
 
 - Slots: `Top` is a full-width row above the columns, `Main` the wide column
   (the default) and `Side` the narrow one.
-- Sizes: `Small`, `Medium` (the default) and `Large`, which spans its whole
-  row.
+- Sizes: `Small` caps its card width, `Medium` (the default) fills one grid
+  track, and `Large` spans its whole row.
 - Below 768 px the grid is one column; the DOM order (`top`, `main`, `side`,
   then the table index) is the reading order.
 - `WidgetContext` carries the same request-scoped data as a view (`config`,
   `graph`, `pool`, `request`, `csrf_token`, `actor`, `base_path`), and
   `RenderContext::from` accepts it, so a widget can render a registered
-  template too.
+  template too: `ctx.render_template("name")` returns its `Html`.
 - `Widget::counter` reads PostgreSQL's `reltuples` estimate (cheap on large
   tables); `counter_exact` runs `count(*)`. Without a pool, or for a table the
   graph does not own, the body is a muted state, never an error.
@@ -242,7 +242,9 @@ By default an action is a `GET` link. Chain `.post()` for a mutation: the
 button then renders as a real `<form method="post">` carrying the CSRF token,
 so it works without JavaScript, and the dispatcher verifies the token and the
 read-only mode before the handler runs. `.danger()` colors it as destructive,
-`.confirm("...")` supplies the confirmation text.
+`.confirm("...")` supplies the confirmation text, rendered as a
+`data-confirm` attribute and asked by a delegated listener - never inline
+JavaScript.
 
 The handler receives an owned `ActionContext`:
 
@@ -271,11 +273,14 @@ never guesses.
 
 A danger-styled action - `.danger()`, whether a `GET` link or a `POST` form -
 arms on the first tap instead of running: the label swaps in place, the
-button takes the armed pill and `aria-pressed` follows. The second tap
+button takes the armed pill and `aria-pressed` follows (buttons only; a link
+relies on the live announcement). The second tap
 commits. `Esc`, a click outside and focus loss cancel, and at most one danger
 control is armed per page (the record Delete shares the same state). There is
-no auto-timeout. Without JavaScript the native `confirm()` attributes remain
-the fallback.
+no auto-timeout. The confirmation is a JavaScript enhancement: without
+JavaScript the destructive control submits without a prompt (AR-07-01), and
+the arm is unavailable too. Inline `onclick`/`onsubmit` handlers are never
+emitted - the message stays a data attribute.
 
 ## Writing from an action
 

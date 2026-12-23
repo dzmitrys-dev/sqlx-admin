@@ -154,6 +154,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             BulkAction::new("users", "promote", "Promote selected", |ctx| async move {
                 let fields = ctx.form_fields();
                 let values = happy_values(&fields);
+                // Each typed update commits on its own: a bulk handler chooses
+                // its atomicity. Use ctx.write when the batch must be all-or-nothing.
                 for key in ctx.keys() {
                     ctx.update(key, &fields, &values).await.map_err(into_admin)?;
                 }

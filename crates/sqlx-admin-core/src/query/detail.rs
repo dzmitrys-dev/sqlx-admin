@@ -76,18 +76,14 @@ pub async fn detail_page(
         writable: !config.read_only_value(),
         edit_href: (!config.read_only_value()).then(|| {
             format!(
-                "{}/{}/{}/edit",
-                config.base_path_value(),
-                table.id().name(),
-                key.encode()
+                "{}/edit",
+                key.href(config.base_path_value(), table.id().name())
             )
         }),
         delete_action: (!config.read_only_value()).then(|| {
             format!(
-                "{}/{}/{}/delete",
-                config.base_path_value(),
-                table.id().name(),
-                key.encode()
+                "{}/delete",
+                key.href(config.base_path_value(), table.id().name())
             )
         }),
         nav_items: nav_items(config, graph, Some(table.id().name()), None),

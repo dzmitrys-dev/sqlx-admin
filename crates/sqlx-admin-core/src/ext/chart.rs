@@ -109,13 +109,12 @@ impl ChartData {
         Html::raw(rendered)
     }
 
-    /// The largest value, floored at zero (the scale of every shape).
+    /// The largest value (the scale of every shape).
     fn max_value(&self) -> f64 {
         self.points
             .iter()
             .map(DataPoint::value)
             .fold(0.0_f64, f64::max)
-            .max(0.0)
     }
 
     /// One vertical bar per point, scaled to the largest value.

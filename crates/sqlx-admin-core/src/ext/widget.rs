@@ -145,6 +145,24 @@ impl WidgetContext {
     pub fn base_path(&self) -> &str {
         self.config.base_path_value()
     }
+
+    /// Renders the template registered under `name` against this widget's
+    /// request context.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdminError::Internal`] when no template is registered under
+    /// `name` or the template fails to render.
+    pub fn render_template(&self, name: &str) -> Result<Html, AdminError> {
+        let entry = self
+            .config
+            .template_named(name)
+            .ok_or_else(|| AdminError::Internal {
+                message: format!("no template registered under {name:?}"),
+            })?;
+        let context = crate::ext::registry::RenderContext::from(self);
+        Ok(Html::raw(entry.run(&context)?))
+    }
 }
 
 /// The boxed handler a [`Widget`] stores.
@@ -379,7 +397,6 @@ async fn counter_body(
         .await?;
         approximate = false;
     }
-    let count = count.max(0);
     let note = if approximate {
         r#"<p class="muted">approximate</p>"#
     } else {
@@ -480,6 +497,27 @@ mod tests {
             !html.contains("Not connected"),
             "the graph check runs first: {html}"
         );
+    }
+
+    #[derive(askama::Template)]
+    #[template(source = "<p>{{ name }}</p>", ext = "html")]
+    struct WidgetTemplate {
+        name: String,
+    }
+
+    #[test]
+    fn a_widget_renders_a_registered_template() {
+        let config = AdminConfig::default().template(crate::ext::TemplateEntry::new(
+            "widget-template",
+            |context: &RenderContext| WidgetTemplate {
+                name: context.base_path().to_owned(),
+            },
+        ));
+        let widget_context = context(config.base_path("/admin"), SchemaGraph::new());
+        let html = widget_context
+            .render_template("widget-template")
+            .expect("the registered template renders");
+        assert!(html.to_string().contains("/admin"), "{html}");
     }
 
     #[test]

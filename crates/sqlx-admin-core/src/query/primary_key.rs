@@ -15,6 +15,13 @@ const PATH_SEGMENT: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANU
     .remove(b'_')
     .remove(b'~');
 
+/// Percent-encodes one path segment with the set shared by keys and action
+/// names, so any registered name is safe in a URL.
+#[must_use]
+pub(crate) fn encode_segment(value: &str) -> String {
+    percent_encoding::utf8_percent_encode(value, PATH_SEGMENT).to_string()
+}
+
 /// A primary key as its ordered component values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrimaryKey(Vec<String>);
@@ -74,8 +81,7 @@ impl PrimaryKey {
     /// router's single decode hands the codec back its exact text.
     #[must_use]
     pub fn href(&self, base_path: &str, table: &str) -> String {
-        let encoded = self.encode();
-        let segment = percent_encoding::utf8_percent_encode(&encoded, PATH_SEGMENT);
+        let segment = encode_segment(&self.encode());
         format!("{base_path}/{table}/{segment}")
     }
 
@@ -85,7 +91,7 @@ impl PrimaryKey {
     /// key, so a registered name may contain any character.
     #[must_use]
     pub fn action_href(&self, base_path: &str, table: &str, action: &str) -> String {
-        let segment = percent_encoding::utf8_percent_encode(action, PATH_SEGMENT);
+        let segment = encode_segment(action);
         format!("{}/actions/{segment}", self.href(base_path, table))
     }
 }
