@@ -569,48 +569,55 @@ The chart and the table must be generated from the same `ChartData` so they cann
 |---|-------|---------|---------------|
 | A1 | Widget handler output is `Html` content (not an `AdminResponse`); declarative widgets produce the same `WidgetOutput`. | Architecture Patterns | If handlers must return full responses, the assembly type changes; low risk. |
 | A2 | `ctx.write(...)` takes the boxed HRTB closure; `write_owned(...)` is offered as the manual-commit second variant. | Code Examples, Open Questions | D-11 says `ctx.write(|tx| async { ... })`; the async form cannot compile, so the documented example must show `Box::pin`. Users may prefer the owned variant as the primary; a user-visible ergonomics choice. |
-| A3 | Bulk actions are not in this phase's scope until confirmed (CONTEXT decided only custom row actions). | Open Questions | If in scope, route/UI/handler design is missing from the plan. |
-| A4 | Custom field renderers are not in scope until confirmed. | Open Questions | Same as A3. |
+| A3 | Bulk actions are in scope: the user confirmed DATA-02's bulk half for this phase (07-05 plans route, context, dispatch and selection UI). | Open Questions | Resolved in planning; no remaining risk beyond the 07-05 design. |
+| A4 | Custom field renderers are in scope: the user confirmed EXT-02's renderer half (07-06 plans the registration, lookup and both render paths). | Open Questions | Resolved in planning; masking order is the guarded risk. |
 | A5 | Built-in charts are bar, line, sparkline and donut rendered as SVG with a data table. | Standard Stack, Code Examples | A different set is easy to add; the SVG+table principle stays. |
 | A6 | Template registry factories receive a render context shared by views and widgets. | Architecture Patterns | If only views need templates, the context can be `&ViewContext` and the registry simpler. |
-| A7 | `Widget::counter` defaults to exact `count(*)` but offers an approximate variant. | Common Pitfalls | If approximate is the default, dashboards stay fast but numbers look stale; product decision. |
+| A7 | `Widget::counter` defaults to the approximate `reltuples` estimate and `Widget::counter_exact` is the explicit opt-in. | Common Pitfalls | Dashboards stay fast by default; exact counts are a deliberate choice per widget. |
 | A8 | Grid mapping is `top` = full width row, `main` = wide column, `side` = narrow column; size is a column span. | Architecture Patterns | Exact CSS is discretion; the mapping just needs to be documented in `docs/frontend.md`. |
 | A9 | Arm applies to both GET-danger links and POST-danger forms (D-05/D-06 say "danger-styled actions", not just forms). | Common Pitfalls | If arm is POST-only, GET danger links keep `confirm()`; smaller change. |
 | A10 | A plugin system (EXT-02) can be satisfied by the template/widget registries without a separate trait. | Open Questions | If a `Plugin` bundling type is required, add a registration-group struct. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Bulk actions (DATA-02) in scope?**
+   - **Resolved:** yes - the user confirmed bulk actions belong in this phase (07-05 plans `Route::BulkAction`, `BulkActionContext`, the selection UI and the `/{table}/actions/{name}` reservation).
    - What we know: DATA-02 names "bulk actions and custom row actions"; only row actions were decided in CONTEXT. The list page has no selection checkboxes today (UI-03 mentions selection in Alpine state, but the template renders no selection column) [VERIFIED: templates/list.html:70-104].
    - What's unclear: whether this phase must ship checkboxes, a bulk bar, and a handler receiving `Vec<PrimaryKey>`.
    - Recommendation: confirm with the user before planning. If yes, the natural route is `POST /{table}/actions/{name}` - note this collides with a row whose PK is the literal `actions` (the existing parser reserves `actions` as the third segment [VERIFIED: route.rs:1-10, 227]); document the reservation. The handler context can reuse `ActionContext` with a `keys: Vec<PrimaryKey>` field, CSRF/read-only via the existing gate, and per-row failure reporting.
 
 2. **Custom field renderers (EXT-02) in scope?**
+   - **Resolved:** yes - 07-06 plans `FieldRenderer`, the config lookup and `CellView::for_cell` applied after masking.
    - What we know: EXT-02 names "plugin system and custom field renderers"; CONTEXT decided only view/widget/template extension.
    - What's unclear: whether a `field_renderer(table, column, fn(&Cell, &TableInfo) -> Html)` registration should change list/detail cell rendering this phase.
    - Recommendation: confirm. If yes, the integration point is `CellView` construction in `ui/templates.rs` [VERIFIED: templates.rs:93-102] plus a config lookup; keep the default rendering untouched and renderer output escaped unless it returns `Html`.
 
 3. **Plugin system shape (EXT-02).**
+   - **Resolved:** the registries are the plugin substrate this phase (07-01 template registry, 07-03 widget registry); no bundling trait ships, and `docs/extensibility.md` records that decision in 07-07.
    - What we know: the template registry + widget registry already give named extension points.
    - What's unclear: whether "plugin" means a trait/struct that bundles registrations (`Plugin::apply(config) -> config`) or just the registries.
    - Recommendation: treat the registries as the plugin substrate this phase; add a bundling type only if a user asks. Record the decision in `docs/extensibility.md`.
 
 4. **Template registry context type.**
+   - **Resolved:** one `RenderContext` (07-01) with `From<&ViewContext>` and `From<&WidgetContext>` (07-03); the factory bound is `Fn(&RenderContext) -> T`.
    - What we know: `ViewContext` currently lacks `config` and `graph`; widgets need similar data.
    - What's unclear: a shared `RenderContext` vs `&ViewContext` + `&WidgetContext` overloads.
    - Recommendation: one small `RenderContext` (base_path, csrf_token, actor, pool, graph, config, request) with `From<&ViewContext>` / `From<&WidgetContext>` conversions; factory bound `Fn(&RenderContext) -> T`.
 
 5. **Charts: built-in SVG kit vs adopting a crate.**
+   - **Resolved:** ship the small SVG kit + accessible data table (07-03, `ext/chart.rs`); no chart crate is adopted.
    - What we know: plotters and charts-rs are legitimate but large [VERIFIED: crates.io API]; the design system is monochrome [CITED: docs/frontend.md:93-124].
    - What's unclear: how much chart surface v0.2 needs.
    - Recommendation: ship the small SVG kit + accessible table; users who need more return raw HTML from a closure widget with their own crate. Revisit if demand grows.
 
 6. **Widget placement relative to the table index on the default dashboard.**
+   - **Resolved:** the recommended layout - top widgets as a full-width row, main/side as a two-column grid, the table index as its own full-width card below (07-03; recorded in `docs/frontend.md` by 07-07).
    - What we know: D-09 keeps the table index reachable; widgets are "sections on the standard dashboard".
    - What's unclear: whether the index stays in `main` and widgets go around it, or widgets are a separate area above/below.
    - Recommendation: `top` widgets above the header stats, `main`/`side` as a two-column grid containing widgets, table index as its own full-width card below - simple, deterministic, and the index remains visible. Document in `docs/frontend.md`.
 
 7. **Armed-state timeout.**
+   - **Resolved:** no timeout - 07-02 resets only on Escape, outside click, focus loss or another arm (announced through one live region).
    - What we know: D-06 lists Esc, click outside, focus loss; the discussion explicitly rejected the auto-timeout option.
    - Recommendation: no timeout. Announce and reset as D-06 says. Do not "improve" this in implementation.
 
