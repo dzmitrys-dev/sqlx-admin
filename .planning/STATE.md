@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: "Extensibility: custom views, dashboards and row actions"
-status: executing
-stopped_at: Completed 07-06-PLAN.md
-last_updated: "2026-12-23T09:12:22.598Z"
+status: verifying
+stopped_at: Completed 07-07-PLAN.md
+last_updated: "2026-12-23T09:25:20.051Z"
 last_activity: 2026-12-23
 last_activity_desc: 07-05 bulk actions complete
-state_head: c68b755d24a49e10a0c7bfa7c33bbefdcc0a2010
+state_head: cc9cb1f6be4dfcd9f85ee15a99aa195f0fa94184
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 46
-  completed_plans: 45
+  completed_plans: 46
 milestone: null
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 
 Phase: 07 (Extensibility: custom views, dashboards and row actions) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
-Last activity: 2026-12-23 — Completed 07-05 bulk actions
+Status: Phase complete — ready for verification
+Last activity: 2026-12-23 — Completed 07-07 docs, demo and e2e parity
 
-Progress: [█████████░] 96%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -104,6 +104,7 @@ Progress: [█████████░] 96%
 | Phase 07 P04 | 10min | 3 tasks | 4 files |
 | Phase 07 P05 | 10min | 3 tasks | 8 files |
 | Phase 07 P06 | 6min | 2 tasks | 7 files |
+| Phase 07 P07 | 8min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -153,6 +154,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-05: the bulk form lives outside the table and every checkbox joins it with form=, so selection submits with the CSRF token without JavaScript; read-only hides every bulk action
 - [Phase 07]: 07-05: submitted keys are decoded, deduped in first position and arity-checked against the graph-owned table before the handler runs
 - [Phase 07]: 07-06: FieldRenderer resolves first-match per (table, column) after masking; output is typed Html inserted with |safe, and NULL/foreign-key links keep precedence on the detail page
+- [Phase 07]: 07-07: extension_config() is the one registration set behind the oracle and both adapters; e2e cases claim only what the empty graph reaches (bulk GET 405 before graph resolution, otherwise not-found parity) and attribute CSRF to the core tests
 
 ### Roadmap Evolution
 
@@ -178,6 +180,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T09:12:22.354Z
-Stopped at: Completed 07-06-PLAN.md
+Last session: 2026-12-23T09:25:19.643Z
+Stopped at: Completed 07-07-PLAN.md
 Resume file: None
