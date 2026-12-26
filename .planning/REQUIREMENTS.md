@@ -123,12 +123,13 @@ Requirements for the initial release (`v0.1.0`). Each maps to exactly one roadma
 
 ## v2 Requirements
 
-Deferred to a future release. Tracked but not in the current roadmap.
+Tracked for future releases. `DATA-02`, `EXT-02` and `EXT-04` were promoted into Phase 7 and shipped
+in `v0.2.0`; the rest stay deferred.
 
 ### Data Workflows
 
 - **DATA-01**: CSV/JSON bulk export.
-- **DATA-02**: Bulk actions and custom row actions.
+- [x] **DATA-02**: Bulk actions and custom row actions. (Phase 7, v0.2.0)
 - **DATA-03**: File upload fields via a pluggable storage trait.
 - **DATA-04**: Inline related-record lists on the detail page (read-only first).
 - **DATA-05**: Saved views / filter presets.
@@ -141,9 +142,9 @@ Deferred to a future release. Tracked but not in the current roadmap.
 ### Extensibility
 
 - **EXT-01**: Authorizer / RBAC hook (read-only policy seam).
-- **EXT-02**: Plugin system and custom field renderers.
+- [x] **EXT-02**: Plugin system and custom field renderers. (Phase 7, v0.2.0)
 - **EXT-03**: i18n of the UI.
-- **EXT-04**: Dashboard widgets and charts.
+- [x] **EXT-04**: Dashboard widgets and charts. (Phase 7, v0.2.0)
 
 ## Out of Scope
 
@@ -218,12 +219,16 @@ Which phases cover which requirements. Populated during roadmap creation.
 | RELEASE-01 | Phase 6 | Complete |
 | RELEASE-02 | Phase 6 | Complete |
 | RELEASE-03 | Phase 6 | Complete |
+| DATA-02 | Phase 7 | Complete |
+| EXT-02 | Phase 7 | Complete |
+| EXT-04 | Phase 7 | Complete |
 
 **Coverage:**
 - v1 requirements: 48 total
 - Mapped to phases: 48
+- v2 requirements promoted in Phase 7: 3 (DATA-02, EXT-02, EXT-04)
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-20*
-*Last updated: 2026-12-20 after roadmap creation*
+*Last updated: 2026-12-26 after Phase 7 completion*

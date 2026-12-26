@@ -1,18 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 07
-current_phase_name: "Extensibility: custom views, dashboards and row actions"
+current_phase: 6
+current_phase_name: Umbrella, Macros, Demos & v0.1.0 Release
 status: verifying
-stopped_at: Completed 07-07-PLAN.md
-last_updated: "2026-12-23T09:25:20.051Z"
-last_activity: 2026-12-23
-last_activity_desc: 07-05 bulk actions complete
-state_head: cc9cb1f6be4dfcd9f85ee15a99aa195f0fa94184
+stopped_at: Phase 07 complete, ready to verify Phase 6
+last_updated: "2026-12-26T16:45:04.532Z"
+last_activity: 2026-12-26
+last_activity_desc: Phase 07 complete, transitioned to Phase 6
+state_head: 5c130ebbda062512ea7fd3e430fedb8aa31ba787
 progress:
   total_phases: 7
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 46
   completed_plans: 46
+  percent: 86
 milestone: null
 ---
 
@@ -27,17 +28,17 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 
 ## Current Position
 
-Phase: 07 (Extensibility: custom views, dashboards and row actions) — EXECUTING
-Plan: 7 of 7
+Phase: 6 — Umbrella, Macros, Demos & v0.1.0 Release
+Plan: 4
 Status: Phase complete — ready for verification
-Last activity: 2026-12-23 — Completed 07-07 docs, demo and e2e parity
+Last activity: 2026-12-26 — Phase 07 complete, transitioned to Phase 6
 
-Progress: [██████████] 100%
+Progress: [█████████░] 86%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 35
+- Total plans completed: 42
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -50,6 +51,7 @@ Progress: [██████████] 100%
 | 3 | 13 | - | - |
 | 4 | 8 | - | - |
 | 5 | 4 | - | - |
+| 07 | 7 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -181,5 +183,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-23T09:25:19.643Z
-Stopped at: Completed 07-07-PLAN.md
+Stopped at: Phase 07 complete, ready to verify Phase 6
 Resume file: None
