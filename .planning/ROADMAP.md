@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Schema Introspection & Read-Only Browser** - `SchemaGraph` from live PostgreSQL drives secure list and detail browsing. (completed 2026-12-21)
 - [x] **Phase 4: CRUD Write Paths** - Type-aware forms, transactional mutations, CSRF and read-only enforcement. (completed 2026-12-21)
 - [x] **Phase 5: Security Guardrails & Audit** - Masking, table allow-lists, `AdminActor` and a transactional audit viewer. (completed 2026-12-21)
-- [ ] **Phase 6: Umbrella, Macros, Demos & v0.1.0 Release** - Feature-complete facade, derive macro, demos, docs and publication.
+- [x] **Phase 6: Umbrella, Macros, Demos & v0.1.0 Release** - Feature-complete facade, derive macro, demos, docs and publication. (completed 2026-12-26)
 - [x] **Phase 7: Extensibility: custom views, dashboards and row actions** (completed 2026-12-26)
 
 ## Phase Details
@@ -177,7 +177,7 @@ Plans:
   3. Rustdoc passes `#![warn(missing_docs)]` and `RUSTDOCFLAGS="-D warnings"`, with runnable doctests for both frameworks.
   4. README, the documentation site and both `llms.txt` files describe the shipped API.
   5. All five crates are published at `v0.1.0` in dependency order (core → macros → adapters → umbrella) with docs.rs builds green, and a fresh project can depend on the published `sqlx-admin`.
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 - [x] 06-04-PLAN.md
 - [x] 06-03-PLAN.md
 - [x] 06-01-PLAN.md
@@ -195,7 +195,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 3. Schema Introspection & Read-Only Browser | 13/13 | Complete    | 2026-12-21 |
 | 4. CRUD Write Paths | 8/8 | Complete    | 2026-12-21 |
 | 5. Security Guardrails & Audit | 4/4 | Complete    | 2026-12-21 |
-| 6. Umbrella, Macros, Demos & v0.1.0 Release | 4/4 | In Progress | - |
+| 6. Umbrella, Macros, Demos & v0.1.0 Release | 4/4 | Complete    | 2026-12-26 |
 | 7. Extensibility: custom views, dashboards and row actions | 7/7 | Complete    | 2026-12-26 |
 
 ### Phase 7: Extensibility: custom views, dashboards and row actions

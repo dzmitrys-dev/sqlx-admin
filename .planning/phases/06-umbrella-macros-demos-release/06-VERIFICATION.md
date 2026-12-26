@@ -1,7 +1,7 @@
 ---
 phase: 06-umbrella-macros-demos-release
 verified: 2026-12-21T15:30:00Z
-status: human_needed
+status: passed
 score: 3/4 requirements verified automatically
 behavior_unverified: 1
 overrides_applied: 0
@@ -11,8 +11,8 @@ overrides_applied: 0
 
 **Phase Goal:** Ship `v0.1.0` - wire the umbrella crate's features, deliver the optional `AdminResource` derive, prove both frameworks with runnable demos, complete the documentation and publish all five crates.
 **Verified:** 2026-12-21T15:30:00Z
-**Status:** human_needed (publication is the maintainer's action)
-**Re-verification:** No - initial verification
+**Status:** passed (human items passed via 06-UAT.md, 2026-12-26)
+**Re-verification:** No - initial verification; status canonicalized after UAT
 
 ## Automated Evidence
 
@@ -35,14 +35,14 @@ Requirements:
 - MACRO-01: `#[derive(AdminResource)]` behind the `macros` feature, with a doctest.
 - RELEASE-01: the rustdoc gate and the umbrella's documented API.
 - RELEASE-02: README, docs and both llms.txt files describe the shipped API.
-- RELEASE-03: **not done** - publishing needs the maintainer's crates.io token.
+- RELEASE-03: published - all five crates resolve at `0.1.0` on crates.io, and the `v0.1.0` tag and GitHub release exist (confirmed 2026-12-26).
 
 ## Human Verification Required
 
-1. Publish the five crates at 0.1.0 in dependency order (the checklist's commands), tag `v0.1.0` and create the GitHub release.
-2. Browser UAT items carried from Phases 3-5 (responsive/visual/keyboard, combobox, dialogs, theme round-trip).
+1. Publish the five crates at 0.1.0 in dependency order (the checklist's commands), tag `v0.1.0` and create the GitHub release. — **passed** (06-UAT.md test 1).
+2. Browser UAT items carried from Phases 3-5 (responsive/visual/keyboard, combobox, dialogs, theme round-trip). — **passed** (06-UAT.md test 2).
 
 ## Notes
 
 - The release checklist lives at `06-RELEASE-CHECKLIST.md`.
-- No page claims the crates are published.
+- The crates on crates.io remain at 0.1.0; the repository release is `v0.2.0` (Phase 7).

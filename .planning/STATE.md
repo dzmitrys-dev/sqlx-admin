@@ -1,19 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 6
-current_phase_name: Umbrella, Macros, Demos & v0.1.0 Release
-status: verifying
-stopped_at: Phase 07 complete, ready to verify Phase 6
-last_updated: "2026-12-26T16:45:04.532Z"
+status: completed
+stopped_at: Phase 6 complete — all phases complete
+last_updated: "2026-12-26T16:52:48.251Z"
 last_activity: 2026-12-26
-last_activity_desc: Phase 07 complete, transitioned to Phase 6
-state_head: 5c130ebbda062512ea7fd3e430fedb8aa31ba787
+last_activity_desc: Phase 6 complete
+state_head: 0cc13822a9f62b5aa7f55d388c64af1fa76d45ea
 progress:
   total_phases: 7
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 46
   completed_plans: 46
-  percent: 86
+  percent: 100
 milestone: null
 ---
 
@@ -21,24 +20,24 @@ milestone: null
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-20)
+See: .planning/PROJECT.md (updated 2026-12-26)
 
 **Core value:** Mount a secure, schema-aware admin panel into an existing Rust app with one line of code - no ORM, no Node.js, no second service - and have it behave identically on Axum and Actix-web.
-**Current focus:** Phase 07 — Extensibility: custom views, dashboards and row actions
+**Current focus:** All phases complete — `v0.2.0` released
 
 ## Current Position
 
-Phase: 6 — Umbrella, Macros, Demos & v0.1.0 Release
-Plan: 4
-Status: Phase complete — ready for verification
-Last activity: 2026-12-26 — Phase 07 complete, transitioned to Phase 6
+Phase: 6
+Plan: Not started
+Status: All phases complete
+Last activity: 2026-12-26 — Phase 6 complete
 
-Progress: [█████████░] 86%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 42
+- Total plans completed: 46
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -52,6 +51,7 @@ Progress: [█████████░] 86%
 | 4 | 8 | - | - |
 | 5 | 4 | - | - |
 | 07 | 7 | - | - |
+| 6 | 4 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -183,5 +183,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-23T09:25:19.643Z
-Stopped at: Phase 07 complete, ready to verify Phase 6
+Stopped at: Phase 6 complete — all phases complete
 Resume file: None
