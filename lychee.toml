@@ -12,10 +12,6 @@ exclude = [
     "^https://www\\.linkedin\\.com/",
     # npmjs.com answers automated clients with 403.
     "^https://www\\.npmjs\\.com/",
-    # Not deployed yet - remove these three at the v0.1.0 release.
-    "^https://dzmitrys-dev\\.github\\.io/sqlx-admin",
-    "^https://docs\\.rs/sqlx-admin",
-    "^https://crates\\.io/crates/sqlx-admin",
     # Local development URLs are intentionally not reachable in CI.
     "^http://localhost:3000",
     "^http://127\\.0\\.0\\.1",
