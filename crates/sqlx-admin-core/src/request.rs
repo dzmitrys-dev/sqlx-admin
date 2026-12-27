@@ -164,7 +164,7 @@ mod tests {
                 ("theme".to_owned(), "dark".to_owned()),
             ]
         );
-        assert!(request.body_bytes.is_empty());
+        assert_eq!(request.body_bytes, [0_u8; 0]);
         assert_eq!(request.actor, None);
     }
 
@@ -200,6 +200,9 @@ mod tests {
 
     #[test]
     fn empty_headers_yield_no_cookies() {
-        assert!(parse_cookie_pairs(&HeaderMap::new()).is_empty());
+        assert_eq!(
+            parse_cookie_pairs(&HeaderMap::new()),
+            Vec::<(String, String)>::new()
+        );
     }
 }

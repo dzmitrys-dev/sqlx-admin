@@ -345,7 +345,7 @@ mod tests {
             assert_eq!(params.sort(), None);
             assert_eq!(params.dir(), SortDir::Asc);
             assert_eq!(params.search(), None);
-            assert!(params.filters().is_empty());
+            assert_eq!(params.filters(), []);
         }
     }
 
@@ -502,7 +502,7 @@ mod tests {
     fn unknown_bare_parameters_are_ignored() {
         let params = parse("utm=1&page=2");
         assert_eq!(params.page().get(), 2);
-        assert!(params.filters().is_empty());
+        assert_eq!(params.filters(), []);
     }
 
     #[test]

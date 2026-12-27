@@ -15,18 +15,19 @@ sqlx-admin design tokens and components.
 
 ## Reference examples used
 
-Two snippets from open-ui informed the current pass:
+Two snippets from open-ui informed the current pass. Later versions of the collection dropped them, so
+the links point to a fixed commit:
 
-1. **[Snippets 022 - Delete to Confirm Button Interaction](https://github.com/21ar/open-ui/blob/main/guides/snippets/022/DESIGN.md)**
-   ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Five%20Cents/snippets/022-delete-to-confirm-button-interaction/video.mp4),
-   [Swift source](https://github.com/21ar/open-ui/blob/main/library/by-app/Five%20Cents/snippets/022-delete-to-confirm-button-interaction/source.swift)).
+1. **[Snippets 022 - Delete to Confirm Button Interaction](https://github.com/21ar/open-ui/blob/0e63d334b182ec3337e1aad29063230efdd37017/guides/snippets/022/DESIGN.md)**
+   ([video](https://github.com/21ar/open-ui/blob/0e63d334b182ec3337e1aad29063230efdd37017/library/by-app/Five%20Cents/snippets/022-delete-to-confirm-button-interaction/video.mp4),
+   [Swift source](https://github.com/21ar/open-ui/blob/0e63d334b182ec3337e1aad29063230efdd37017/library/by-app/Five%20Cents/snippets/022-delete-to-confirm-button-interaction/source.swift)).
    A gray pill reads *Delete*; tapping it blurs the pill for ~80 ms while the
    label swaps to *Confirm*, then sharpens again as a pink pill with a check
    mark. A second tap confirms and the sheet drops away. Tapping the dimmed
    area re-opens the sheet.
-2. **[Snippets 017 - Bottom Sheet Detail Expansion Interaction](https://github.com/21ar/open-ui/blob/main/guides/snippets/017/DESIGN.md)**
-   ([video](https://github.com/21ar/open-ui/blob/main/library/by-app/Family/snippets/017-bottom-sheet-detail-expansion-interaction/video.mp4),
-   [Swift source](https://github.com/21ar/open-ui/blob/main/library/by-app/Family/snippets/017-bottom-sheet-detail-expansion-interaction/source.swift)).
+2. **[Snippets 017 - Bottom Sheet Detail Expansion Interaction](https://github.com/21ar/open-ui/blob/0e63d334b182ec3337e1aad29063230efdd37017/guides/snippets/017/DESIGN.md)**
+   ([video](https://github.com/21ar/open-ui/blob/0e63d334b182ec3337e1aad29063230efdd37017/library/by-app/Family/snippets/017-bottom-sheet-detail-expansion-interaction/video.mp4),
+   [Swift source](https://github.com/21ar/open-ui/blob/0e63d334b182ec3337e1aad29063230efdd37017/library/by-app/Family/snippets/017-bottom-sheet-detail-expansion-interaction/source.swift)).
    A bottom sheet with three option rows morphs upward into a detail card:
    the option rows fade out, the detail content fades in, the close button
    stays anchored at a fixed offset, and the sheet height interpolates with a

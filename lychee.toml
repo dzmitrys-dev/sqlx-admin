@@ -10,6 +10,8 @@ accept = ["200", "429"]
 exclude = [
     # LinkedIn blocks automated clients.
     "^https://www\\.linkedin\\.com/",
+    # npmjs.com answers automated clients with 403.
+    "^https://www\\.npmjs\\.com/",
     # Not deployed yet - remove these three at the v0.1.0 release.
     "^https://dzmitrys-dev\\.github\\.io/sqlx-admin",
     "^https://docs\\.rs/sqlx-admin",
@@ -27,6 +29,8 @@ exclude_path = [
     ".git",
     # Jekyll templates contain Liquid placeholders, not real URLs.
     "docs/_layouts",
+    # Askama templates contain placeholders too.
+    "crates/sqlx-admin-core/templates",
 ]
 
 # Use GET (not HEAD): many docs hosts reject HEAD.

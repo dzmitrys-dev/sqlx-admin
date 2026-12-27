@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn empty_body_renders_no_bytes() {
-        assert!(ResponseBody::Empty.into_bytes().is_empty());
+        assert_eq!(ResponseBody::Empty.into_bytes(), [0_u8; 0]);
     }
 
     #[test]
